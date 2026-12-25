@@ -4,77 +4,79 @@ Archaeologists study how the pyramids were built. This project does the same for
 
 Each game has its own report: a top list of the cleverest techniques, with interactive pages that show how they work.
 
+**[Open the site](https://villekrumlinde.github.io/zx-spectrum-archaeology/)**
+
 ## The games
 
-### 1. [Ghosts 'n Goblins](ghosts-n-goblins/) (ZX Spectrum, 1986)
+### 1. [Ghosts 'n Goblins](https://villekrumlinde.github.io/zx-spectrum-archaeology/ghosts-n-goblins/) (ZX Spectrum, 1986)
 
-![The game painting one frame. Blue is the old picture, the yellow line is the TV beam.](ghosts-n-goblins/img/painting.gif)
+[![The game painting one frame. Blue is the old picture, the yellow line is the TV beam.](ghosts-n-goblins/img/painting.gif)](https://villekrumlinde.github.io/zx-spectrum-archaeology/ghosts-n-goblins/)
 
 A scrolling game that repaints the screen in full view, timed by a stopwatch made of guesses. Its map is a program, and its physics is written by the renderer.
 
-### 2. [Bubble Bobble](bubble-bobble/) (ZX Spectrum, 1987)
+### 2. [Bubble Bobble](https://villekrumlinde.github.io/zx-spectrum-archaeology/bubble-bobble/) (ZX Spectrum, 1987)
 
-![Four levels with striped platforms, enemies and floating bubbles](bubble-bobble/img/levels.png)
+[![Four levels with striped platforms, enemies and floating bubbles](bubble-bobble/img/levels.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/bubble-bobble/)
 
 A busy two-player game where one byte per cell is wall, wind and bubble at once. Eighty levels fit in six kilobytes, and a jump is a list of 32 numbers.
 
-### 3. [Head over Heels](head-over-heels/) (ZX Spectrum, 1987)
+### 3. [Head over Heels](https://villekrumlinde.github.io/zx-spectrum-archaeology/head-over-heels/) (ZX Spectrum, 1987)
 
-![An isometric room with a wire-mesh wall across a tiled floor](head-over-heels/img/room.png)
+[![An isometric room with a wire-mesh wall across a tiled floor](head-over-heels/img/room.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/head-over-heels/)
 
 A solid 3D world where everything passes correctly behind everything else. It has no stored background, and its 301 rooms fit in five kilobytes.
 
-### 4. [Fairlight II](fairlight-2/) (ZX Spectrum 128K, 1986)
+### 4. [Fairlight II](https://villekrumlinde.github.io/zx-spectrum-archaeology/fairlight-2/) (ZX Spectrum 128K, 1986)
 
-![An isometric garden with a brick wall, an arched door and a tree](fairlight-2/img/first-room.png)
+[![An isometric garden with a brick wall, an arched door and a tree](fairlight-2/img/first-room.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/fairlight-2/)
 
 An adventure with its own programming language inside. Its 72 rooms are small programs that draw lines and fill them with patterns.
 
-### 5. [Flying Shark](flying-shark/) (ZX Spectrum, 1987)
+### 5. [Flying Shark](https://villekrumlinde.github.io/zx-spectrum-archaeology/flying-shark/) (ZX Spectrum, 1987)
 
-![A scrolling landscape seen from above, between two score panels](flying-shark/img/play.png)
+[![A scrolling landscape seen from above, between two score panels](flying-shark/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/flying-shark/)
 
 Smooth scrolling by moving a single instruction, and a picture that never tears because the game wastes time on purpose.
 
-### 6. [Cobra](cobra/) (ZX Spectrum, 1986)
+### 6. [Cobra](https://villekrumlinde.github.io/zx-spectrum-archaeology/cobra/) (ZX Spectrum, 1986)
 
-![Cobra runs in front of a cyan brick building at night, with a panel of boxing gloves, a cobra and two fists below](cobra/img/play.png)
+[![Cobra runs in front of a cyan brick building at night, with a panel of boxing gloves, a cobra and two fists below](cobra/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/cobra/)
 
 A landscape that is really a program, written a few steps ahead while you walk. It scrolls in full colour without tearing, because the game overhears where the TV beam is.
 
-### 7. [Commando](commando/) (ZX Spectrum, 1985)
+### 7. [Commando](https://villekrumlinde.github.io/zx-spectrum-archaeology/commando/) (ZX Spectrum, 1985)
 
-![A lone soldier in black next to a wall of blue sandbags on yellow ground, with green palm trees and an enemy in blue](commando/img/play.png)
+[![A lone soldier in black next to a wall of blue sandbags on yellow ground, with green palm trees and an enemy in blue](commando/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/commando/)
 
 A battlefield 90 screens long where the ground is never drawn, and graphics that repair themselves after every interrupt that damages them.
 
-### 8. [Green Beret](green-beret/) (ZX Spectrum, 1986)
+### 8. [Green Beret](https://villekrumlinde.github.io/zx-spectrum-archaeology/green-beret/) (ZX Spectrum, 1986)
 
-![A military base under a cyan sky: a soldier on the roof of a steel bridge, others running on the two floors below](green-beret/img/play.png)
+[![A military base under a cyan sky: a soldier on the roof of a steel bridge, others running on the two floors below](green-beret/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/green-beret/)
 
 Smooth colour scrolling and sprites that never flicker, drawn straight onto the visible screen just behind the TV beam. Four whole stages are written as tiny programs.
 
-### 9. [Mikie](mikie/) (ZX Spectrum, 1985)
+### 9. [Mikie](https://villekrumlinde.github.io/zx-spectrum-archaeology/mikie/) (ZX Spectrum, 1985)
 
-![A classroom with a red floor and yellow desks with pupils, and two black figures walking between them](mikie/img/play.png)
+[![A classroom with a red floor and yellow desks with pupils, and two black figures walking between them](mikie/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/mikie/)
 
 A school chase where the furniture knows how far away it is, and a figure is erased, drawn and repaired in a single step.
 
-### 10. [Starquake](starquake/) (ZX Spectrum, 1985)
+### 10. [Starquake](https://villekrumlinde.github.io/zx-spectrum-archaeology/starquake/) (ZX Spectrum, 1985)
 
-![A cave with cyan rock walls and a green lift shaft, a round white hero, and strange creatures floating about](starquake/img/play.png)
+[![A cave with cyan rock walls and a green lift shaft, a round white hero, and strange creatures floating about](starquake/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/starquake/)
 
 A planet of 512 rooms at 12 bytes each. The colours on screen are the collision map, and the creatures are bred from random genes as you walk in.
 
-### 11. [Starstrike II](starstrike-2/) (ZX Spectrum, 1986)
+### 11. [Starstrike II](https://villekrumlinde.github.io/zx-spectrum-archaeology/starstrike-2/) (ZX Spectrum, 1986)
 
-![View from a cockpit: a laser fires while a shaded five-sided space station hangs among yellow stars](starstrike-2/img/play.png)
+[![View from a cockpit: a laser fires while a shaded five-sided space station hangs among yellow stars](starstrike-2/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/starstrike-2/)
 
 Solid 3D on a processor that can't multiply or divide. Shapes are built by going halfway between the corners of a box, and perspective is a subtraction.
 
-### 12. [Terra Cresta](terra-cresta/) (ZX Spectrum, 1986)
+### 12. [Terra Cresta](https://villekrumlinde.github.io/zx-spectrum-archaeology/terra-cresta/) (ZX Spectrum, 1986)
 
-![A yellow desert meets a grey airfield seen from above, with enemy craft flying down, next to a score panel](terra-cresta/img/play.png)
+[![A yellow desert meets a grey airfield seen from above, with enemy craft flying down, next to a score panel](terra-cresta/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/terra-cresta/)
 
 A smooth shooter whose long journey comes from one small map, flown over sixteen times through different windows.
 
@@ -82,7 +84,7 @@ A smooth shooter whose long journey comes from one small map, flown over sixteen
 
 ## Viewing the reports
 
-GitHub shows HTML files as source. Either clone the project and open `index.html`, or turn on GitHub Pages: **Settings → Pages → Deploy from a branch**, folder **`/ (root)`**.
+The reports are online at **[villekrumlinde.github.io/zx-spectrum-archaeology](https://villekrumlinde.github.io/zx-spectrum-archaeology/)**. To read them offline, download the project and open `index.html` in a browser.
 
 ## What is in here
 
