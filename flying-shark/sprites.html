@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sprites that borrow tiles</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Sprites that borrow tiles</h1>
+<p class="lead">Nothing is ever drawn on top of the landscape. The landscape itself is changed for a moment.</p>
+<h2>How a plane gets on screen</h2>
+<p>The screen map is a list of 432 addresses, one per tile. It is refreshed from the clean map before every update. Then, for each sprite:</p>
+<ol><li>Look up the addresses of the tiles under it, normally 3 by 3.</li><li>Copy those tiles into the sprite's own small memory area.</li><li>Draw the sprite onto the copies.</li><li>Change the addresses in the map to point to the copies.</li></ol>
+<p>The <a href="scroll.html">tile painter</a> notices nothing. It draws whatever the list says.</p>
+<div class="lab"><b>A real frame</b>
+<canvas id="c" width="576" height="768" style="width:100%;max-width:432px"></canvas>
+<div class="row"><label><input type="checkbox" id="h" checked> Mark borrowed tiles</label><span id="t"></span></div>
+<p class="cap">Rebuilt from the captured tile list, without the fine scrolling. Each colour is one page of private tiles.</p></div>
+<h2>What this solves</h2>
+<ul><li><b>No erasing.</b> The clean map comes back every time, so old sprites are simply forgotten.</li>
+<li><b>No flicker.</b> The screen is only written once per tile, with the finished picture.</li>
+<li><b>Overlaps work by themselves.</b> A second sprite in the same place looks up the address and finds the first sprite's copy. It copies that, sprite included.</li>
+<li><b>No cost for drawing.</b> The painter takes the same time with ten sprites as with none.</li></ul>
+<pre><code>B5CF  LD SP,HL         <i>; point at an entry of the map</i>
+B5D1  LD L,A           <i>; HL = address of my private tile</i>
+B5D2  EX (SP),HL       <i>; swap: mine goes in, the old one comes out</i>
+B5D3  POP DE           <i>; DE = the old address: copy from there</i>
+B5D4  LDI              <i>; copy the eight lines</i>
+...</code></pre>
+<p>That <code>EX (SP),HL</code> is lovely. One instruction reads the old address and replaces it with the new one.</p>
+<p>The private tiles are laid out in columns. Going down one line in a sprite is always "add one to the address", even from one tile to the next.</p>
+<h2 id="mask">Masks stored backwards</h2>
+<p>Drawing one byte of a sprite takes two steps: cut a hole with the mask, then put in the picture. For a mirrored sprite, both have to be reversed, using a table with all 256 reversed bytes. That would make left-facing planes slower than right-facing ones, and this game hates variable timing.</p>
+<div class="scroll"><table><tr><th></th><th>Picture</th><th>Mask</th><th>Lookups</th></tr>
+<tr><td>Stored as</td><td>normal</td><td>reversed</td><td></td></tr>
+<tr><td>Facing one way</td><td>use as it is</td><td>reverse with the table</td><td>1</td></tr>
+<tr><td>Facing the other way</td><td>reverse with the table</td><td>use as it is</td><td>1</td></tr></table></div>
+<p>One lookup per byte, whichever way it faces. The two versions of the code even have the same instructions in a different order:</p>
+<pre><code><b>One way</b>          <b>Other way</b>
+LD A,(DE)        LD A,(DE)
+LD L,B           AND B
+AND (HL)         LD L,C
+XOR C            XOR (HL)
+LD (DE),A        LD (DE),A</code></pre>
+<h2 id="dir">Eight directions from three drawings</h2>
+<p>A table at <code>$9B3C</code> has one byte for each direction. The low part picks the drawing. Two further bits choose the flips.</p>
+<div class="lab"><canvas id="d" width="760" height="200" style="width:100%"></canvas><p class="cap">My own arrows in place of planes. The drawing number and flips come from the original table.</p></div>
+<footer>Clean map copy <code>$C84C</code>. Tile borrowing <code>$B55E</code>. Drawing with the mask looked up: <code>$B1BE</code>, <code>$B2DA</code>, <code>$B3FE</code>, <code>$B4AA</code>. With the picture looked up: <code>$B24A</code>, <code>$B36A</code>, <code>$B452</code>, <code>$B502</code>. Reversal table <code>$9A00</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),ch=unb64(FS.ch),K=['#ffd43b','#22b8cf','#4ade80','#ff6b6b','#c79bf2','#fb923c'];
+const priv=a=>a>=0x8800&&a<0x9a00,area=FS.addr.map(a=>priv(a)?((a>>8)-0x88)/4|0:-1);
+function draw(){let n=0;for(let i=0;i<432;i++){const p=FS.ptr[i],x=i%18*32,y=(i/18|0)*32;bits(c,ch.subarray(p*8,p*8+8),1,8,x,y,4,'#e8d44d');if(area[p]>=0){n++;if($('#h').checked){c.fillStyle=K[area[p]%6]+'55';c.fillRect(x,y,32,32);c.strokeStyle=K[area[p]%6];c.lineWidth=2;c.strokeRect(x+1,y+1,30,30);}}}$('#t').textContent=`${n} of 432 tiles are borrowed.`;}
+$('#h').onchange=draw;draw();
+{const d=$('#d').getContext('2d'),T=[0x01,0x12,0x10,0x1A,0x09,0x0A,0x00,0x02];d.fillStyle='#15171c';d.fillRect(0,0,760,200);T.forEach((v,i)=>{const x=52+i*94,k=v&3,fx=v&8,fy=v&16;d.save();d.translate(x,75);if(fx)d.scale(-1,1);if(fy)d.scale(1,-1);d.strokeStyle=K[k];d.lineWidth=6;d.beginPath();
+  if(k===0){d.moveTo(0,28);d.lineTo(0,-26);d.moveTo(-14,-10);d.lineTo(0,-28);d.lineTo(14,-10);}else if(k===1){d.moveTo(-28,0);d.lineTo(26,0);d.moveTo(10,-14);d.lineTo(28,0);d.lineTo(10,14);}else{d.moveTo(-20,20);d.lineTo(18,-18);d.moveTo(-2,-20);d.lineTo(20,-20);d.lineTo(20,2);}d.stroke();d.restore();
+  text(d,'drawing '+k,x,140,K[k],'14px system-ui,sans-serif','center');text(d,[fx&&'left-right',fy&&'up-down'].filter(Boolean).join(' + ')||'no flip',x,162,COL.dim,'11px system-ui,sans-serif','center');text(d,'$'+hex(v),x,184,'#888','13px ui-monospace,monospace','center');});}
+</script></html>

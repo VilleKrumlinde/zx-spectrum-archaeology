@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sprites drawn in zigzag</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Sprites drawn in zigzag</h1>
+<p class="lead">Up to six enemies are drawn into a moving landscape, saved and removed again, 25 times a second. Small savings add up.</p>
+<h2>No walking back</h2>
+<p>A sprite is 16 lines tall and covers three bytes on each line. After the last byte of a line, a normal loop has to go back to the left. Here the next line is drawn <b>from right to left</b> instead. The sprite data is stored in that order, so the routine just reads on.</p>
+<p>Each byte comes with a mask. The mask first clears the shape of the sprite from the background, then the picture is added. The stack pointer runs through the data, so one <code>POP</code> brings both.</p>
+<div class="lab"><b>Push it over the edge</b>
+<canvas id="c" width="760" height="260" style="width:100%"></canvas>
+<div class="row"><label>x <input type="range" id="x" min="-16" max="126" step="2" value="40"></label><label>Step <input type="range" id="n" min="0" max="48" value="48"></label><button id="p"></button></div>
+<p id="t"></p>
+<p class="cap">A real enemy, enlarged. The numbers show the drawing order. Grey bytes are read but not drawn. The playfield edge is red.</p></div>
+<h2>Clipping by changing one jump</h2>
+<p>At the left and right edge, part of the sprite must not be drawn. Testing every byte would slow down all sprites, and most of them are nowhere near the edge.</p>
+<p>So there are five versions of the loop: a full one, and four that leave out one or two columns on one side. They skip data with an extra <code>POP</code>. The game chooses once per sprite and writes the address of that loop into a jump instruction. Afterwards it puts the normal one back.</p>
+<p>At the top and the bottom it is simpler. The loop just gets fewer lines, and at the top it starts further into the data.</p>
+<h2>Take back in reverse</h2>
+<p>While drawing, each background byte is saved. To remove the sprites, the game restores them in <b>reverse order</b>. If two enemies overlap, the upper one has saved a piece of the lower one, so it must go first.</p>
+<p>The zigzag pays off again here. Two lines are six bytes, which is three <code>POP</code>s, with the bytes already in the right order. This is what happens if I switch the restoring off for a few seconds:</p>
+<p><img src="img/noerase.png" alt="The same game with trails: enemies leave long black smears over the yellow landscape" width="512"></p>
+<h2>Four copies, two pixels apart</h2>
+<p>Moving a picture sideways by a few pixels takes time, since bytes hold eight pixels each. The game stores every sprite four times, shifted by 0, 2, 4 and 6 pixels. That is 384 bytes per picture, and the reason why everything moves in steps of two pixels.</p>
+<p>The same data works for two routines. One draws enemies into the ring buffer. The other draws your ship onto the real screen, where lines are arranged differently. There too the next line down is often one short step away, so zigzag fits both.</p>
+<footer>Drawing with saving <code>$A07C</code>, full loop <code>$A129</code>, edge loops <code>$A183</code>, <code>$A1CE</code>, <code>$A213</code> and <code>$A25E</code>, the changed jump <code>$A103</code>. Restoring <code>$A2A3</code>. Drawing on the screen <code>$A2FE</code>. Sprite addresses <code>$8DC5</code>.</footer>
+</main>
+<script>
+const S=unb64(TC.sp),c=$('#c').getContext('2d');
+function draw(){const x=+$('#x').value,n=+$('#n').value,sh=(x&7)>>1,col=x>>3,z=12,B=96,oy=40,lo=Math.min(12,Math.max(-2,col-2)),X=b=>40+(b-lo)*B;
+ c.fillStyle='#15171c';c.fillRect(0,0,760,260);c.fillStyle='#4b4a1a';for(let b=Math.max(0,lo);b<Math.min(16,lo+7);b++)c.fillRect(X(b),oy,B,16*z);
+ let k=0,drawn=0;for(let r=0;r<16;r++)for(let j=0;j<3;j++,k++){const cc=r&1?2-j:j,b=col+cc,ok=b>=0&&b<16,m=S[sh*96+k*2],d=S[sh*96+k*2+1],p=X(b),y=oy+r*z;if(ok)drawn++;
+  if(k<n){if(!ok){c.fillStyle='#333';c.fillRect(p,y,B,z);}else for(let i=0;i<8;i++){const on=d>>(7-i)&1;if(on||!(m>>(7-i)&1)){c.fillStyle=on?'#eee':'#000';c.fillRect(p+i*z,y,z,z);}}}
+  c.lineWidth=1;c.strokeStyle='rgba(255,255,255,.15)';c.strokeRect(p,y,B,z);text(c,k+1,p+3,y+10,k===n-1?COL.r:COL.c,'10px system-ui,sans-serif');}
+ c.strokeStyle=COL.r;c.lineWidth=3;for(const e of[0,16]){if(e<lo||e>lo+7)continue;c.beginPath();c.moveTo(X(e),oy-10);c.lineTo(X(e),oy+16*z+10);c.stroke();}
+ const name=col===-2?'without the two left columns':col===-1?'without the left column':col===14?'without the right column':col===15?'without the two right columns':'full';
+ $('#t').textContent=`Copy shifted by ${sh*2} pixels. Loop: ${name}. ${drawn} of 48 bytes are drawn.`;}
+$('#x').oninput=draw;$('#n').oninput=()=>{pl.pause();draw();};let T=0;const pl=player($('#p'),dt=>{T+=dt;if(T<90)return;T=0;$('#n').value=(+$('#n').value+1)%49;draw();},false);draw();
+</script></html>

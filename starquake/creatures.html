@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Creatures with genes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/room.js"></script>
+<main>
+<h1>Creatures with genes</h1>
+<p class="lead">The game stores 15 creature pictures and six ways to move. It never stores a creature.</p>
+<h2>One recipe, four children</h2>
+<p>When you enter a room, the game rolls four random bytes. Think of them as genes. Together they hold:</p>
+<ul><li>which of the 15 pictures to use, and the colour</li><li>how fast it moves</li><li>how long it keeps going before it thinks again</li><li>how it chooses a new direction</li></ul>
+<p>Then it makes four creatures from that one recipe. If it stopped there, all four would be the same. So there are four more bytes, called <b>masks</b>. A mask says which genes may change from one child to the next. Before each child is made, the genes that are free get scrambled:</p>
+<pre><code>9DCA  CALL DAC6        <i>; a new random number</i>
+9DCD  LD A,(DAC0)
+9DD0  LD C,A
+9DD1  LD A,(DE)        <i>; the mask: which bits may change?</i>
+9DD2  INC DE
+9DD3  AND C            <i>; keep only those random bits</i>
+9DD4  XOR (HL)         <i>; flip them in the gene</i>
+9DD5  LD (HL),A</code></pre>
+<p>A mask of zeros gives identical quadruplets. A mask of ones gives four strangers. About half the time everything is free. Otherwise the picture is shared, and a coin is tossed for each of the other genes.</p>
+<div class="lab"><b>Walk into a new room</b>
+<canvas id="c" width="760" height="380" style="width:100%;touch-action:none"></canvas>
+<div class="row"><button id="n">New room</button><button id="p"></button><label>Genes free to vary <select id="m"><option value="r">as in the game</option><option value="0">none</option><option value="1">all</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Creature</th><th>Picture</th><th>Colour</th><th>Speed</th><th>Turns after</th><th>Temper</th></tr></thead><tbody id="t"></tbody></table></div>
+<p class="cap">Move the pointer inside the field: BLOB (white) follows, and hunters come after him. Marked columns are shared by all four. Five of the 15 pictures are included here. Movement follows the game's rules, in a room without walls.</p></div>
+<h2>Six tempers</h2>
+<dl>
+<dt>Cruiser</dt><dd>Always moves diagonally and only turns when it hits something.</dd>
+<dt>Straight walker</dt><dd>Picks up, down, left or right.</dd>
+<dt>Wanderer</dt><dd>Picks any of eight directions.</dd>
+<dt>Odd angles</dt><dd>Like the wanderer, but its diagonals can be steep or shallow.</dd>
+<dt>Hunter</dt><dd>Always heads for BLOB.</dd>
+<dt>Moody</dt><dd>Pauses, wanders or hunts, at random.</dd>
+</dl>
+<p>Of the 15 pictures, one kills on touch, the small spinning machine. The rest only drain energy. If the dice pick the deadly one, the game overrides the temper gene and makes it moody.</p>
+<h2>Measured</h2>
+<p>I ran the generator 300 times. In 142 cases all four creatures had the same picture, in 97 cases four different ones. I counted 1,048 different combinations of picture, colour, speed and temper, and only 13 rooms with four true clones.</p>
+<h2 id="address">The address is the meaning</h2>
+<p>How does the game know that a picture is deadly? It looks at <b>where in memory the picture is stored</b>. Below a certain address, touching it is fatal. Above it, it only hurts. The points for shooting something come from the same place: the high half of the picture's address, minus a constant, times two. The order of the pictures in memory is itself a table, and it costs nothing.</p>
+<h2>A memory of one room</h2>
+<p>If everything is random, stepping out and back in would swap the creatures. To avoid that, the game keeps the four creatures of the previous room in a small buffer. Come back within 180 updates, about 3.6 seconds, and they are still there. Wait longer, or pass through a third room, and they are replaced. I tested all three cases.</p>
+<footer>Generator <code>$9CD8</code>, masks <code>$9DBA</code>, genes <code>$9DBE</code>, movement <code>$A01B</code>, tempers from <code>$A1FC</code>. Deadly test <code>$A32A</code>, points <code>$A2E7</code>. Buffer for the previous room <code>$959C</code>, timer <code>$9C40</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),K=Object.keys(SQ.spr),PIC=K.map(k=>unb64(SQ.spr[k])),BL=unb64(SQ.blob),NAMES=['spinning machine','snail','insect','bird','beetle'],TEMPER=['cruiser','straight walker','wanderer','odd angles','hunter','moody'],CN=['','','red','magenta','green','cyan','yellow'],D8=[8,9,1,5,4,6,2,10],R=n=>Math.floor(Math.random()*n);
+let E=[],shared=[],px=120,py=70;const S=2.9;
+function breed(){const m=$('#m').value,all=m==='1'||(m==='r'&&R(2)),free=m==='0'?[0,0,0,0,0]:all?[1,1,1,1,1]:[0,R(2),R(2),R(2),R(2)],roll=()=>[R(5),R(5)+2,R(5)+4,[2,4,8,16,32,100][R(6)],R(5)],base=roll();
+ E=[0,1,2,3].map(()=>{const r=roll(),g=base.map((v,i)=>free[i]?r[i]:v);if(g[0]===0)g[4]=5;return{g,x:20+R(200),y:16+R(90),d:[5,6,9,10][R(4)],vx:2,vy:2,t:g[2],n:g[3]===100?2+2*R(4):g[3]};});
+ shared=[0,1,2,3,4].map(i=>E.every(e=>e.g[i]===E[0].g[i]));table();draw();}
+function table(){const f=[g=>NAMES[g[0]],g=>`<span class="sw" style="background:${ZX[g[1]|8]}"></span> ${CN[g[1]]}`,g=>`1 step in ${(g[2]/4).toFixed(g[2]%4?2:0)} pictures`,g=>g[3]===100?'2 to 8 steps':g[3]+' steps',g=>TEMPER[g[4]]];
+ $('#t').innerHTML=E.map((e,i)=>'<tr><td>'+(i+1)+'</td>'+f.map((h,k)=>`<td>${shared[k]?'<b>'+h(e.g)+'</b>':h(e.g)}</td>`).join('')+'</tr>').join('');}
+// bits of a direction: 1 right, 2 left, 4 down, 8 up
+function think(e){const b=e.g[4];e.vx=e.vy=2;const hunt=()=>{e.d=(px>e.x?1:2)|(py>e.y?4:8);},odd=()=>{e.d=D8[R(8)];if((e.d&3)&&(e.d&12)&&R(2)){e.vx=1+R(2);e.vy=3-e.vx;}};
+ if(b===0){if(!(e.d&3))e.d|=2;if(!(e.d&12))e.d|=8;}else if(b===1)e.d=[8,1,4,2][R(4)];else if(b===2)e.d=D8[R(8)];else if(b===3)odd();else if(b===4)hunt();else{const q=R(4);if(q<2)e.d=0;else if(q===2)hunt();else odd();}
+ e.n=e.g[3]===100?2+2*R(4):e.g[3];}
+function step(){for(const e of E)for(let k=0;k<4;k++){if(--e.t>0)continue;e.t=e.g[2];if(--e.n<=0)think(e);
+ if(e.x<3)e.d=e.d&12|1;else if(e.x>=0xee)e.d=e.d&12|2;if(e.y<3)e.d=e.d&3|4;else if(e.y>108)e.d=e.d&3|8;
+ if(e.d&1)e.x+=e.vx;if(e.d&2)e.x-=e.vx;if(e.d&4)e.y+=e.vy;if(e.d&8)e.y-=e.vy;}}
+function draw(){c.fillStyle='#000';c.fillRect(0,0,760,380);pic(c,BL,px>>1&3,(px&~7)*S,py*S,S,'#fff');E.forEach((e,i)=>{pic(c,PIC[e.g[0]],e.x>>1&3,(e.x&~7)*S,e.y*S,S,ZX[e.g[1]|8]);text(c,String(i+1),e.x*S+20,e.y*S-5,'#888','13px system-ui,sans-serif','center');});}
+c.canvas.onpointermove=e=>{const r=c.canvas.getBoundingClientRect(),k=760/r.width/S;px=Math.max(0,Math.min(238,Math.round((e.clientX-r.left)*k-8)));py=Math.max(0,Math.min(112,Math.round((e.clientY-r.top)*k-8)));draw();};
+$('#n').onclick=breed;$('#m').onchange=breed;let acc=0;player($('#p'),dt=>{acc+=dt;while(acc>=20){acc-=20;step();}draw();});breed();
+</script></html>

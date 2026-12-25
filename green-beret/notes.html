@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Green Beret: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="curve">One curve for every leap</h2>
+<p>The game has a single table of 176 numbers. It rises to 65 and falls back, and it follows a sine curve to within half a unit on average. Everything that flies in an arc reads it, but each starts at a different point and moves with a different step.</p>
+<p>The hero's jump starts a third of the way in, where the curve is still rising. A soldier who walks off a ledge starts after the top, so he only falls. Shots and leaping attackers use steps of 3, 5 and 6. For the hero the height is doubled, and he rises 26 pixels. <a href="../cobra/walk.html">Cobra</a>, by the same programmer, uses the same table.</p>
+<div class="lab"><b>Pick a user of the curve</b>
+<canvas id="c" width="760" height="240" style="width:100%"></canvas>
+<div class="row"><label>Movement <select id="k"><option value="57,4">Hero's jump</option><option value="121,4">Falling off a ledge</option></select></label><button id="p"></button></div>
+<p class="cap">Real table. Yellow: the part that is used. Each dot is one update.</p></div>
+<h2 id="text">Text that programs the printer</h2>
+<p>Messages are stored inside the code, straight after the call that prints them. The printer reads on from there and then returns to the first byte after the text. Small numbers are commands: position, colour, repeat a character, run another message. It is the same idea as the <a href="map.html">scenery scripts</a>.</p>
+<h2>The menu lives in the scroll buffer</h2>
+<p>The control menu runs only once, after loading. Its code sits at the address that later holds the scrolling scenery. The first stage overwrites it. After a game you return to "Stab to start", not to the menu.</p>
+<h2>Borrowing from the interrupt table</h2>
+<p>The interrupt needs a table of 257 equal bytes. The picture of a rocket ends exactly two bytes inside that table. When this picture is drawn, the game sets those two bytes to zero, draws, and puts them back. On a normal Spectrum only the last two bytes of the table are used, so nothing goes wrong.</p>
+<h2>Tall rockets, low scenery</h2>
+<p>The rockets of the first stage are taller than the scrolling part. Their tips are separate little pictures in the sky. They start at listed positions and move two pixels with every update that scrolls. The mines work the same way, but they are drawn on top of the scenery.</p>
+<h2>Four kinds of ending</h2>
+<p>At the end of a stage the screen stops, and a table picks one of four attacks: a group of soldiers, soldiers with dogs, gyrocopters, or a man with a flamethrower. The next stage begins when they are beaten. After the fourth, the first stage comes again.</p>
+<h2>Random numbers</h2>
+<p>A 24-bit shift register is stepped once for every active enemy. A second one makes noise for the sound effects.</p>
+<h2>A small leftover</h2>
+<p>The start-up code still sets up a block copy from the loading picture. The copy instruction itself has been replaced by two empty ones.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran the game with random joystick moves. To see all four stages I switched off the hero's death with one changed byte, and set the stage number by hand.</p>
+<p>The scenery decoder was compared with the game's own routine, column by column. The floor lists were drawn on top of the decoded stages and fit the pictures.</p>
+<h2>Limits</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real timings are longer, and the margins for the beam are smaller than stated.</li>
+<li>Timing was measured in the first stage only.</li>
+<li>The snapshot was taken while BASIC was still running. I started the game at its own entry point.</li>
+<li>That the black columns were drawn on purpose is my conclusion from the numbers. I found no interview that says so.</li>
+<li>I read the enemy routines, but did not trace every special soldier in detail.</li></ul>
+<footer>Curve <code>$CAE0</code>, printer <code>$63DA</code>, menu <code>$8117</code>, rocket <code>$CBCA</code>, random numbers <code>$FFDC</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),S=GB.sine.map(v=>v>127?v-256:v);let n=0;
+function draw(){const [st,step]=$('#k').value.split(',').map(Number);c.fillStyle='#15171c';c.fillRect(0,0,760,240);c.fillStyle='#4b5563';S.forEach((v,i)=>c.fillRect(20+i*3,120-v,2,3));const base=S[st],pts=[];for(let i=st;i<176&&(st>100||S[i]>=base);i+=step)pts.push(i);c.fillStyle=COL.y;pts.forEach(i=>c.fillRect(19+i*3,118-S[i],5,5));
+ const k=pts[Math.floor(Math.max(0,n))%pts.length],up=2*(S[k]-base);c.fillStyle=COL.g;c.fillRect(620,130-up,16,24);c.fillRect(17+k*3,115-S[k],9,9);c.fillStyle='#555';c.fillRect(580,154,100,2);text(c,'the table',20,225,'#999','13px system-ui,sans-serif');text(c,'height: '+(up>0?'+':'')+up,580,225,'#999','13px system-ui,sans-serif');}
+$('#k').onchange=()=>{n=0;draw();};player($('#p'),dt=>{n+=dt/60;draw();});draw();
+</script></html>

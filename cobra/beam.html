@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Listening for the beam</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Listening for the beam</h1>
+<p class="lead">Paint a line at the same moment as the TV shows it, and the picture tears. To avoid that you must know where the beam is. The Spectrum won't tell you.</p>
+<h2>A port with nothing on it</h2>
+<p>The TV picture is drawn by a beam that runs down the screen 50 times per second. While it draws, the video chip keeps fetching bytes from memory: pixels, colours, pixels, colours.</p>
+<p>Programs read keys and joysticks from numbered ports. If you read a port where nothing is connected, you should get 255. But on the original Spectrum, some of the video chip's traffic leaks through. You get whatever byte it is fetching at that instant. Programmers call this the floating bus.</p>
+<pre><code>95FE  LD BC,$3F28      <i>; B = the limit, C = part of the port address</i>
+9601  LD A,C
+9602  IN A,($FF)       <i>; read the empty port</i>
+9604  CP B
+9605  JR NC,$9601      <i>; still a high value? ask again</i>
+9607  RET              <i>; the beam has reached the picture</i></code></pre>
+<p>As long as the beam is in the border, the answer is 255. As soon as it enters the picture, low values turn up. The black columns at both sides of the playfield make sure of that, because their colour byte is 0. In 198 of 200 updates it was a 0 that ended the wait.</p>
+<p>There is a fine detail in the length of this loop. It takes 31 cycles, and the video chip works in groups of 8. Since 31 is one less than 32, each try lands one cycle earlier in the group. The loop can't get stuck looking at the same silent moment. On average it found the beam within the first few lines.</p>
+<h2>Chasing, not racing</h2>
+<p>Now the game paints its 128 lines from the top. The painter needs about 314 cycles per line and the beam only 224. The beam starts first and stays in front, so it still shows the complete old picture. When it comes round again, everything is ready: landscape, figures and all.</p>
+<div class="lab"><b>One update takes two TV pictures</b>
+<canvas id="c" width="760" height="430" style="width:100%"></canvas>
+<div class="row"><label><input type="checkbox" id="w" checked> Wait for the beam</label><label>Time <input type="range" id="s" min="0" max="139" value="40"></label><button id="p"></button></div>
+<p class="cap" id="t"></p><p class="cap">Time runs to the right, the screen from top to bottom. The numbers are my measurements. Uncheck the box and look where the lines cross.</p></div>
+<p>I counted torn pictures in 392 TV pictures of real play. With the wait, there were <b>none</b>. Without it, <b>194</b> were torn, which is every second one. In both cases I replaced nothing else.</p>
+<h2>The strip that needs no beam</h2>
+<p>The ground at the bottom is treated differently. It is painted twice per update, once before each pass of the beam. So it moves 50 times per second, twice as often as the rest. That makes it look very smooth, and it is the part that moves fastest.</p>
+<h2>The price</h2>
+<p>Everything depends on a leak that was never promised. I repeated the run with an empty port that always reads 255, and the game froze before its first picture. Later Spectrum models such as the +2A and +3 were redesigned, and there this port does not leak in the same way.</p>
+<p><a href="../flying-shark/beam.html">Flying Shark</a> has the same problem and solves it with a fixed starting time.</p>
+<footer>Main loop <code>$8E2C</code>, wait <code>$95FE</code>, painter <code>$9C8A</code>. Background on the floating bus: <a href="https://usebox.net/jjm/blog/zx-spectrum-floating-bus">usebox.net</a>. Times are without the slowdown from shared video memory. With an approximation of it, there were still no torn landscapes, but in 11 of 392 pictures a figure was finished a little late. Reproduce with <code>tools/timing.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,X=t=>60+t/(2*F)*680,Y=l=>40+l*1.8,B=14336;
+function bar(a,b,y,col,t){c.fillStyle=col;c.fillRect(X(a),y,Math.max(2,X(b)-X(a)),16);if(t)text(c,t,X(a)+4,y+12,'#000','11px system-ui,sans-serif');}
+function draw(){const w=$('#w').checked,st=w?14660:5700,en=st+40190,now=+$('#s').value*1000,rate=40190/128;c.fillStyle='#15171c';c.fillRect(0,0,760,430);c.fillStyle='#000';c.fillRect(X(0),Y(0),680,192*1.8);
+ // which version is on the tube
+ for(const f of [0,F])for(let l=0;l<128;l++){const b=f+B+224*l,isNew=st+rate*l<b;c.fillStyle=isNew?'#14532d':'#1e3a5f';if(b<=now)c.fillRect(X(f),Y(l),338,1.8);}
+ const ln=(a,l0,b,l1,col)=>{c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(X(a),Y(l0));c.lineTo(X(b),Y(l1));c.stroke();};
+ ln(B,0,B+192*224,192,COL.y);ln(F+B,0,F+B+192*224,192,COL.y);ln(st,0,en,128,COL.r);const gs=w?65500:56500;ln(130,128,4700,144,COL.g);ln(gs,128,gs+4600,144,COL.g);
+ text(c,'beam',X(B+130*224)+12,Y(120),COL.y);text(c,'painter',X(st)+(w?70:6),Y(w?10:122),COL.r);text(c,'ground',X(4700)-34,Y(158),COL.g);
+ c.strokeStyle='#777';c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(X(F),30);c.lineTo(X(F),400);c.stroke();c.setLineDash([]);c.strokeStyle='#fff';c.beginPath();c.moveTo(X(now),36);c.lineTo(X(now),408);c.stroke();
+ text(c,'first TV picture',X(0),24,COL.dim);text(c,'second TV picture',X(F)+6,24,COL.dim);
+ const e=w?55000:46000;bar(e,e+10500,392,'#c79bf2','figures');bar(74000,2*F,392,'#93a0b5','noise until the interrupt');if(w)bar(5700,st,392,'#93a0b5','wait');
+ const tear=w?-1:Math.ceil((B-st)/(rate-224));if(!w){text(c,'torn here',X(0)+4,Y(tear)-4,'#fff','13px system-ui,sans-serif');c.strokeStyle='#fff';c.beginPath();c.moveTo(X(0),Y(tear));c.lineTo(X(F),Y(tear));c.stroke();}
+ $('#t').textContent=w?'Blue lines show the old picture, green lines the new one. Each TV picture is all of one kind.':`In the first TV picture, lines above ${tear} are new and the rest are old.`;}
+$('#w').oninput=draw;$('#s').oninput=()=>{pl.pause();draw();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;$('#s').value=(+$('#s').value+2)%140;draw();},false);draw();
+</script></html>

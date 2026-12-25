@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A window with no background</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A window with no background</h1>
+<p class="lead">The game never redraws the room. It rebuilds one small rectangle at a time, from nothing.</p>
+<h2>The problem</h2>
+<p>When a creature moves, three things have to happen: the old picture must go, the new one must appear, and anything standing in front must still be in front. The usual answer is to keep a second copy of the empty room to restore from. That costs about 6 kilobytes, an eighth of the machine.</p>
+<h2>What the game does</h2>
+<ol><li>Find the rectangle that covers the object's old and new position.</li><li>In a small buffer, <b>regenerate</b> the wall and floor for that rectangle.</li><li>Go through all objects from back to front. Draw those that touch the rectangle, clipped to it.</li><li>Copy the buffer to the screen.</li></ol>
+<div class="lab"><b>A real window, captured while walking past a mesh wall</b>
+<canvas id="c" width="800" height="260" style="width:100%"></canvas>
+<div class="row"><button id="prev">Back</button><button id="next">Next step</button><span id="t"></span></div>
+<p class="cap">Buffer contents read from the emulator after each stage. Highlighted pixels changed in this step.</p></div>
+<p>Because the buffer is copied in one go at the end, you never see it half-built. And because every object goes through the same steps, nothing needs special treatment to walk behind a pillar.</p>
+<h2>The background is a formula</h2>
+<p>Step 2 is the bold one. There is no saved picture of the empty room, so the wall and floor are worked out again for every window. A table of 32 entries, one per screen column, holds two bytes: how high the floor starts in that column, and which kind of wall stands above it. The floor pattern repeats every 32 bytes, so any line can be looked up directly.</p>
+<pre><code>9BBE  LD HL,(A052)     <i>; left and right edge of the window</i>
+9BC1  LD A,H
+9BC2  RRA
+9BC3  RRA              <i>; pixels to columns</i>
+9BC5  AND $3E          <i>; two bytes per column</i>
+9BC8  LD L,A
+9BC9  LD H,$BA         <i>; the column table at $BA00</i></code></pre>
+<p>64 bytes replace a 6-kilobyte copy.</p>
+<h2 id="page">Why the buffer is six bytes wide</h2>
+<p>The Z80 handles 8-bit numbers faster than 16-bit ones. The buffer starts at <code>$B800</code>, and six bytes times 42 rows is 252, which stays below 256. So the high byte of the address is always <code>$B8</code>. Moving to the next byte is <code>INC L</code> (4 cycles) instead of <code>INC HL</code> (6), and moving down a row never needs a carry.</p>
+<p>The same trick is used to paint a whole new room: the screen is covered with a grid of these windows, one after the other. One mechanism does everything.</p>
+<footer>Rectangle <code>$A05D</code>, <code>$A06A</code>, <code>$A08A</code>. Background <code>$9BBE</code>. Object walk <code>$A11E</code>, clip test <code>$A20C</code>. Copy <code>$93E8</code>. Room painting <code>$7395</code>.</footer>
+</main>
+<script>
+const S=HOH.steps.map(unb64),[px,py]=HOH.pos,W=((px&255)-(px>>8))>>2,H=(py&255)-(py>>8),c=$('#c').getContext('2d');let i=0;
+const names=['Wall and floor, regenerated','First object added','Next object added','Next object added'];
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,800,260);
+ S.forEach((b,k)=>{const x=20+k*195,sm=5.5;text(c,(k+1)+'. '+(k?'+ object':'background'),x,34,k===i?COL.y:COL.dim);
+  if(k<=i)bits(c,b,6,H,x,50,sm,k===i?'#eee':'#999','#000',W);else{c.strokeStyle='#444';c.strokeRect(x+.5,50.5,W*8*sm,H*sm);}
+  if(k===i&&k){c.fillStyle=COL.y;for(let r=0;r<H;r++)for(let q=0;q<W;q++){const d=b[r*6+q]^S[k-1][r*6+q];for(let j=0;j<8;j++)if(d>>(7-j)&1){c.globalAlpha=b[r*6+q]>>(7-j)&1?1:.35;c.fillRect(x+(q*8+j)*sm,50+r*sm,sm,sm);}}c.globalAlpha=1;}});
+ text(c,`${W*8} x ${H} pixels, ${W*H} bytes`,20,235,COL.dim,'14px ui-monospace,monospace');
+ $('#t').textContent=`Step ${i+1} of ${S.length}: ${i<S.length-1?names[i]:'Last object added. The buffer is now copied to the screen'}.`;$('#prev').disabled=!i;$('#next').textContent=i===S.length-1?'Start again':'Next step';}
+$('#next').onclick=()=>{i=(i+1)%S.length;draw();};$('#prev').onclick=()=>{if(i)i--;draw();};draw();
+</script></html>

@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fairlight II: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="shift">Shifting by jumping into the middle</h2>
+<p>To place a sprite at any pixel, each byte must be rotated by 0 to 7 places. The drawing loop contains a row of rotate instructions with a jump in front. Before drawing, the game overwrites the jump's distance, so that execution lands exactly as many rotates from the end as needed.</p>
+<div class="lab"><b>Where the jump lands</b><canvas id="c" width="760" height="170" style="width:100%"></canvas><div class="row"><label>Shift by <input type="range" id="s" min="1" max="7" value="3"> <span id="n"></span></label></div></div>
+<p>The loop then splits the rotated byte with a mask, also patched in, and joins the halves with their neighbours (<code>$8F16</code> to <code>$8F24</code>). The same trick appears in the object drawing at <code>$69AC</code> and the mask drawing at <code>$8C46</code>.</p>
+<h2 id="box">Box collisions</h2>
+<p>Every object is a 20-byte record with a centre and a half-size in three directions. The test at <code>$8866</code> compares the distance between two centres with the sum of the half-sizes, one direction at a time: the two floor directions first, height last. In a sample, 31,318 tests began. 11,346 got past the first check, and 4,214 had to check all three directions.</p>
+<p>The same test answers different questions: is the way blocked, and what is the hero standing on?</p>
+<h2 id="iso">Isometric positions by correction</h2>
+<p>The routine at <code>$7559</code> stores the last 3D position next to the screen position. It works out how far the object has moved in each direction and adjusts the screen position: a step in x or y moves it one pixel sideways and half a pixel up or down. If both x and y change by an odd amount, a flag makes sure the two halves add up to a whole.</p>
+<h2>The messages are scripts too</h2>
+<p>"LOCKED", "BLOCKED" and "TOO HEAVY" each have a tiny routine in the script table, next to the rooms. So does the end-of-game prompt.</p>
+<h2>How I worked</h2>
+<p>The starting point was a snapshot of the 128K version. I found no published disassembly, so the code was read from scratch. A small emulator ran the game with random keys and logged the interpreter's commands. To see all the rooms, I replaced the first room's number with others just before it was drawn.</p>
+<h2>Limits</h2>
+<ul><li>The emulator has no Spectrum ROM. The game needs one of its routines, which finds the screen address of a pixel, and I wrote a stand-in for it. Two other ROM calls, one of them for sound, are skipped.</li>
+<li>I found what most commands do by reading their routines. Some small settings are only grouped as "settings".</li>
+<li>Room 1 draws nothing. Rooms 2 to 73 were drawn out of order, so an item or creature may be missing. A few may be variations of each other.</li>
+<li>I didn't study the music or how the extra memory of the 128K machine is used.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');function draw(){const n=+$('#s').value;$('#n').textContent=n+(n===1?' pixel':' pixels');c.fillStyle='#15171c';c.fillRect(0,0,760,170);
+ ['JR','RRCA','RRCA','RRCA','RRCA','RRCA','RRCA','RRCA','AND'].forEach((t,i)=>{const x=14+i*82,run=i===0||i===8||i>7-n;c.fillStyle=run?'#3b3410':COL.panel;c.fillRect(x,80,74,44);c.strokeStyle=run?COL.y:'#555';c.lineWidth=2;c.strokeRect(x,80,74,44);text(c,t,x+37,108,run?COL.y:'#777','17px ui-monospace,monospace','center');});
+ const a=51,b=14+(8-n)*82+37;c.strokeStyle=COL.c;c.lineWidth=3;c.beginPath();c.moveTo(a,78);c.bezierCurveTo(a,20,b,20,b,72);c.stroke();c.fillStyle=COL.c;c.beginPath();c.moveTo(b-7,66);c.lineTo(b+7,66);c.lineTo(b,78);c.fill();}
+$('#s').oninput=draw;draw();
+</script></html>

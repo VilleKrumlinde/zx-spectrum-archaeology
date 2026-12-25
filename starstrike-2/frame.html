@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How one picture is made</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>How one picture is made</h1>
+<p class="lead">Draw in secret, wait for the right moment, then show it all.</p>
+<h2>A second screen</h2>
+<p>Drawing takes several TV pictures. If you did it on the real screen, you would see objects being built and erased. So the game draws in a separate 4-kilobyte area. When the picture is complete, it is copied to the screen, and the area is wiped for the next one.</p>
+<p>The secret picture has its lines in simple order. The real screen has them in a famously strange order. A small table lists the address of each of the 128 lines. For the copy, the game points the <b>stack pointer</b> at the table: one <code>POP</code> gives the next address, and 32 single copy instructions move the line.</p>
+<h2 id="beam">Waiting on purpose</h2>
+<p>A TV paints its picture with a beam that runs from top to bottom, 50 times a second. If the copy and the beam cross, the upper part of the TV picture is new and the lower part old, or the other way round. This is called tearing.</p>
+<p>The beam needs 224 cycles per line. The copy needs about 536. The beam is faster, so the copy must start <b>after</b> the beam has entered the view, and finish before it comes round again. Nothing in the hardware says where the beam is. The interrupt only signals the start of each picture. So the game counts to 868, which takes 22,568 cycles, and only then starts copying.</p>
+<div class="lab"><b>The race</b>
+<canvas id="c" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><label>Start of the copy <input type="range" id="s" min="4000" max="62000" step="500" value="30000"></label><button id="w">With the pause</button><button id="o">Without</button></div>
+<p class="cap" id="t"></p></div>
+<p>I measured all copies during a flight through the tunnel. With the pause, 0 of 206 pictures were torn. Without it, 221 of 221 were. The pictures would come only a little faster, 221 instead of 206 in the same time.</p>
+<p>The plan has one hole. The laser beams are drawn after the picture is finished, just before the copy. On the surface this delays the start by up to 22,000 cycles, and the TV beam catches up near the lower edge. There, 112 of 121 pictures were torn during constant fire. You would hardly notice in all that action.</p>
+<p>The same problem has other answers in this project: <a href="../flying-shark/beam.html">Flying Shark</a> paints in a fixed time on purpose.</p>
+<h2 id="order">Far things first</h2>
+<p>The game does not work out which parts of an object are hidden by another. It draws the farthest object first and lets nearer ones paint over it. For that, the objects must be in order.</p>
+<div class="lab"><b>The tunnel, piece by piece</b>
+<canvas id="q" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><label>Pieces drawn <input type="range" id="n" min="0" max="7" value="7"></label><label><input type="checkbox" id="v"> Near things first</label></div>
+<p class="cap">My own obstacles. Tick the box to see what the wrong order does.</p></div>
+<ul><li><b>In the tunnel</b> no sorting is needed. All pieces come towards you at the same speed, so they never overtake each other. A new piece appears at the far end. The game moves the whole list one place back and puts it in front.</li>
+<li><b>On the surface</b> things move by themselves. There, the game searches the list for the farthest object, draws it, marks it as done and searches again. All 93 pictures I checked were drawn in the right order.</li></ul>
+<p>Within one object, no order is needed as long as it bulges outwards everywhere. Then the front sides never cover each other. The triangles that face away have already been <a href="clipping.html#back">removed</a>.</p>
+<h2>Where the time goes</h2>
+<div class="scroll"><table><tr><th>Share of time in %</th><th>Station in space</th><th>Tunnel</th><th>Surface</th></tr>
+<tr><td>Copy and wipe</td><td>21</td><td>24</td><td>11</td></tr><tr><td>Waiting (pause and next interrupt)</td><td>13</td><td>15</td><td>7</td></tr><tr><td>Filling triangles</td><td>10</td><td>18</td><td>13</td></tr><tr><td>Drawing lines</td><td>9</td><td>11</td><td>12</td></tr><tr><td>Multiplying</td><td>5</td><td>3</td><td>18</td></tr><tr><td>Dividing</td><td>5</td><td>5</td><td>6</td></tr><tr><td>Cutting and front test</td><td>8</td><td>6</td><td>7</td></tr>
+<tr><td><b>Pictures per second</b></td><td>8</td><td>9</td><td>4</td></tr></table></div>
+<p>Measured with constant fire and random steering. The surface is the hardest scene, with about 18 filled triangles and 29 lines per picture.</p>
+<footer>Copy <code>$8021</code> (68,655 cycles), wipe <code>$8072</code>, line table <code>$EB00</code>, secret picture <code>$EC00</code>. Pause in the interrupt routine <code>$B01C</code>, length at <code>$E73A</code>. Tunnel list <code>$C539</code>. Farthest object <code>$CD8A</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),q=$('#q').getContext('2d'),F=69888,X=t=>70+t*650/(2*F),Y=k=>30+k*300/127;
+function race(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,380);text(c,'top of the view',4,22,'#888','12px system-ui,sans-serif');text(c,'bottom',4,346,'#888','12px system-ui,sans-serif');text(c,'time, in two TV pictures',420,370,'#888','13px system-ui,sans-serif');
+ c.strokeStyle='#333';c.lineWidth=1;for(let f=0;f<3;f++){c.beginPath();c.moveTo(X(f*F),20);c.lineTo(X(f*F),340);c.stroke();}
+ let cross=null;for(let f=0;f<2;f++){const b=k=>f*F+14336+(24+k)*224;c.strokeStyle=COL.r;c.lineWidth=3;c.beginPath();c.moveTo(X(b(0)),Y(0));c.lineTo(X(b(127)),Y(127));c.stroke();const first=s<b(0);for(let k=1;k<128;k++)if((s+536*k<b(k))!==first&&cross===null)cross=[k,b(k)];}
+ c.strokeStyle=COL.y;c.beginPath();c.moveTo(X(s),Y(0));c.lineTo(X(s+536*127),Y(127));c.stroke();text(c,'TV beam',X(48384)-66,Y(127)+22,COL.r,'13px system-ui,sans-serif');text(c,'copy',X(s+536*64)+8,Y(64),COL.y,'13px system-ui,sans-serif');
+ if(cross){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(X(cross[1]),Y(cross[0]),12,0,7);c.stroke();}
+ $('#t').textContent=cross?`Torn: the two meet in line ${cross[0]+1} of 128.`:'Clean: the copy stays between two passes of the beam.';}
+$('#s').oninput=race;$('#w').onclick=()=>{$('#s').value=31000;race();};$('#o').onclick=()=>{$('#s').value=8500;race();};race();
+const O=[[-60,-30,55,60,4],[10,10,50,30,1],[-10,-50,70,30,6],[-60,0,40,50,3],[20,-40,40,80,5],[-50,15,100,30,7],[-65,-55,45,50,4]].map((v,i)=>[...v,900-i*115]);
+function tunnel(){const n=+$('#n').value,L=$('#v').checked?O.slice().reverse():O;q.fillStyle='#15171c';q.fillRect(0,0,760,380);const p=(x,y,z)=>[380+x*480/z,190+y*480/z];q.strokeStyle='#3b7d88';q.lineWidth=1;for(const [x,y] of [[-75,-60],[75,-60],[75,60],[-75,60]]){q.beginPath();q.moveTo(...p(x,y,950));q.lineTo(...p(x,y,90));q.stroke();}const a=p(-75,-60,950),b=p(75,60,950);q.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+ L.slice(0,n).forEach(([x,y,w,h,k,z])=>{const a=p(x,y,z),b=p(x+w,y+h,z),v=60+Math.round((950-z)*.2);q.fillStyle=`rgb(${v*.3|0},${v},${v})`;q.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);q.strokeStyle='#000';q.lineWidth=2;q.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);text(q,Math.round(z),(a[0]+b[0])/2,(a[1]+b[1])/2+5,'#fff','14px system-ui,sans-serif','center');});text(q,'The numbers are distances.',16,24,COL.dim,'13px system-ui,sans-serif');}
+$('#n').oninput=$('#v').onchange=tunnel;tunnel();
+</script></html>

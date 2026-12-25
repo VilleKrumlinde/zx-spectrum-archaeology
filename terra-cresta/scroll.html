@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A copy loop that knows where the end is</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A copy loop that knows where the end is</h1>
+<p class="lead">Scrolling is easy if nothing moves. The hard part is the place where the end meets the beginning.</p>
+<h2>A ring of 192 lines</h2>
+<p>The playfield is 128 pixels wide, so one line is 16 bytes. The game keeps 192 lines in memory: 184 that you see, and eight more where the next row of tiles is being built.</p>
+<p>These lines form a ring. One pointer says which line is at the top of the screen. To scroll by one pixel, the pointer moves back by one line. The landscape itself stays where it is. This is a common idea. The interesting part is how the ring is read.</p>
+<div class="lab"><b>Turn the ring</b>
+<canvas id="c" width="760" height="440" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="s" min="0" max="191" value="70"></label><span id="t"></span></div>
+<p class="cap">Left: the lines as they sit in memory. Right: the screen. The counter starts with the distance to the end of memory. The dashed line shows where it reaches zero.</p></div>
+<h2>A counter that is there anyway</h2>
+<p>The fastest simple copy instruction is <code>LDI</code>. It copies one byte, steps both addresses on, and lowers a counter. The game writes 16 of them in a row, once per line. Nobody needs the counter for that, since the number of copies is fixed.</p>
+<p>So the game uses it for something else. Before the copy, it loads the counter with the number of bytes left <b>until the end of the ring</b>. The processor reports when it reaches zero, in a flag that <code>LDI</code> sets for free. One jump per line is the entire test.</p>
+<pre><code>9AD5  POP DE           <i>; where this line goes on screen</i>
+9AD6  LDI              <i>; copy a byte and count down</i>
+      ...              <i>; 16 of these</i>
+9AF6  JP PE,$9AFC      <i>; counter not zero: carry on</i>
+9AF9  LD HL,$8000      <i>; zero: back to the start of the ring</i>
+9AFC  POP DE           <i>; next line</i></code></pre>
+<p>After the wrap the counter runs on from zero to 65,535 and never gets back to zero in time to cause trouble. So the ring wraps once, and only once.</p>
+<p>There is a second economy in the first line. The Spectrum's screen lines are stored in a strange order. The game works out all 184 addresses once, and keeps them in a list. The stack pointer walks through it, so <code>POP DE</code> fetches the next address in one short instruction.</p>
+<h2 id="steps">A to-do list with eight steps</h2>
+<p>Only every eighth line needs a new row of tiles. The game scrolls one pixel per update, so it has eight updates to prepare each row. It keeps a table with eight addresses and calls one of them each time.</p>
+<div class="scroll"><table><tr><th>Step</th><th>Job</th><th>Processor cycles</th></tr>
+<tr><td>0</td><td>Paint 16 finished tiles into the ring</td><td>about 7,000</td></tr><tr><td>1</td><td>Move the colours down, left half</td><td>about 4,000</td></tr><tr><td>2</td><td>Move the colours down, right half</td><td>about 4,000</td></tr><tr><td>3</td><td>Start enemies, find targets, choose colours for the next row</td><td>about 2,400</td></tr><tr><td>4</td><td>Go to the next map row, if needed</td><td>about 200</td></tr><tr><td>5</td><td>Turn blocks into 16 tile numbers</td><td>about 500</td></tr><tr><td>6, 7</td><td>Nothing</td><td></td></tr></table></div>
+<p>All at once this would be about 18,000 cycles, a quarter of a TV picture. Spread out, the longest step costs less than half of that.</p>
+<h2>Colours down a chain</h2>
+<p>The colour area can't use the ring trick, because colours only exist for whole 8 by 8 cells. They are really moved, one cell down, from the bottom up. The list of addresses for this is clever too. The source of one row is the target of the next, so the game takes it from the list, uses it, and puts it back:</p>
+<pre><code>9B3B  POP DE           <i>; row to write</i>
+9B3C  POP HL           <i>; row to read, one above</i>
+9B3D  PUSH HL          <i>; put it back: next time we write there</i>
+9B3E  LDI              <i>; 8 of these: half a row</i>
+9B4E  JP PE,$9B3B      <i>; the same counter ends the loop</i></code></pre>
+<footer>Copy <code>$9ABA</code>, ring <code>$8000</code> to <code>$8BFF</code>, pointer <code>$8E40</code>, screen addresses <code>$FB00</code>. Table of jobs <code>$9278</code>. Cycles are averages from 6,000 updates, minus the cost of the measured frame around them.</footer>
+</main>
+<script>
+const D={};for(const k of['map','bl','ti'])D[k]=unb64(TC[k]);const c=$('#c').getContext('2d'),W=2;
+const row=k=>{const r=(k>>2)%8,t=k&3,o=[];for(let b=0;b<4;b++)for(let j=0;j<4;j++)o.push(D.bl[D.map[r*32+12+b]*16+(3-t)*4+j]);return o;};
+const line=y=>{const k=23-(y>>3);return row(k).map(t=>D.ti[t*8+(y&7)]);};const L=[];for(let y=0;y<192;y++)L.push(line(y));
+function ln(l,x,y,ink){c.fillStyle=ink;for(let i=0;i<16;i++)for(let j=0;j<8;j++)if(l[i]>>(7-j)&1)c.fillRect(x+(i*8+j)*W,y,W,W);}
+function draw(){const s=+$('#s').value,y0=40;c.fillStyle='#15171c';c.fillRect(0,0,760,440);text(c,'Memory: nothing moves',60,26,COL.dim);text(c,'Screen',460,26,COL.dim);
+ c.fillStyle='#000';c.fillRect(60,y0,256,384);c.fillRect(460,y0,256,368);
+ for(let y=0;y<192;y++)ln(L[y],60,y0+y*W,y>=s?COL.y:COL.c);
+ for(let i=0;i<184;i++){const y=(s+i)%192;ln(L[y],460,y0+i*W,y>=s?COL.y:COL.c);}
+ c.fillStyle=COL.r;c.beginPath();c.moveTo(56,y0+s*W);c.lineTo(40,y0+s*W-8);c.lineTo(40,y0+s*W+8);c.fill();text(c,'top',8,y0+s*W+5,COL.r,'14px system-ui,sans-serif');
+ const n=192-s;if(n<184){c.setLineDash&&c.setLineDash([6,5]);c.strokeStyle=COL.r;c.lineWidth=2;c.beginPath();c.moveTo(446,y0+n*W);c.lineTo(730,y0+n*W);c.stroke();c.setLineDash&&c.setLineDash([]);text(c,'0',430,y0+n*W+5,COL.r,'14px system-ui,sans-serif');}
+ c.strokeStyle='#777';c.lineWidth=1;c.beginPath();c.moveTo(320,y0+s*W);c.lineTo(456,y0);c.stroke();
+ $('#t').textContent=`Counter starts at ${n*16} bytes = ${n} lines.`+(n<184?'':' No wrap inside the picture this time.');}
+$('#s').oninput=()=>{pl.pause();draw();};let T=0;const pl=player($('#p'),dt=>{T+=dt;if(T<40)return;T=0;$('#s').value=(+$('#s').value+191)%192;draw();});draw();
+</script></html>

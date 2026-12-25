@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four ways to move two pixels</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Four ways to move two pixels</h1>
+<p class="lead">The Spectrum's screen works in blocks of eight pixels. Placing a sprite anywhere else means shifting every row of it.</p>
+<h2>The usual trade</h2>
+<p>Many games store each sprite several times, already shifted. That is fast but multiplies the memory. <i>Head over Heels</i> has far too many pictures for that. It stores each one once, and moves objects in steps of two pixels, so there are only four cases. Each case has its own routine, picked to suit the Z80.</p>
+<div class="lab"><b>One row of a sprite, 24 pixels wide</b>
+<canvas id="c" width="800" height="250" style="width:100%"></canvas>
+<div class="row" id="b"></div><p id="t"></p>
+<p class="cap">An example row of my own. Colours show which byte each pixel came from.</p></div>
+<div class="scroll"><table><tr><th>Shift</th><th>How</th><th>Address</th></tr>
+<tr><td>0 pixels</td><td>Use the picture as it is.</td><td></td></tr>
+<tr><td>2 pixels</td><td>Rotate the row right one pixel, twice.</td><td><code>$9F46</code></td></tr>
+<tr><td>4 pixels</td><td>Pass each byte through <code>RRD</code> once.</td><td><code>$9F98</code></td></tr>
+<tr><td>6 pixels</td><td>Rotate <b>left</b> two pixels, and start one byte further right.</td><td><code>$9F6F</code></td></tr></table></div>
+<h2>The decimal instruction</h2>
+<p><code>RRD</code> exists for decimal numbers, where each digit takes half a byte. It passes the three half-bytes between a register and a memory address around in a circle. Give it one byte after another and the leftover half is carried along to the next byte automatically. That is exactly a four-pixel shift, for free.</p>
+<pre><code>RRD       <i>; low half of A  ->  high half of (HL)</i>
+          <i>; high half of (HL)  ->  low half of (HL)</i>
+          <i>; low half of (HL)  ->  low half of A</i>
+INC HL
+RRD       <i>; ...and the next byte picks up where it left off</i></code></pre>
+<p>The routine is chosen once per sprite. Its address is written straight into a <code>CALL</code> instruction, so there is no decision left inside the loop. The mask that cuts out the sprite's outline takes the same path, but with ones shifted in instead of zeros.</p>
+<h2 id="mirror">Mirroring, once</h2>
+<p>Pictures are mirrored with a 256-byte table that reverses the bits of a byte. The clever part is when. The game flips the <b>stored</b> picture and records which way it now faces in a flag. Next time it checks the flag and usually finds the picture already right.</p>
+<p>A creature walking one way for a second is flipped once at most. In a sample of play, there were 734 checks and 20 flips. The same is done for the wall panels, so the left and right walls of a room share one set of pictures.</p>
+<footer>Shift choice <code>$9EF6</code>, patched calls <code>$9F25</code> and <code>$9F30</code>. Mirror table <code>$B900</code>, flags <code>$C040</code>, checks <code>$AF2B</code>, <code>$AED0</code>, <code>$AF0C</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),src=[0b00111011,0b11011110,0b10011100];let n=0;const K=['#ffd43b','#22b8cf','#4ade80'];
+const steps=['No work. The picture lines up with the screen.','Two passes over four bytes, one pixel each.','One pass. Each RRD moves four pixels at once.','Two passes to the left instead of six to the right. The result starts one byte later.'];
+[0,2,4,6].forEach((v,i)=>{const b=document.createElement('button');b.textContent=v+' pixels';b.onclick=()=>{n=i;draw();};$('#b').append(b);});
+function draw(){[...$('#b').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));c.fillStyle='#15171c';c.fillRect(0,0,800,250);const s=23;
+ const row=(y,off,l,xs)=>{text(c,l,20,y-10,COL.dim);for(let i=0;i<32;i++){c.fillStyle='#000';c.fillRect(20+i*s,y,s-2,s+12);}
+  for(let i=0;i<24;i++){if(src[i>>3]>>(7-(i&7))&1){c.fillStyle=K[i>>3];c.fillRect(20+(i+off)*s,y,s-2,s+12);}}for(let k=0;k<=4;k++){c.fillStyle='#777';c.fillRect(18+k*8*s,y-5,2,s+22);}};
+ row(50,0,'Stored in memory');row(155,n*2,'Drawn '+n*2+' pixels further right');$('#t').textContent=steps[n];}
+draw();
+</script></html>

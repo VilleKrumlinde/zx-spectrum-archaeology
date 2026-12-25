@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound in the leftover time</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/room.js"></script>
+<main>
+<h1>Sound in the leftover time</h1>
+<p class="lead">The speaker of a 48K Spectrum is one bit: in or out. To make a tone, the processor has to flip it by hand, again and again. That usually means everything else stops.</p>
+<h2>One loop, two jobs</h2>
+<p>Games that want a steady speed finish their work and then wait for the next TV picture. Starquake waits by making noise. Its sound loop flips the speaker, counts down a short delay, and in that delay watches the ROM's picture counter. As soon as the counter changes, the loop ends and the next round begins.</p>
+<pre><code>A5BA  LD A,C
+A5BB  XOR $10          <i>; flip the speaker bit</i>
+A5BD  LD C,A
+A5BE  OUT ($FE),A
+A5C0  LD B,E           <i>; E sets the pitch</i>
+A5C1  LD A,($5C78)     <i>; the picture counter</i>
+A5C4  CP D
+A5C5  RET NZ           <i>; new picture: stop, get to work</i>
+A5C6  DJNZ A5C1
+A5C8  JR A5BA</code></pre>
+<div class="lab"><b>One TV picture, 69,888 cycles</b>
+<canvas id="f" width="760" height="190" style="width:100%"></canvas>
+<div class="row"><label>Work this time <input type="range" id="w" min="0" max="24000" step="500" value="14500"></label></div>
+<p class="cap" id="ft"></p></div>
+<p>In play the work was typically done after 45,000 cycles, so about a third of each picture was left for sound. If a lot is going on, the sound simply gets a little shorter in that picture. The speed doesn't change: 5,338 of 5,425 rounds took exactly one picture. Drawing a new room is one of the things that take longer. If there is nothing to play, the processor just sleeps until the interrupt.</p>
+<p>Each effect is only four bytes: a length, a start pitch, how fast the pitch changes, and a start value for a counter. The pitch is mixed with that counter using <code>XOR</code>, which gives the sounds their gritty warble.</p>
+<h2 id="tune">A tune that breathes</h2>
+<p>With one bit you can't change the volume or the shape of a wave. But you can choose <b>when</b> to flip. If the speaker is out half the time and in half the time, the tone is full. If one part is short and the other long, it sounds thin and nasal. The pitch stays the same, as long as both parts add up to the same length.</p>
+<p>The title music slides between the two. After every wave, one part gets a step longer and the other a step shorter. When a part has shrunk to almost nothing, it turns around.</p>
+<div class="lab"><b>The wave</b>
+<canvas id="c" width="760" height="250" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Slide <input type="range" id="s" min="0" max="180" value="0"></label><button id="h1">Hear it sliding</button><button id="h2">Hear it fixed</button></div>
+<p class="cap" id="t"></p></div>
+<h2>Swapping an instruction for its opposite</h2>
+<p>How can one loop make one part longer and the other shorter? Both parts run through the same code, one after the other. In the middle stands an instruction that adds one. Between the two parts, the program changes that byte in its own code:</p>
+<pre><code>DA64  LD A,($DA41)     <i>; the instruction inside the loop</i>
+DA67  LD C,A
+DA68  LD A,$4E
+DA6A  SUB C            <i>; $4E - $23 = $2B, $4E - $2B = $23</i>
+DA6B  LD ($DA41),A
+DA6E  RET</code></pre>
+<p><code>$23</code> is <code>INC HL</code>, add one. <code>$2B</code> is <code>DEC HL</code>, take one away. The two codes add up to <code>$4E</code>, so one subtraction turns each into the other. To turn the slide around, the program does the swap once more.</p>
+<p>I logged the speaker during the tune. The first waves were 5000 + 5000 cycles, then 4974 + 5026, then 4948 + 5052. The sum was 10,000 every time.</p>
+<p>While the tune plays, nothing else moves. It is only used on still screens, and any key ends it at once.</p>
+<footer>Effect player <code>$A57B</code>, effects <code>$A607</code>. Tune player <code>$D9DE</code>, note lengths <code>$DA70</code>. A second effect player for still moments is at <code>$D7C0</code>. The demo plays a single test note, not the game's music.</footer>
+</main>
+<script>
+const f=$('#f').getContext('2d'),c=$('#c').getContext('2d');
+function frame(){const w=+$('#w').value,T=69888,X=t=>20+t/T*720;f.fillStyle='#15171c';f.fillRect(0,0,760,190);const B=[[0,26100,'#0e7490','sprites'],[26100,30100,'#7e22ce','colour'],[30100,30100+w,'#b45309','movement'],[30100+w,T,'#166534','sound']];
+ B.forEach(([a,b,col,n],i)=>{f.fillStyle=col;f.fillRect(X(a),40,X(b)-X(a),44);const m=(X(a)+X(b))/2;if(X(b)-X(a)>4||i===3)text(f,n,m,i%2?30:68,i%2?COL.dim:'#fff','14px system-ui,sans-serif','center');});
+ f.strokeStyle=COL.y;f.lineWidth=2;f.beginPath();const a=X(30100+w),e=X(T);let up=0;f.moveTo(20,150);f.lineTo(a,150);for(let x=a;x<e;x+=9){up^=1;f.lineTo(x,up?115:150);f.lineTo(Math.min(e,x+9),up?115:150);}f.stroke();text(f,'speaker',20,175,COL.dim,'14px system-ui,sans-serif');
+ $('#ft').textContent=`Sprites and colour take about 30,100 cycles, the rest ${w.toLocaleString('en')}. The speaker gets ${Math.round((T-30100-w)/T*100)}% of the picture. The next one starts on time.`;}
+$('#w').oninput=frame;frame();
+function widths(k){const L=190,q=k%376,d=q<188?q:376-q;return[L-d,L+d];}
+function draw(){const k=+$('#s').value,[a,b]=widths(k);c.fillStyle='#15171c';c.fillRect(0,0,760,250);const z=.92;let x=20;c.strokeStyle=COL.y;c.lineWidth=3;c.beginPath();c.moveTo(20,170);for(let i=0;i<2;i++){c.lineTo(x,80);x+=a*z;c.lineTo(x,80);c.lineTo(x,170);x+=b*z;c.lineTo(x,170);}c.stroke();c.lineWidth=1;
+ for(let i=0;i<3;i++){const X=20+i*380*z;c.strokeStyle='#555';c.beginPath();c.moveTo(X,40);c.lineTo(X,200);c.stroke();}text(c,'one wave',20+190*z,55,COL.dim,'14px system-ui,sans-serif','center');text(c,'the same length',20+570*z,55,COL.dim,'14px system-ui,sans-serif','center');
+ text(c,'out',20+a*z/2,110,COL.c,'15px system-ui,sans-serif','center');text(c,'in',20+(a+b/2)*z,160,COL.c,'15px system-ui,sans-serif','center');
+ $('#t').textContent=`Out ${(a*26+60).toLocaleString('en')} cycles, in ${(b*26+60).toLocaleString('en')} cycles, together ${(380*26+120).toLocaleString('en')}. After ${k} waves of a low test note.`;}
+$('#s').oninput=()=>{pl.pause();draw();};let t=0,di=1;const pl=player($('#p'),dt=>{t+=dt;if(t<30)return;t=0;let k=+$('#s').value+di;if(k>=180||k<=0)di=-di;$('#s').value=Math.max(0,Math.min(180,k));draw();});draw();
+let ac;function hear(slide){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=ac||new A();ac.resume();const R=ac.sampleRate,n=Math.floor(R*2.2),buf=ac.createBuffer(1,n,R),o=buf.getChannelData(0),L=145;let i=0,k=0;while(i<n){const q=k%(2*L-4),d=slide?(q<L-2?q:2*L-4-q):0,a=(L-d)*26/3.5e6*R,b=2*L*26/3.5e6*R;const s=k*b;for(;i<n&&i<s+b;i++)o[i]=(i<s+a?.12:-.12)*Math.min(1,(n-i)/2000);k++;}
+ const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start();}
+$('#h1').onclick=()=>hear(true);$('#h2').onclick=()=>hear(false);
+</script></html>

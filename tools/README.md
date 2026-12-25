@@ -1,0 +1,52 @@
+# Shared tools
+
+A small Spectrum emulator that Python scripts can drive. Used for every game except the first two. Ghosts 'n Goblins and Bubble Bobble have their own, older tools in their folders.
+
+It needs Python 3 and a C compiler (`cc`). It builds itself on first use. Bring your own `.z80` snapshots, since the games are not included.
+
+| File | What it does |
+|---|---|
+| `snap.py` | Reads `.z80` snapshots, 48K and 128K |
+| `spec.c`, `spec.py` | The emulator. `Spec('game.z80')` gives you a machine: press keys with `at`, run with `frames`, call your own function at an address with `on`, log memory writes with `watch`, and disassemble with `dis` |
+| `sheet.py` | Saves many screens in one picture |
+| `z80dis.py`, `png.py` | Disassembler and image writer |
+
+```python
+from spec import Spec
+s = Spec('game.z80')
+s.at(60, 'enter')        # press Enter at frame 60
+s.frames(300)            # run for six seconds
+s.png('out_screen.png')
+print(s.top(10, 256))    # where the time went
+```
+
+There is no Spectrum ROM inside. Calls to it are counted and skipped, apart from a stand-in for the routine that finds a pixel's address. Slowdown from shared video memory is off by default. An unconnected port always reads 255. Cobra needs more than that, so its scripts add it.
+
+## Scripts for each game
+
+Run them from the project folder, with your snapshot as the first argument.
+
+| Script | Result |
+|---|---|
+| `head-over-heels/tools/rooms.py SNAPSHOT` | Decodes all 301 rooms |
+| `head-over-heels/tools/play.py SNAPSHOT out_hoh.png` | Walks around and saves pictures |
+| `fairlight-2/tools/trace.py SNAPSHOT` | Lists the commands that draw the first room |
+| `fairlight-2/tools/rooms.py SNAPSHOT out_rooms.png` | Draws every room |
+| `flying-shark/tools/timing.py SNAPSHOT` | The tearing experiment |
+| `flying-shark/tools/strips.py SNAPSHOT` | Unpacks the landscape |
+| `cobra/tools/landscape.py SNAPSHOT` | Rebuilds the picture from the maps and compares it with the game |
+| `cobra/tools/timing.py SNAPSHOT` | Tearing with and without listening for the beam |
+| `commando/tools/route.py SNAPSHOT` | Decodes the route and checks the erasers |
+| `commando/tools/repair.py SNAPSHOT` | Plays with and without the self-repair |
+| `green-beret/tools/scenery.py SNAPSHOT` | Decodes all four stages and compares them with the game |
+| `green-beret/tools/timing.py SNAPSHOT` | Counts sprites caught by the beam |
+| `mikie/tools/rooms.py SNAPSHOT` | Runs the room scripts and compares the result |
+| `mikie/tools/walking.py SNAPSHOT` | Compares rebuilt walking and chase rules with the game |
+| `starquake/tools/rooms.py SNAPSHOT` | Decodes all 512 rooms and compares them with the game |
+| `starquake/tools/timing.py SNAPSHOT` | Measures the sprite drawing |
+| `starstrike-2/tools/shapes.py SNAPSHOT` | Lists the 3D objects |
+| `starstrike-2/tools/tearing.py SNAPSHOT` | Tearing with and without the pause |
+| `terra-cresta/tools/map.py SNAPSHOT` | Decodes the map and compares a full lap with the game |
+| `terra-cresta/tools/timing.py SNAPSHOT` | Tearing with and without the pause |
+
+The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

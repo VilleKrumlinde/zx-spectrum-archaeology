@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A fill that knows how far to jump</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>A fill that knows how far to jump</h1>
+<p class="lead">Every solid surface in the game is made of triangles, and every triangle goes through one routine.</p>
+<h2>One line of a triangle</h2>
+<p>The Spectrum stores eight pixels in one byte. So a filled line has three parts: a left byte that is partly covered, some full bytes, and a right byte that is partly covered. The two ends need care. The middle should just be fast.</p>
+<p>The fastest simple way to fill bytes is to skip the loop and write the instructions out: "store, next, store, next". The game has 32 such pairs in a row, enough for the whole width of the view. For five full bytes, it jumps to a place five pairs before the end.</p>
+<div class="lab"><b>Step down a triangle</b>
+<canvas id="c" width="768" height="384" style="width:100%"></canvas>
+<canvas id="d" width="760" height="150" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Line <input type="range" id="s" min="0" max="110" value="30"></label></div>
+<div class="row"><label>Pattern <select id="k"><option value="1">solid</option><option value="4" selected>half</option><option value="5">quarter</option><option value="6">three quarters</option><option value="7">small squares</option><option value="2">upright stripes</option><option value="3">flat stripes</option><option value="0">black</option></select></label><span id="t"></span></div>
+<p class="cap">Yellow and blue: the partly covered bytes. Below: the 32 store pairs in memory. The bright ones are used for this line. The patterns come from the game's table.</p></div>
+<h2>The jump target counts for you</h2>
+<p>Where should it jump? You could subtract the left position from the right one, on every line. The game doesn't. It keeps the jump target in a register, and changes it only when something changes:</p>
+<ul><li>The left edge moves one byte to the right: one pair fewer. Add 2.</li><li>The right edge moves one byte to the right: one pair more. Subtract 2.</li></ul>
+<pre><code>8D9F  LD A,IXL         <i>; low byte of the jump target</i>
+8DA1  CP $42           <i>; no full bytes in between?</i>
+8DA3  JP Z,$8E45       <i>; then the line is finished</i>
+8DA6  PUSH HL
+8DA7  INC HL
+8DA8  JP (IX)          <i>; jump into the row</i></code></pre>
+<p>Each pair is two bytes long, so one byte of width is always a step of 2. When you follow a slanted edge, you have to notice byte borders anyway. The width costs almost nothing extra. A pair takes 11 cycles, compared to 21 for the processor's own copy instruction.</p>
+<p>The slopes are handled the same way. Before drawing, the game writes the numbers for each edge straight into the instructions that use them.</p>
+<h2 id="half">One byte, new direction</h2>
+<p>A triangle changes shape at its middle corner. One of its two edges ends there and another begins. The game fills the upper part from the top down. Then it fills the lower part <b>from the bottom up</b>, with the same code. Both parts are simply "start at a point and get wider".</p>
+<p>To go down one line, you add 32 to the address, because a line has 32 bytes. The game keeps the constant -32 in the <b>stack pointer</b>, which normally has a very different job. Subtracting -32 goes down. Adding it goes up. The two instructions differ in one byte:</p>
+<pre><code>ED 72   SBC HL,SP      <i>; subtract -32: one line down</i>
+ED 7A   ADC HL,SP      <i>; add -32: one line up</i></code></pre>
+<p>So <code>72</code> or <code>7A</code> is written into three places, and the triangle grows the other way. An interrupt during this time would use this address as its stack and overwrite some bytes near the end of memory. That area seems to be left free for it.</p>
+<h2>Shades from patterns</h2>
+<p>There are no shades of a colour on the Spectrum. The game uses eight patterns instead, two bytes each. One byte is the pattern. The other says what to flip on every second line. That gives checks, stripes and even plain black, which can hide what is behind it.</p>
+<p><img src="img/launch.png" alt="A many-sided space base after launch, shaded in green with solid and dotted triangles" width="380"></p>
+<p>In the reactor rooms, the game changes this pattern table. All surfaces with that pattern change their look at once, and no object has to be touched (<code>$D2D6</code>).</p>
+<div class="scroll"><table><tr><th>Triangle</th><th>Pixels</th><th>Cycles</th><th>Per pixel</th></tr>
+<tr><td>Half of the view</td><td>16,511</td><td>72,297</td><td>4.4</td></tr><tr><td>Large and slanted</td><td>11,718</td><td>70,621</td><td>6.0</td></tr><tr><td>Narrow</td><td>1,537</td><td>38,783</td><td>25</td></tr><tr><td>Small</td><td>324</td><td>12,472</td><td>38</td></tr></table></div>
+<p>So size is cheap and edges are expensive. The biggest triangle still takes about as long as one TV picture.</p>
+<footer>Triangle routine <code>$8C1E</code>, line loop <code>$8D8C</code>, row of stores up to <code>$8E43</code>. Direction bytes <code>$8D95</code>, <code>$8E47</code>, <code>$8F06</code>. Pattern table <code>$8F46</code>. The demo shows the method. Its edge pixels can differ slightly from the original.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d'),T=[[118,8],[238,70],[22,118]];
+const ed=(a,b,y)=>a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]);
+// drawing order: top to middle, then bottom to middle
+const rows=[];for(let y=8;y<=70;y++)rows.push(y);for(let y=118;y>70;y--)rows.push(y);
+function span(y){const a=Math.round(ed(T[0],T[2],y)),b=Math.round(y<70?ed(T[0],T[1],y):ed(T[1],T[2],y));return a<b?[a,b]:[b,a];}
+$('#s').max=rows.length-1;
+function draw(){const n=+$('#s').value,[base,flip]=SS.pat[$('#k').value];c.fillStyle='#000';c.fillRect(0,0,768,384);
+ for(let i=0;i<=n;i++){const y=rows[i],[l,r]=span(y),v=y&1?base^flip:base;c.fillStyle='#e8d44d';for(let x=l;x<=r;x++)if(v>>(7-(x&7))&1)c.fillRect(x*3,y*3,3,3);}
+ c.strokeStyle='#666';c.lineWidth=1;c.beginPath();T.forEach((p,i)=>i?c.lineTo(p[0]*3,p[1]*3):c.moveTo(p[0]*3,p[1]*3));c.closePath();c.stroke();
+ const y=rows[n],[l,r]=span(y),L=l>>3,R=r>>3,mid=Math.max(0,R-L-1),box=(x,k)=>{c.strokeStyle=k;c.lineWidth=2;c.strokeRect(x*24,y*3-4,24,11);};
+ c.fillStyle='#ffffff30';c.fillRect((L+1)*24,y*3-4,mid*24,11);box(L,COL.y);box(R,COL.c);
+ d.fillStyle='#15171c';d.fillRect(0,0,760,150);text(d,'The row of 32 store pairs',20,28,COL.dim);const w=22;
+ for(let i=0;i<32;i++){const on=i>=32-mid;d.fillStyle=on?'#7c6b13':'#262a35';d.fillRect(20+i*w,62,w-2,34);d.fillStyle=on?'#fff':'#667';d.font='11px ui-monospace,monospace';d.fillText('st',24+i*w,83);}
+ const x=20+(32-mid)*w;d.fillStyle=COL.y;d.beginPath();d.moveTo(x+4,58);d.lineTo(x-4,46);d.lineTo(x+12,46);d.fill();text(d,'jump here',Math.min(x-4,660),38,COL.y,'13px system-ui,sans-serif',x>120?'right':'left');
+ text(d,'jump target, low byte: $'+hex(0x44-2*mid),20,130,'#ddd','14px ui-monospace,monospace');
+ $('#t').textContent=`${mid} full bytes. ${n<=62?'First part: downwards.':'Second part: from the bottom up.'}`;}
+$('#s').oninput=()=>{pl.pause();draw();};$('#k').onchange=draw;let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<70)return;t=0;$('#s').value=(+$('#s').value+1)%rows.length;draw();},false);draw();
+</script></html>

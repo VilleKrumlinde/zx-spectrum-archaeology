@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrolling by moving one instruction</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Scrolling by moving one instruction</h1>
+<p class="lead">Every tile on screen is redrawn on every update. That turns a problem into a gift.</p>
+<h2>The usual way, and its cost</h2>
+<p>To scroll smoothly you would normally move the whole picture in memory by one line. The playfield here is 18 tiles wide and 24 tall, about 3.4 kilobytes. Moving all that and still drawing sprites is too much, and the screen's strange memory layout makes it worse.</p>
+<h2>Cut the tiles instead</h2>
+<p>The painter keeps <b>two</b> screen positions: one in the row above, one in the row below. It draws the first part of each tile at the bottom of the upper row and the rest at the top of the lower row. To switch between them it uses <code>EX DE,HL</code>, a one-byte instruction that swaps the two positions.</p>
+<p>The step to the next line, <code>INC H</code>, is also one byte and takes the same time. So the game can replace one of them with the swap. Where the swap sits decides where the tile is cut, and that is the scroll position.</p>
+<div class="lab"><b>One column of tiles</b>
+<canvas id="c" width="760" height="450" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Scroll <input type="range" id="s" min="0" max="7" value="3"></label><span id="t"></span></div>
+<p class="cap">Real tiles from the first map. Yellow lines are drawn before the swap, blue ones after it. The highlighted instruction is the only thing that changes.</p></div>
+<p>The loop contains three copies of this code, one for each of three neighbouring tiles. So three bytes are changed before painting, and restored afterwards (<code>$C825</code> and <code>$C839</code>). The table of positions has eight bytes: <code>13 11 0E 0C 09 07 04 02</code>.</p>
+<h2>Reading with the stack</h2>
+<p>There is no time for a normal copy loop either. The map on screen is a list of addresses, one per tile. The painter points the stack pointer at that list and pops three addresses. Then it points the stack pointer at each tile and pops its eight lines, two at a time.</p>
+<pre><code>C794  POP HL           <i>; addresses of the next three tiles</i>
+C795  POP IX
+C797  POP IY
+C799  LD (C7F2),SP     <i>; remember where we were</i>
+C79D  LD SP,HL         <i>; now read the tile itself</i>
+C7A1  POP BC           <i>; two lines</i>
+C7A2  LD (HL),C
+C7A3  INC H            <i>; or EX DE,HL</i>
+C7A4  LD (HL),B
+C7A5  INC H            <i>; or EX DE,HL</i></code></pre>
+<p>The complete playfield takes 84,094 processor cycles, and it was exactly the same in all 500 updates I measured. That is about 195 cycles per tile. The constant time is no accident: <a href="beam.html">the next page</a> depends on it.</p>
+<h2 id="rom">The ROM as a waste bin</h2>
+<p>For the top row of tiles, the "row above" lies outside the picture. It would need a special case, and that would cost time and code. But the painter starts with the address <code>$0007</code>. That is the ROM, which can't be changed, so those lines simply vanish. In one update I counted 54 such writes, exactly three lines of 18 tiles.</p>
+<p><a href="../bubble-bobble/rom-clipping.html">Bubble Bobble</a> found the same trick for its sprites.</p>
+<footer>Painter <code>$C772</code>. Patching <code>$C825</code>, scroll position <code>$9C00</code>, table <code>$9C02</code>. The screen map is at <code>$F6D1</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),ch=unb64(FS.ch),col=13,T=[2,3,4,5,6].map(r=>{const i=FS.ptr[r*18+col];return ch.slice(i*8,i*8+8);});
+function draw(){const s=+$('#s').value,n=8-s;c.fillStyle='#15171c';c.fillRect(0,0,760,450);const z=11,x=40,y0=50;text(c,'Screen',x,34,COL.dim);
+ for(let r=0;r<4;r++){c.strokeStyle='#555';c.strokeRect(x,y0+r*8*z,8*z,8*z);text(c,'row '+(r+1),x+8*z+10,y0+r*8*z+48,'#777','13px system-ui,sans-serif');}
+ T.forEach((t,k)=>{for(let l=0;l<8;l++){const y=(k-1)*8+s+l;if(y<0||y>=32)continue;const first=l<n;for(let b=0;b<8;b++)if(t[l]>>(7-b)&1){c.fillStyle=k===2?(first?COL.y:COL.c):'#4b5563';c.fillRect(x+b*z,y0+y*z,z,z);}if(k===2){c.fillStyle=first?COL.y:COL.c;c.fillRect(x-10,y0+y*z,5,z-1);}}});
+ text(c,'The code that draws the middle tile',250,34,COL.dim);
+ for(let l=0;l<8;l++){const y=62+l*46,f=l<n;if(l%2===0)text(c,'POP BC',250,y,'#777','16px ui-monospace,monospace');text(c,'LD (HL),'+(l%2?'B':'C'),340,y,f?COL.y:COL.c,'16px ui-monospace,monospace');text(c,'line '+(l+1),450,y,'#777','13px system-ui,sans-serif');
+  const sw=l===n-1;if(sw){c.fillStyle='#7f1d1d';c.fillRect(530,y-18,130,26);}text(c,sw?'EX DE,HL':l<7?'INC H':'',540,y,sw?'#fff':'#999','16px ui-monospace,monospace');if(sw)text(c,'swap rows',670,y,COL.r,'13px system-ui,sans-serif');}
+ $('#t').textContent=s?`${n} lines above the cut, ${s} below.`:'The tile fits one row. The swap comes last and changes nothing visible.';}
+$('#s').oninput=()=>{pl.pause();draw();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<600)return;t=0;$('#s').value=(+$('#s').value+1)%8;draw();},false);draw();
+</script></html>

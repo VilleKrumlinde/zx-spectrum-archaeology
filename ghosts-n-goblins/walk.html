@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Position is the animation</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script><script src="js/data-arthur.js"></script>
+<main>
+<h1>Position is the animation</h1>
+<p class="lead">Arthur's walk has four frames. Smooth movement needs four shifted copies of every frame. He gets by with four images per direction instead of sixteen.</p>
+
+<h2>The problem with smooth sprites</h2>
+<p>Each byte of Spectrum screen memory holds eight pixels side by side. To draw a sprite anywhere but on an 8-pixel boundary, its bits must be shifted. That is too slow to do while drawing, so games store pre-shifted copies. Everything here moves in steps of 2 pixels, so there are four possible positions within a cell. Four walk frames × four shifts = sixteen images per direction.</p>
+
+<h2>The insight</h2>
+<p>Arthur walks 2 pixels per step and changes frame on every step. So the frame number and the position within the cell <em>always change together</em>. Frame 1 is only ever seen at shift 0, frame 2 at shift 1, and so on. The other twelve images can never appear, so the game never makes them.</p>
+<div class="lab"><b>Walk Arthur</b><p class="cap">Real graphics from the game's memory. Each vertical line is a byte boundary.</p>
+<canvas id="c" width="768" height="168" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><input id="x" type="range" min="0" max="104" value="0" aria-label="Arthur's position in 2-pixel steps"><label><input type="checkbox" id="mk"> show mask</label></div>
+<div class="cap">The sixteen images a general engine would store. Only the lit ones exist:</div>
+<canvas id="g" width="768" height="232" style="width:100%"></canvas><div id="s" class="mono"></div></div>
+<p>I logged every walking frame the running game drew. Shift 0 always used the image at <code>$CC00</code>, shift 1 <code>$CC80</code>, shift 2 <code>$CD01</code> and shift 3 <code>$CD81</code>, with no exceptions. There is no animation counter for walking. <strong>The position is the counter.</strong></p>
+
+<h2>What about scrolling?</h2>
+<p>When the screen scrolls, Arthur stays put while the world moves. His position stops changing, so the trick breaks. For that case the game keeps three extra frames per direction, unshifted, because he is pinned at one spot. Those do use a counter (<code>$9C13</code>).</p>
+<div class="scroll"><table><tr><th></th><th>Images</th><th>Bytes</th></tr><tr><td>All frames at all shifts, both directions</td><td>32</td><td>4,096</td></tr><tr><td>What the game stores (8 walking + 6 scrolling)</td><td>14</td><td>1,792</td></tr></table></div>
+
+<h2>Mirrors, for free</h2>
+<p>Left-facing frames are made at start-up by mirroring the shifted right-facing ones. Mirroring an image also reverses its shift: shift 0 becomes shift 3, 1 becomes 2. So one pass over the four finished frames gives exactly the four that are needed (<code>$69AE</code>).</p>
+
+<h2>Off by one, on purpose</h2>
+<p>Why <code>$CD01</code> and not <code>$CD00</code>? Two frames fit in a 256-byte page, so the game must turn a shift of 0 to 3 into a page and a half-page. It rotates the bits right by one:</p>
+<pre><code>9C2A  ADD A,$CC        <i>; page: shift / 2</i>
+9C2C  LD D,A
+9C2D  RRC E            <i>; 0,1,2,3 becomes 00,80,01,81</i>
+9C2F  RET</code></pre>
+<p>That leaves a stray 1 in the lowest bit for shifts 2 and 3. Clearing it would take two more instructions on every draw. Instead, those two frames are simply <em>stored one byte later</em>.</p>
+<footer>Code: frame choice <code>$9BA0</code>, preparation <code>$685A</code>, mirroring <code>$693E</code>.</footer>
+</main>
+<script>
+// 120 bytes -> 24 rows of [3 graphic bytes, 3 mask bytes], in the order the drawing routine pops them
+function decode(b64){const b=unb64(b64),r=[];for(let i=0;i<120;i+=10){const q=b.subarray(i,i+10);r.push([[q[5],q[3],q[1]],[q[4],q[2],q[0]]],[[q[6],q[7],q[9]],[q[4],q[2],q[8]]]);}return r;}
+const F=[0,1,2,3].map(i=>decode(ARTHUR['R'+i]));let X=0,acc=0;
+function spr(ctx,f,x,y,s,mask,dx=0,alpha=1){ctx.globalAlpha=alpha;f.forEach(([g,k],ry)=>{for(let i=0;i<24;i++){const on=g[i>>3]>>(7-(i&7))&1,m=k[i>>3]>>(7-(i&7))&1;if(on)ctx.fillStyle='#00d7d7';else if(!m&&mask)ctx.fillStyle='#e0319a';else if(!m)ctx.fillStyle='#000';else continue;ctx.fillRect(x+(i+dx)*s,y+ry*s,s,s);}});ctx.globalAlpha=1;}
+const c=$('#c').getContext('2d'),g=$('#g').getContext('2d');
+function draw(){const cell=X>>2,ph=X&3;c.fillStyle='#12210f';c.fillRect(0,0,768,168);c.fillStyle='#2c5a26';c.fillRect(0,156,768,12);c.fillStyle='#ffffff22';for(let i=0;i<=32;i++)c.fillRect(i*24,0,1,168);
+  spr(c,F[ph],cell*24,84,3,$('#mk').checked);
+  g.fillStyle='#0d0e12';g.fillRect(0,0,768,232);for(let f=0;f<4;f++)for(let p=0;p<4;p++){const lit=f===p,cur=lit&&p===ph;
+    if(cur){g.fillStyle='#ffd43b';g.fillRect(70+p*170,6+f*56,64,52);g.fillStyle='#0d0e12';g.fillRect(72+p*170,8+f*56,60,48);}
+    spr(g,F[f],76+p*170,8+f*56,2,false,(p-f)*2,lit?1:.13);}
+  g.fillStyle='#aaa';g.font='14px system-ui';for(let f=0;f<4;f++)g.fillText('Frame '+(f+1),6,38+f*56);
+  $('#x').value=X;$('#s').textContent=`x = ${X*2} px   cell ${cell}, shift ${ph}   image $${['CC00','CC80','CD01','CD81'][ph]}`;}
+$('#x').oninput=e=>{X=+e.target.value;pl.pause();draw();};$('#mk').onchange=draw;
+const pl=player($('#play'),dt=>{acc+=dt;if(acc>140){acc=0;X=(X+1)%105;draw();}});draw();
+</script></html>

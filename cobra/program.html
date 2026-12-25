@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The landscape is a program</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/scene.js"></script>
+<main>
+<h1>The landscape is a program</h1>
+<p class="lead">The quickest way to fill a Spectrum screen is a trick with the stack. Cobra builds its whole renderer around it.</p>
+<h2>Why PUSH?</h2>
+<p>The stack is meant for remembering things. <code>PUSH</code> stores two bytes from a register pair and moves on, all in 11 processor cycles. If you point the stack at the screen, each <code>PUSH</code> paints 16 pixels. The usual copy instruction needs 21 cycles for a single byte.</p>
+<p>The catch is that the bytes must already be in registers, and there are few of those. So Cobra's walls are made of only three pieces: a left end, a middle and a right end. Together they are 48 pixels, six bytes for each line. They fit exactly in <code>BC</code>, <code>DE</code> and <code>AF</code>. The register pair <code>HL</code> holds empty sky.</p>
+<p>Now a row of landscape is just a choice of register, 14 times. That choice can be written down as instructions.</p>
+<div class="lab"><b>From map to program to picture</b>
+<canvas id="c" width="760" height="470" style="width:100%"></canvas>
+<div class="row"><label>Place <input type="range" id="p" min="0" max="31" value="9"></label><label>Map row <input type="range" id="r" min="0" max="7" value="2"></label><button id="g">Run the program</button></div>
+<p class="cap" id="t"></p><p class="cap">Real map cells and textures from round 1. The list runs from right to left, because the stack grows downwards. The program shown runs 16 times, once for each line of the row.</p></div>
+<h2>Two textures in one row</h2>
+<p>Some rows have two kinds of wall in view. Then the compiler inserts a few more instructions that reload the three register pairs in the middle of the line. There is room for one such change and no more. I checked every one of the 3,072 possible views in the three maps: none needs more than two textures. The map had to be designed with this limit in mind.</p>
+<pre><code>; one generated row, painted from right to left
+PUSH HL            <i>; sky</i>
+PUSH AF            <i>; right end</i>
+PUSH DE            <i>; middle</i>
+PUSH BC            <i>; left end</i>
+LD (keep),SP       <i>; change texture: remember the place</i>
+LD SP,IX           <i>; the second texture</i>
+POP BC
+POP DE
+POP AF
+LD SP,(keep)       <i>; and carry on painting</i>
+PUSH AF</code></pre>
+<h2>Written while you walk</h2>
+<p>There are two complete programs of eight rows, 30 bytes per row. One is running while the other is written. When you take a step, the game commits to 16 pixels of movement. That takes eight updates. In the first four it writes two rows each time, and after the fourth it swaps the programs.</p>
+<p>While I held the joystick to the right, this pattern repeated without a single exception: 8 rows, one swap, 8 updates. Writing two rows costs up to about 5,900 cycles, a small part of the 140,000 in one update.</p>
+<p>Painting all 128 lines takes between 40,200 and 44,000 cycles. The generated code spends about 11 to 12 cycles per byte, everything included. Simply copying a finished picture of the same size with the block copy instruction would take 75,000, and the picture would still have to be made first.</p>
+<h2 id="four">Eight positions from four copies</h2>
+<p>The landscape moves in steps of 2 pixels, so a 16-pixel cell has eight positions. When a round starts, the game makes four copies of each texture, turned by 0, 2, 4 and 6 pixels. What falls off the right edge comes back on the left.</p>
+<p>For positions 8 to 14 it uses the same four copies, and starts painting one byte further right. That is one <code>INC L</code>. So one round needs 864 bytes of stored texture, unpacked to 3,456.</p>
+<h2 id="cell">Inside a map cell</h2>
+<p>A round is 128 cells wide and 8 high, and wraps around at the ends. Each cell is two bytes:</p>
+<div class="scroll"><table><tr><th>Bits</th><th>Meaning</th></tr><tr><td>first byte, lowest 2</td><td>sky, left, middle or right</td></tr><tr><td>first byte, next 3</td><td>which of eight textures</td></tr><tr><td>second byte, lowest 3</td><td>colour of the upper half, from a list of eight</td></tr><tr><td>second byte, next 3</td><td>colour of the lower half</td></tr><tr><td>second byte, top bit</td><td>solid: you can stand on it</td></tr></table></div>
+<p>The maps are not compressed, 2 kilobytes for each of the three rounds. In return, finding a cell is trivial: the row is the high half of the address and the column is the low half. When the column passes 255 it starts again at 0, which is exactly the wrap-around the map needs.</p>
+<p>Before an enemy enters, the game reads the solid bits at both edges of the screen into two bytes, one bit per row. One <code>AND</code> with your own row tells whether there is floor at your height on that side. If so, the enemy walks in there. If neither side fits, it arrives at one of a few fixed heights. At street level there is always floor.</p>
+<footer>Compiler <code>$9DCF</code>, programs at <code>$8900</code> and <code>$8B00</code>, runner <code>$9C8A</code>, copies made at <code>$9A17</code>. The map in use is at <code>$8000</code>. Enemy entry <code>$AB86</code> and <code>$98AF</code>. My decoder rebuilt 1.6 million bytes of picture from the maps and matched the real screen exactly, see <code>tools/landscape.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),NM=['PUSH HL','PUSH BC','PUSH DE','PUSH AF'],WH=['sky','left','middle','right'],K=['#4b5563',COL.c,COL.y,COL.g];let done=14,tm=0;
+function draw(){const c0=+$('#p').value,r=+$('#r').value,z=3;c.fillStyle='#15171c';c.fillRect(0,0,760,470);
+ text(c,'1. The map row, 14 cells',44,24,COL.dim);let last=null,ops=[];
+ for(let k=0;k<14;k++){const x=cell(r,c0+k),p=x&3,X=44+k*48;c.fillStyle=K[p];c.globalAlpha=.85;c.fillRect(X,34,46,40);c.globalAlpha=1;text(c,WH[p],X+23,52,p?'#000':'#fff','12px system-ui,sans-serif','center');text(c,p?'tex '+(x>>2):'',X+23,68,'#000','12px system-ui,sans-serif','center');}
+ for(let k=13;k>=0;k--){const x=cell(r,c0+k),p=x&3;if(p&&last!==null&&last!==x>>2)ops.push([k,'reload',-1]);if(p)last=x>>2;ops.push([k,NM[p],p]);}
+ text(c,'2. The program, in the order it runs',44,110,COL.dim);ops.forEach((o,i)=>{const X=44+Math.floor(i/5)*225,Y=134+i%5*25,on=13-o[0]<done;text(c,(i+1)+'.',X,Y,'#777','14px ui-monospace,monospace');text(c,o[1]==='reload'?'reload BC DE AF':o[1],X+34,Y,!on?'#555':o[2]<0?COL.r:o[2]?K[o[2]]:'#aaa','14px ui-monospace,monospace');});
+ text(c,'3. The picture',44,284,COL.dim);
+ for(let k=0;k<14;k++){const on=13-k<done;for(let y=0;y<16;y++){const s=bitsOf(r,c0+k,1,y,0,'1'.repeat(16))[0];const pap=paper(colour(r,c0+k,y>7));for(let i=0;i<16;i++){c.fillStyle=!on?'#222':s[i]==='1'?'#000':pap;c.fillRect(44+k*48+i*z,300+y*z,z,z);}}}
+ c.strokeStyle='#555';c.strokeRect(43,299,14*48+2,50);
+ text(c,'The view around it',44,376,COL.dim,'13px system-ui,sans-serif');
+ for(let q=0;q<8;q++)for(let k=0;k<14;k++)for(let y=0;y<16;y+=2){const s=bitsOf(q,c0+k,1,y,0,'1'.repeat(16))[0],pap=paper(colour(q,c0+k,y>7));for(let i=0;i<16;i+=2){c.fillStyle=s[i]==='1'?'#000':pap;c.fillRect(200+k*16+i,356+q*13+y*.8,2,1.8);}}
+ c.strokeStyle=COL.y;c.strokeRect(199,355+r*13,226,14);
+ const w=ops.filter(o=>o[2]<0).length;$('#t').textContent=`${ops.length-w} PUSH instructions${w?', and one change of texture':''}. ${14*11+w*80} cycles for the generated part of one line.`;}
+$('#p').oninput=$('#r').oninput=()=>{done=14;draw();};$('#g').onclick=()=>{done=0;draw();clearInterval(tm);tm=setInterval(()=>{done++;draw();if(done>=14)clearInterval(tm);},160);};draw();
+</script></html>

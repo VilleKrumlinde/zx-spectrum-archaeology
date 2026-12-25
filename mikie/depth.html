@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Furniture that knows its depth</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<script src="js/room.js"></script>
+<h1>Furniture that knows its depth</h1>
+<p class="lead">You can walk behind a desk and in front of the next. The game never sorts anything to make that work.</p>
+<h2>A number in every square</h2>
+<p>The screen is 32 by 24 squares. Beside it the game keeps a second map of the same size, with one number per square. It says how far back the furniture in that square stands. Empty floor gets 255.</p>
+<p>The numbers come from the <a href="script.html">room script</a>. While it draws a desk tile, it stores the desk's number in the same step. So the picture and the depth can never disagree.</p>
+<p>A figure has a number too: 21 minus the row where its head is. The further up the screen it stands, the further back it is. For each square the drawing routine asks one question: is the furniture's number smaller than mine? Then the furniture is in front, and the square is <b>left alone</b>.</p>
+<div class="lab"><b>Walk among the desks</b>
+<canvas id="c" width="768" height="576" style="width:100%;touch-action:none;cursor:move"></canvas>
+<div class="row"><label>across <input type="range" id="x" min="16" max="216" step="2" value="62"></label><label>down <input type="range" id="y" min="16" max="158" step="2" value="70"></label></div>
+<div class="row"><label><input type="checkbox" id="n" checked> show the numbers</label><label><input type="checkbox" id="on" checked> use them</label><label>Room <select id="r"><option value="0">Classroom</option><option value="1">Locker room</option></select></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real room, real numbers. Drag inside the picture or use the sliders. Red squares are hidden behind furniture. Here you can stand anywhere, but the game would not let you walk through a desk.</p></div>
+<h2>Small numbers, fine detail</h2>
+<p>Look at the desks in the classroom. The desk rows are 11, 7 and 3, and the chairs are one lower: 10, 6 and 2. A shared "desk and chair" script does this with an order meaning "one less than before". Each room only has to give the row's starting number.</p>
+<p>There is no cutting of single pixels. Everything is decided per 8 by 8 square, which is why the furniture is drawn to fill whole squares.</p>
+<h2 id="r">The awkward moment, and register R</h2>
+<p>Skipping a square also means not erasing in it. Usually that is right, because a hidden figure has nothing there to erase. But when a figure steps up into the next row, its number goes up by one. A square that was in front of the furniture a moment ago is now behind it, and still shows the old picture.</p>
+<p>The game spots that step. In squares where the numbers are <b>equal</b>, it then runs a variant that only erases. So the figure is cleaned away just before it disappears behind the desk.</p>
+<p>That needs a yes/no answer deep inside the drawing routine, where every normal register is in use, including the stack pointer. So the answer goes into <code>R</code>. The processor counts in it to refresh the memory chips, but it only changes the lower seven bits. The top bit stays as you set it:</p>
+<pre><code>AABC  LD A,$FF
+AABE  LD R,A           <i>; top bit on: "just stepped back"</i>
+...
+A9B8  JR NZ,$A9BF      <i>; numbers differ: draw normally</i>
+A9BA  LD A,R           <i>; also tests the top bit</i>
+A9BC  JP M,$A879       <i>; set: only erase</i></code></pre>
+<p>I switched the flag off in the running game. In the classroom, remains of figures were left on the screen in 66 of 80 samples. With the flag, there were none.</p>
+<footer>Depth map <code>$9B00</code>, stored column by column so that one step down is one address. Test <code>$A9AC</code> to <code>$AA09</code>. A related idea with whole objects is in <a href="../head-over-heels/sorting.html">Head over Heels</a>, which does sort.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),RM=[room(0),room(1)];
+function draw(){const R=RM[+$('#r').value],x=+$('#x').value,y=+$('#y').value,me=21-(y>>3),use=$('#on').checked,cx=x>>3;let hid=0,tot=0;const H=[];
+ for(let j=y>>3;j<=(y+31)>>3;j++)for(let i=cx;i<cx+3;i++){if(j>23||i>31)continue;tot++;if(use&&R.dp[j*32+i]<me){hid++;H.push([i,j]);}}
+ paintRoom(c,R,0,0,3,(o,v)=>{const i=o&31,l=o>>5,j=l>>3;if(i<cx||i>cx+2||l<y||l>y+31||use&&R.dp[j*32+i]<me)return v;return v|heroByte(2+(y>>3&1),x>>1&3,i-cx,l-y);});
+ if($('#n').checked)for(let j=0;j<24;j++)for(let i=0;i<32;i++){const d=R.dp[j*32+i];if(d===255)continue;c.fillStyle='rgba(0,0,0,.6)';c.fillRect(i*24+3,j*24+4,18,16);text(c,''+d,i*24+12,j*24+17,'#fff','12px ui-monospace,monospace','center');}
+ c.lineWidth=2;for(const [i,j] of H){c.strokeStyle=COL.r;c.strokeRect(i*24+1,j*24+1,22,22);}
+ c.strokeStyle='#fff';c.strokeRect(cx*24,(y>>3)*24,72,(((y+31)>>3)-(y>>3)+1)*24);
+ $('#t').textContent=`my number: 21 - ${y>>3} = ${me}. Hidden squares: ${hid} of ${tot}`;}
+for(const i of ['x','y'])$('#'+i).oninput=draw;for(const i of ['n','on','r'])$('#'+i).onchange=draw;
+let dr=0;const mv=e=>{if(!dr)return;const r=c.canvas.getBoundingClientRect(),k=256/r.width;$('#x').value=Math.max(16,Math.min(216,Math.round(((e.clientX-r.left)*k-8)/2)*2));$('#y').value=Math.max(16,Math.min(158,Math.round(((e.clientY-r.top)*k-16)/2)*2));draw();};
+c.canvas.onpointerdown=e=>{dr=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dr=0;draw();
+</script></html>

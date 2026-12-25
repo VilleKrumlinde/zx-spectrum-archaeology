@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>All collisions in one AND</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>All collisions in one AND</h1>
+<p class="lead">Checking everything against everything is slow. Here the objects leave shadows instead.</p>
+<h2>Shadows on two edges</h2>
+<p>Imagine a lamp shining across the playfield from the side, and another from above. Each shot throws one shadow on the left edge and one on the top edge. Two rectangles touch exactly when their shadows overlap <b>on both edges</b>.</p>
+<p>The game keeps both edges as rows of bytes. Every byte has eight bits. Each of the six possible shots owns one bit, and the player's plane owns another. They cast their shadows by setting their bit in the bytes they cover.</p>
+<p>To find out what hits an enemy, the game reads the side bytes next to that enemy and merges them with <code>OR</code>. It does the same for the top. Then it combines the two results with one <code>AND</code>. Each bit still standing is a shot that overlaps in both directions.</p>
+<div class="lab"><b>Move the enemy</b>
+<canvas id="c" width="760" height="470" style="width:100%;touch-action:none;cursor:move"></canvas>
+<div class="row"><label>x <input type="range" id="x" min="0" max="30" value="13"></label><label>y <input type="range" id="y" min="0" max="24" value="9"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">You can also drag inside the field. The coloured boxes are shots, and each owns one bit. Real shots are all the same size.</p></div>
+<h2>Why it is fast</h2>
+<ul><li>The work grows with the <b>number</b> of objects, not with the number of pairs. Seven casters and eight enemies would mean 56 pairs. Here it is seven casts and eight reads.</li>
+<li>It is exact for rectangles. It never reports a false hit.</li>
+<li>The answer says not only that something was hit, but what. It is stored with the enemy (<code>$BD6E</code>), and its behaviour code can act on it later.</li></ul>
+<pre><code>BD4F  OR (HL)          <i>; collect the side shadow...</i>
+BD50  ADD HL,DE
+BD51  DJNZ BD4F
+BD54  LD C,A
+...
+BD68  OR (HL)          <i>; ...and the top shadow</i>
+BD69  ADD HL,DE
+BD6A  DJNZ BD68
+BD6D  AND C            <i>; both: these are the hits</i>
+BD6E  LD (IY+$14),A</code></pre>
+<p>There is one more economy. When reading, the game skips ahead eight lines at a time, because no shadow is thinner than that. Afterwards both edges are wiped with a run of <code>PUSH</code> instructions, 16 bytes at a time.</p>
+<p><a href="../bubble-bobble/index.html">Bubble Bobble</a> solves the same problem in a completely different way.</p>
+<footer>Casting <code>$BBE5</code>, reading <code>$BCE9</code>, wiping <code>$BBC2</code>. The edges are at <code>$7E00</code> and <code>$7F00</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),O=[[4,3,3,4],[16,2,4,3],[24,7,3,4],[9,14,4,3],[20,15,3,4],[27,20,4,3]],K=['#22b8cf','#4ade80','#ff6b6b','#c79bf2','#fb923c','#f472b6'],s=13,ox=150,oy=120;
+const bin=v=>v.toString(2).padStart(8,'0');
+function draw(){const px=+$('#x').value,py=+$('#y').value,w=4,h=4;c.fillStyle='#15171c';c.fillRect(0,0,760,470);c.fillStyle='#000';c.fillRect(ox,oy,34*s,26*s);
+ const top=Array(34).fill(0),side=Array(28).fill(0);O.forEach(([x,y,a,b],i)=>{for(let k=0;k<a;k++)top[x+k]|=1<<i;for(let k=0;k<b;k++)side[y+k]|=1<<i;});
+ for(let i=0;i<34;i++)for(let b=0;b<8;b++){c.fillStyle=top[i]>>b&1?K[b]:'#262932';c.fillRect(ox+i*s,oy-12-(b+1)*11,s-1,10);}for(let i=0;i<26;i++)for(let b=0;b<8;b++){c.fillStyle=side[i]>>b&1?K[b]:'#262932';c.fillRect(ox-12-(b+1)*11,oy+i*s,10,s-1);}
+ let A=0,B=0;for(let k=0;k<w;k++)A|=top[px+k];for(let k=0;k<h;k++)B|=side[py+k]||0;const R=A&B;
+ O.forEach(([x,y,a,b],i)=>{c.fillStyle=K[i];c.globalAlpha=R>>i&1?1:.55;c.fillRect(ox+x*s,oy+y*s,a*s,b*s);c.globalAlpha=1;if(R>>i&1){c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(ox+x*s,oy+y*s,a*s,b*s);}});
+ c.fillStyle='rgba(255,212,59,.18)';c.fillRect(ox+px*s,oy-102,w*s,102);c.fillRect(ox-102,oy+py*s,102,h*s);c.fillStyle='rgba(255,212,59,.8)';c.fillRect(ox+px*s,oy+py*s,w*s,h*s);text(c,'top shadows',ox+34*s-80,16,COL.dim,'13px system-ui,sans-serif');text(c,'side shadows',ox-102,oy+26*s+18-14,COL.dim,'13px system-ui,sans-serif');
+ $('#t').innerHTML=`top&nbsp; ${bin(A)}<br>side ${bin(B)}<br>AND&nbsp; <b>${bin(R)}</b> ${R?'hit':'no hit'}`;}
+$('#x').oninput=$('#y').oninput=draw;let dr=0;const mv=e=>{if(!dr)return;const r=c.canvas.getBoundingClientRect(),k=760/r.width;$('#x').value=Math.round(((e.clientX-r.left)*k-ox)/s-2);$('#y').value=Math.min(22,Math.round(((e.clientY-r.top)*k-oy)/s-2));draw();};
+c.canvas.onpointerdown=e=>{dr=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dr=0;$('#y').max=22;draw();
+</script></html>

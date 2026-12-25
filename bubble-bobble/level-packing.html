@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eighty levels in six kilobytes | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Eighty levels in six kilobytes</h1>
+<p class="lead">Stored at one byte per cell, the layouts alone would need 49,896 bytes, more than all the memory in the machine.</p>
+<figure class="lab" data-demo="unpack"><figcaption class="cap">The stored bytes for a level, read one bit at a time. Yellow is the bit being read, and blue is its mirror image. Levels 5 and 57 are good ones to compare.</figcaption></figure>
+<h2>Layouts: 39 or 77 bytes</h2>
+<p>The playfield inside the walls is 28 × 22 cells, which is 77 bytes at one bit each. A separate table holds one bit per level saying whether it is symmetrical. If so, only the left 14 columns are stored, in 39 bytes. Rows are not padded to whole bytes: each one begins at whatever bit the last one ended.</p>
+<p>There is no index of addresses, since the sizes vary. To find level 60 the game steps past the first 59, adding 39 or 77 each time.</p>
+<h2>Currents: 20 bits per rectangle</h2>
+<p>The <a href="world-map.html">air currents</a> are painted as overlapping rectangles, each with a position, a size and a direction. Only the left half is described. The mirror pass copies it across and reverses left and right. Because of how directions are numbered, that reversal is a single <code>XOR</code>.</p>
+<pre><code>byte 0        exits pattern (4 bits) | number of rectangles - 1
+then          y high bits and direction, two rectangles per byte
+then          width | x    and    height | y low bits, per rectangle
+
+$F0-$FF, n    "use the currents of level n"</code></pre>
+<h2>The bill</h2>
+<div class="scroll"><table><tr><th>Data</th><th>Bytes</th></tr>
+<tr><td>81 layouts (80 rounds and a bonus room)</td><td>4,299</td></tr>
+<tr><td>Symmetry flags</td><td>11</td></tr>
+<tr><td>Air currents</td><td>624</td></tr>
+<tr><td>Enemies, timers and bubble settings, 16 bytes for each of 80 levels</td><td>1,280</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>6,214</strong></td></tr></table></div>
+<h2>Variety that costs almost nothing</h2>
+<p>Brick patterns cycle through five designs and colours through fifteen entries, so neighbouring levels look different without storing any per-level choice. The drop shadows under the platforms are not stored either. They are stamped on when the level is built.</p>
+<nav class="next" aria-label="Previous and next"><a href="self-modifying.html">← Code that rewrites itself</a><a href="colour-collision.html">Colour as physics →</a></nav>
+<footer><strong>How we know.</strong> Layout reader <code>$848C</code>, flags <code>$8543</code>, layouts from <code>$61A8</code>, currents reader <code>$7C43</code>, currents from <code>$79B3</code>, enemy table around <code>$7491</code>. <code>tools/analyze.py</code> decodes it all.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+siteNav([['index.html','Green Beret'],['beam.html','Beam'],['register.html','Register R'],['map.html','Map'],['colour.html','Colour'],['sprites.html','Sprites'],['floors.html','Floors'],['notes.html','Field notes']]);

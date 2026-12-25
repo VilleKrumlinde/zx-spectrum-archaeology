@@ -1,0 +1,19 @@
+# The game itself is copyrighted: bring your own snapshot.
+*.z80
+*.zip
+*.tap
+*.tzx
+*.mem
+*.bin
+.DS_Store
+__pycache__/
+.claude/
+
+# Things the tools build and write
+z80emu
+*.bin.json
+out_*
+bubble-bobble/tools/trace
+bubble-bobble/tools/work/
+*.so
+*.dylib

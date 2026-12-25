@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Walking: friendly corners, simple teachers</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<script src="js/room.js"></script>
+<h1>Walking: friendly corners, simple teachers</h1>
+<p class="lead">One small map tells everyone where they can walk. What makes the game feel good is what happens when you can't.</p>
+<h2>One bit per square</h2>
+<p>Each room has a map of 32 by 24 squares with a single bit each: free or blocked. That is 96 bytes. Only the feet are checked, at one point. So a figure's body can overlap a desk, and the <a href="depth.html">depth numbers</a> sort out how it looks.</p>
+<h2>Help around corners</h2>
+<p>Narrow paths and 2-pixel steps are a bad mix. You would have to stop at exactly the right spot to turn. So when your way is blocked, the game looks at the squares on both sides of the obstacle:</p>
+<ul><li>One side is free: slide two pixels that way, and try again next time.</li>
+<li>Both sides are blocked: it is a wall, so stay.</li>
+<li>Walking sideways with both sides free: slide to the nearer one.</li></ul>
+<p>You just keep pushing, and the figure finds its way round. To test how much it helps, I played four rooms with the same random joystick input, with and without the slide. Without it, the hero covered about 13% less ground overall. In three of the rooms it was 13 to 19%, and in the canteen, with its wide gaps, only 2%.</p>
+<div class="lab"><b>You are yellow, the teacher is red</b>
+<canvas id="c" width="768" height="576" style="width:100%" tabindex="0"></canvas>
+<div class="row"><button id="p"></button><button id="u">Up</button><button id="l">Left</button><button id="d">Down</button><button id="r">Right</button><button id="a">Random input</button></div>
+<div class="row"><label><input type="checkbox" id="h" checked> corner help</label><label><input type="checkbox" id="te" checked> teacher</label><label>teacher speed <input type="range" id="v" min="0" max="255" value="128"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real map and rules. The marked squares are free. A direction stays pressed until you choose another one. Arrow keys work after you click the picture.</p></div>
+<h2 id="chase">How the teachers think</h2>
+<p>A teacher has a direction and keeps it. Three rules can change it:</p>
+<ol><li><b>Level with you?</b> If he walks up or down and reaches your height, he turns left or right towards you. The same goes for the other way round.</li>
+<li><b>Blocked?</b> He lists the free directions. One time in four he tries to aim at you.</li>
+<li><b>Otherwise</b> he takes a random number from 0 to 3. If that direction is free, he takes it. If not, he turns back.</li></ol>
+<p>He does not plan a route, and he does not need to. Turning when level is enough to feel hunted, and the random part keeps two teachers from doing the same thing.</p>
+<div class="note"><p>There seems to be a mistake in rule 2. When aiming, the vertical direction is used if it is <b>free</b>. The horizontal one is used only if it is <b>blocked</b>, which leads nowhere. One jump instruction appears to have the wrong condition. My copy only matches the game with this oddity included. It hardly shows, because rule 1 does most of the work.</p></div>
+<h2>No clock, just faster teachers</h2>
+<p>Speed is a number from 0 to 255 that is added to a counter for every TV picture. When the counter overflows, the figure takes a step. The hero has 140, about 55 pixels a second. Teachers start at 128, a bit slower.</p>
+<p>After a minute in a room, the teachers' number starts to grow by one every half second. About six seconds later they are faster than you. There is no "time up": staying simply stops working.</p>
+<h2>Touching</h2>
+<p>You are caught when you are within 8 pixels sideways but only 2 pixels up or down. That is strict in one direction on purpose, I assume: two figures that overlap on the screen may stand at different depths.</p>
+<p>Teachers also throw things. A thrown object follows a straight line worked out with additions only: add the short side at every step, and move sideways whenever the total passes the long side. This is known as Bresenham's method.</p>
+<footer>Blocked test <code>$B334</code>, corner help <code>$B35E</code>, teachers <code>$C00B</code> and <code>$BF46</code>, touching <code>$C0C8</code>, line <code>$B8EB</code>. The movement rules were compared with the game in 7,713 hero moves and 16,170 teacher moves in five rooms, with no difference.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),R=room(0),wm=unb64(MK.walk[0]),D=[[0,-2],[2,0],[0,2],[-2,0]],bit=(q,i)=>(wm[i+(q>>3)]||0)>>(7-(q&7))&1,sq=(x,y)=>[(x>>3)+1,(y+30&0xF8)>>1];
+let hx,hy,hd,tx,ty,td,ha,ta,rnd=0x5A1234,auto=true,at=0,f1=0,msg='',trail=[],hit=0;
+function reset(){hx=184;hy=26;hd=3;tx=64;ty=26;td=2;ha=ta=0;trail=[];}
+function rand(){let a=rnd&255,b=rnd>>8&255,e=rnd>>16;const q=(b^a>>3)&1;let n=e<<1|q;e=n&255;n=b<<1|n>>8;b=n&255;a=(a<<1|n>>8)&255;rnd=a|b<<8|e<<16;}
+function hero(x,y,d,help){if(d>3)return[x,y];const X=x+D[d][0]&255,Y=y+D[d][1]&255;if(Y>=0xA2)return[X,y];const [q,i]=sq(X,Y);if(!bit(q,i))return[X,Y];msg='blocked';if(!help)return[x,y];
+ if(d&1){const a=bit(q,i-4),b=bit(q,i+4);let s=a-b;if(!a&&!b)s=(y-2&6)>>2?1:-1;const n=y+2*s;if(s)msg='sliding';return n>=0xA0?[x,y]:[x,n];}
+ const s=bit(q-1,i)-bit(q+1,i);if(s)msg='sliding';return[x+2*s&255,y];}
+const DIR={1:1,2:3,4:2,8:0},side=(x,y)=>(x>=hx?2:1)|(y>=hy?8:4);
+function teacher(){const x=tx,y=ty;if(td<4){let X=x+D[td][0]&255,Y=y+D[td][1]&255;if(Y>=0xA2){td=4;Y=y;}else if(td&1){if(X===hx)td=(side(X,Y)&12)===4?2:0;}else if(Y===hy)td=(side(X,Y)&3)===2?3:1;
+  if(td<4&&!bit(...sq(X,Y))){tx=X;ty=Y;return;}}
+ const [q,i]=sq(x,y);const e=(bit(q,i-4)?0:8)|(bit(q+1,i)?0:1)|(bit(q,i+4)?0:4)|(bit(q-1,i)?0:2);
+ if(!(f1&3)){const k=side(x,y),h=k&3&e?0:k&3,v=k&12;let w=0;if(v&e)w=!(rnd&1)||!h?v:h;else w=h;if(w){td=DIR[w];return;}}
+ const g=[8,4,2,1][rnd>>8&3]&e;if(g){const n=DIR[g];td=n===td?n^2:n;}else td^=2;}
+function tick(){f1++;rand();if(auto&&--at<0){hd=rnd>>5&3;at=40;}ha+=140;if(ha>255){ha-=256;msg='';[hx,hy]=hero(hx,hy,hd,$('#h').checked);trail.push([hx,hy]);if(trail.length>260)trail.shift();}
+ if($('#te').checked){ta+=+$('#v').value;if(ta>255){ta-=256;teacher();}if(hit)hit--;else if(Math.abs(hx-tx)<=8&&Math.abs(hy-ty)<=2){reset();hit=60;}}}
+let bgc=null;function fig(x,y,d,col,m){c.fillStyle=col;const f=(d&1?0:2)+((d&1?x:y)>>3&1),s=x>>1&3;for(let l=0;l<32;l++)for(let q=0;q<3;q++){const v=heroByte(f,s,q,l);for(let b=0;b<8;b++)if(v>>(7-b)&1){const X=(x&~7)+q*8+b,W=(x&~7)+20-(q*8+b)+(x&7);c.fillRect((m?W:X)*3,(y+l)*3,3,3);}}}
+function draw(){c.globalAlpha=1;c.fillStyle='#15171c';c.fillRect(0,0,768,576);c.globalAlpha=.35;paintRoom(c,R,0,0,3);c.globalAlpha=1;
+ for(let j=6;j<24;j++)for(let i=0;i<32;i++)if(!bit(i,j*4)){c.strokeStyle='rgba(74,222,128,.55)';c.lineWidth=1;c.strokeRect(i*24+3,j*24+3,18,18);}
+ c.fillStyle=COL.y;for(const [x,y] of trail)c.fillRect((x+8)*3,(y+30)*3,3,3);
+ fig(hx,hy,hd,COL.y,hd===3);if($('#te').checked)fig(tx,ty,td,COL.r,td===3);if(hit)text(c,'Caught!',384,120,COL.r,'30px system-ui,sans-serif','center');
+ $('#t').textContent=`${auto?'random input':'pressing'} ${['up','right','down','left','nothing'][hd]} ${msg}`;}
+const go=d=>{auto=false;hd=d;pl&&draw();};$('#u').onclick=()=>go(0);$('#r').onclick=()=>go(1);$('#d').onclick=()=>go(2);$('#l').onclick=()=>go(3);$('#a').onclick=()=>{auto=true;at=0;};
+c.canvas.onkeydown=e=>{const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(d>=0){e.preventDefault();go(d);}};$('#h').onchange=$('#te').onchange=draw;
+reset();let acc=0;const pl=player($('#p'),dt=>{acc+=dt;let n=0;while(acc>=20&&n<5){acc-=20;n++;tick();}if(n)draw();},false);for(let i=0;i<150;i++)tick();draw();
+</script></html>

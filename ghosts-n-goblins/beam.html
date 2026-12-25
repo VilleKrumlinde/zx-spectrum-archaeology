@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Racing the beam with a stopwatch</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script><script src="js/data-beam.js"></script>
+<main>
+<h1>Racing the beam with a stopwatch</h1>
+<p class="lead">No back buffer, no sprite hardware, a full repaint every loop, and almost no flicker. The secret is <em>when</em> painting starts.</p>
+
+<h2>The problem</h2>
+<p>The TV beam redraws the picture 50 times a second, reading straight from screen memory. The game repaints nearly the whole playfield directly into that same memory. If the beam passes a spot where the background has been painted but the sprite on top hasn't, you see a flicker.</p>
+<p>The usual cure is to draw into a hidden buffer and copy it. On a 48K Spectrum, that costs over 5&nbsp;KB of memory and a lot of time. Ghosts 'n Goblins uses arithmetic.</p>
+
+<h2>Slower than the beam, but with a head start</h2>
+<p>The beam needs 224 T-states (CPU clock ticks) per scanline. The game's painter takes about twice as long. One game loop lasts two TV frames, so the beam passes twice:</p>
+<ul><li><b>Pass 1:</b> the beam goes first and the painter follows. The beam pulls away, so it shows the complete <em>old</em> picture.</li>
+<li><b>Pass 2:</b> the beam returns from the top, but the painter is far enough ahead to finish first. It shows the complete <em>new</em> picture.</li></ul>
+<p>That only works if painting starts just <em>after</em> the beam reaches the playfield. Start too early and the painter gets ahead of the beam, which then overtakes it mid-screen.</p>
+
+<div class="lab">
+<b>One real game loop, replayed write by write</b>
+<p class="cap">All 5,886 screen writes, captured from the running game. Move the start time and watch the TV picture. The verdict covers the playfield, not the status bar, whose digits are printed after painting.</p>
+<div class="cols"><div><div class="cap">Screen memory (painter)</div><canvas id="mem" width="256" height="192" style="width:100%"></canvas></div>
+<div><div class="cap">What the TV shows (beam)</div><canvas id="tv" width="256" height="192" style="width:100%"></canvas></div></div>
+<div class="row"><button id="play"></button><input id="t" type="range" min="0" max="139776" value="0" aria-label="Time in the loop"><span id="tl" class="mono"></span></div>
+<div class="row"><label for="s">Painting starts at</label><input id="s" type="range" min="6000" max="75000" step="500"><span id="sl" class="mono"></span><button id="reset">Real value</button></div>
+<div class="row"><label><input type="checkbox" id="tint" checked> Tint: <span class="sw" style="background:#3f6fd8"></span> old picture <span class="sw" style="background:#ddd"></span> new picture <span class="sw" style="background:#ff3b30"></span> half-drawn</label></div>
+<div id="verdict" class="big"></div></div>
+
+<h2>The stopwatch</h2>
+<p>Before painting, the game has to run its logic: enemies, collisions, scrolling. That takes a different amount of time in every loop. So how does painting start at the right moment?</p>
+<p>A Spectrum has no timer to consult. Instead, <strong>every expensive routine adds its own estimated cost to a counter</strong> at <code>$BFA2</code>. Moving an object adds 1. Scrolling by a cell adds 2. Just before painting, the game burns off whatever is left of the budget:</p>
+<pre><code>8DD3  LD DE,433        <i>; the full budget</i>
+8DD6  LD A,(BFA2)      <i>; how much work did we do?</i>
+      ...              <i>; HL = cost * 32</i>
+8DE2  SBC HL,DE        <i>; what remains</i>
+8DE4  JR C,paint       <i>; over budget: go straight to painting</i>
+8DE6  DEC HL           <i>; otherwise wait it out,</i>
+8DE7  LD A,L           <i>; 26 T-states per turn</i>
+8DE8  OR H
+8DE9  JR NZ,8DE6</code></pre>
+<p>Each cost unit cancels 32 × 26 = 832 T-states of waiting. I measured what a unit really costs in the emulator and got about 700 T-states (r = 0.90 over 1,425 loops). The hand-tuned guess is good, and errs on the safe side.</p>
+
+<h2>Does it matter?</h2>
+<p>I ran the same 1,425 loops of play twice, once with the wait loop patched out:</p>
+<div class="scroll"><table><tr><th></th><th>With stopwatch</th><th>Patched out</th></tr>
+<tr><td>Half-drawn bytes seen by the beam</td><td class="good"><b>308</b></td><td class="bad"><b>32,896</b></td></tr>
+<tr><td>Loops containing any half-drawn byte</td><td>13</td><td>368</td></tr>
+<tr><td>Loops where one pass mixed old and new pictures</td><td>23</td><td>484</td></tr>
+<tr><td>Spread of the start time (standard deviation)</td><td>2,099 T</td><td>3,893 T</td></tr></table></div>
+<p>The game speed is identical in both runs: two TV frames per loop. The wait costs nothing, because that time would otherwise be spent halted, waiting for the next frame.</p>
+<p class="cap">Measured in an emulator that ignores memory contention (the video chip slowing the CPU). Real hardware paints somewhat slower, so exact figures will differ.</p>
+
+<h2>Keeping the half-drawn window short</h2>
+<p>The painter also never leaves a gap for long. It paints one 16-pixel row of background, then immediately draws every sprite whose bottom edge has now been passed, then moves to the next row. To do that it needs the sprites sorted from top to bottom, which is <a href="lists.html">a trick of its own</a>.</p>
+<pre><code>8E0E  CALL A000        <i>; paint one row of background</i>
+8E11  POP AF           <i>; A = the row's Y</i>
+8E12  LD HL,(BF84)     <i>; next sprite in the sorted list</i>
+8E15  CP (HL)          <i>; is it above this row?</i>
+8E16  JR C,next_row
+8E19  CALL 8C36        <i>; yes: draw it, advance, look again</i></code></pre>
+<footer>Code: main loop <code>$8CEE</code>, wait loop <code>$8DD3</code>, row loop <code>$8E01</code>.</footer>
+</main>
+<script>
+const INT=920; // T-states from the TV interrupt to the start of the logged loop (approximate: stubbed ROM handler)
+const start=unb64(BEAM.screen),raw=unb64(BEAM.writes),N=raw.length/5,W=[];
+for(let i=0;i<N;i++){const p=i*5,a=raw[p+2]|raw[p+3]<<8;W.push({t:(raw[p]|raw[p+1]<<8)*4+INT,o:a&0x1fff,s:a>>15,v:raw[p+4]});}
+const REAL=W[0].t,END=139776,last=new Map(),first=new Map();
+W.forEach((w,i)=>{if(w.o<6144){if(!first.has(w.o))first.set(w.o,i);last.set(w.o,i);}});
+const beamT=o=>{const[x,y]=zxPos(o);return 14336+224*y+4*x;};
+let T=0,S=REAL;const m=$('#mem').getContext('2d'),tv=$('#tv').getContext('2d');
+$('#s').value=REAL;
+// value and state of screen byte o at time t: 0 old, 1 new, 2 half drawn
+const byOff=new Map();W.forEach((w,i)=>{if(!byOff.has(w.o))byOff.set(w.o,[]);byOff.get(w.o).push(i);});
+function at(o,t){const l=byOff.get(o);if(!l)return[start[o],-1];const d=S-REAL;let v=start[o],k=0;for(const i of l){if(W[i].t+d<=t){v=W[i].v;k++;}else break;}
+  return[v,k===0?0:k===l.length?1:2];}
+function tinter(st){return(o,ink,pap)=>{const k=st[o];if(k===2)return[[255,59,48],[90,10,5]];if(k===0)return[[63,111,216],[8,14,34]];return[ink,pap];};}
+function view(ctx,timeOf,line){const s=new Uint8Array(6912),st=new Int8Array(6144);for(let o=0;o<6912;o++){const r=at(o,timeOf(o));s[o]=r[0];if(o<6144)st[o]=r[1];}
+  zxDraw(ctx,s,$('#tint').checked?tinter(st):null);if(line!=null&&line>=0&&line<192){ctx.fillStyle='#ffe600';ctx.fillRect(0,line,256,1);}}
+function verdict(){let half=0,mixA=[0,0],mixB=[0,0];for(const[o,i]of last){const d=S-REAL,f=W[first.get(o)].t+d,l=W[i].t+d,b=beamT(o),[x,y]=zxPos(o);if(x>=30||y<16)continue;
+    for(const bt of[b,b+69888])if(f<bt&&l>bt)half++;mixA[l<b?1:0]++;mixB[l<b+69888?1:0]++;}
+  const mixed=(mixA[1]>0)||(mixB[0]>0);
+  const v=$('#verdict');v.className='big '+(half||mixed?'bad':'good');
+  v.textContent=(half||mixed)?`Torn: ${half} half-drawn bytes shown, ${mixA[1]+mixB[0]} bytes from the wrong picture`:'Clean: pass 1 is all old, pass 2 is all new';}
+function draw(){const beam=(T%69888-14336)/224|0,vis=T%69888>=14336;
+  view(m,()=>T,vis?beam:null);
+  // the TV holds, for each byte, whatever memory contained when the beam last passed it
+  view(tv,o=>{if(o>=6144){const k=o-6144,b=14336+224*((k>>5)*8)+4*(k&31);return T>=b+69888?b+69888:T>=b?b:-1;}const b=beamT(o);return T>=b+69888?b+69888:T>=b?b:-1;},vis?beam:null);
+  $('#t').value=T;$('#tl').textContent=`T=${T|0}  TV frame ${T<69888?1:2}`;$('#sl').textContent=`T=${S}`+(S===REAL?' (as captured)':'');}
+$('#t').oninput=e=>{T=+e.target.value;pl.pause();draw();};
+$('#s').oninput=e=>{S=+e.target.value;if(Math.abs(S-REAL)<500)S=REAL;verdict();draw();};
+$('#reset').onclick=()=>{S=REAL;$('#s').value=S;verdict();draw();};$('#tint').onchange=draw;
+const pl=player($('#play'),dt=>{T+=dt*14;if(T>END)T=0;draw();});verdict();draw();
+</script></html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animation for free | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Animation for free</h1>
+<p class="lead">Two memory-hungry needs, smooth movement and animation, are met by the same four images.</p>
+<p>The Spectrum writes eight pixels at a time, so placing a sprite between byte boundaries means shifting its bits. That is slow, and the usual cure is to store ready-shifted copies. Bubble Bobble moves its characters two pixels at a time, so it needs four copies: shifted by 0, 2, 4 and 6 pixels.</p>
+<p>Look closely at those copies. They are not the same picture.</p>
+<figure class="lab" data-demo="walk"><figcaption class="cap">The four stored images for one direction. Only the X coordinate changes, and it picks both the shift and the pose.</figcaption></figure>
+<p>Because the position picks the image, the feet stay in step with the ground, and a character that stops walking also stops animating. No frame counter is needed.</p>
+<h2>The saving</h2>
+<div class="scroll"><table><tr><th>For one direction</th><th>Images</th><th>Bytes</th></tr>
+<tr><td>Four poses, each stored in four shifts</td><td>16</td><td>1,408</td></tr>
+<tr><td>What the game stores</td><td>4</td><td>352</td></tr></table></div>
+<p>The first image has a second economy. At shift 0 the sprite fits in two bytes per row instead of three, so it takes 64 bytes rather than 96, and it has its own faster drawing routine.</p>
+<h2>Finding the image by arithmetic</h2>
+<p>Uneven sizes would normally call for a lookup table. The game uses arithmetic instead:</p>
+<pre><code>$A60F  AND 6               <i>; shift: 0, 2, 4 or 6</i>
+       JP NZ,shifted       <i>; shift 0 is the base address itself</i>
+$A6F3  ADD A,A ×3          <i>; shift × 8</i>
+       LD B,A
+       ADD A,A
+       ADD A,B             <i>; shift × 24</i>
+       SUB 16
+       ADD HL,HL           <i>; × 2  = 64, 160 or 256</i></code></pre>
+<nav class="next" aria-label="Previous and next"><a href="beam.html">← Dodging the beam</a><a href="frame-split.html">Half and half →</a></nav>
+<footer><strong>How we know.</strong> Image selection <code>$A600</code> to <code>$A705</code>. The player's right-facing set is at <code>$D7C0</code> and the first enemy's at <code>$5B80</code>. The pictures above are decoded from those addresses.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

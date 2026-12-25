@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A game with its own language</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A game with its own language</h1>
+<p class="lead">The room on the screen is the output of a program. Here you can run it one command at a time.</p>
+<div class="lab"><b>The first room, drawn by its script</b>
+<canvas id="c" width="768" height="576" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="nx">Next command</button><input type="range" id="s" min="0" value="0" aria-label="Command"></div>
+<p class="mono" id="op"></p>
+<p class="cap">Recorded from the hidden drawing area while the original interpreter ran. Pixels changed by the current command are yellow.</p></div>
+<h2>How the interpreter works</h2>
+<p>A byte below <code>$C0</code> means "draw a line": it is the first half of the distance to go. That makes the most common command the shortest, two bytes per line. From <code>$C0</code> up, the byte is a command number, and a table of 63 addresses says which routine handles it.</p>
+<pre><code>6CB5  LD A,(IX+0)      <i>; next byte of the script</i>
+6CB8  SUB $C0
+6CBA  JR C,line        <i>; below $C0: a line</i>
+6CBC  LD HL,$6C31      <i>; otherwise look up the routine</i>
+6CBF  ADD A,A
+...
+6CC8  JP (HL)</code></pre>
+<div class="scroll"><table><tr><th>Kind</th><th>Examples</th></tr>
+<tr><td>Drawing</td><td>line, move, flood fill, place object, copy or scroll a window, set colours</td></tr>
+<tr><td>Program flow</td><td>call a routine (two kinds), return, <code>IF</code> with six comparisons, wait</td></tr>
+<tr><td>Data</td><td>set a variable, add or subtract one, arithmetic with + &minus; &times; &divide; AND OR XOR, read and write memory</td></tr>
+<tr><td>Machine</td><td>sound, input ports, block copies</td></tr></table></div>
+<p>Numbers have a neat encoding too. A byte up to <code>$FD</code> is the number of a variable. <code>$FF</code> announces a one-byte constant, and <code>$FE</code> a two-byte one. So any command can take a variable or a constant, without needing two versions.</p>
+<h2 id="rooms">Rooms made of routines</h2>
+<p>The table of scripts has 151 entries, 7.7 kilobytes in all. Routines 2 to 73 are the rooms. Together they take 4,027 bytes, and the shortest is just 15, because it reuses nearly everything from another. The first room starts like this:</p>
+<div class="scroll"><table><tr><th>Bytes</th><th>Meaning</th></tr>
+<tr><td class="mono">D7 FF 7D</td><td>Call routine 125: the wall and doorway</td></tr>
+<tr><td class="mono">D6 FF 78</td><td>Call routine 120: the diamond-shaped floor outline</td></tr>
+<tr><td class="mono">64 32 DC 2B</td><td>Move into it and fill with the pattern in variable <code>$2B</code></td></tr>
+<tr><td class="mono">C1 13 00 A6 4C A6</td><td>Place object <code>$13</code> at a 3D position</td></tr>
+<tr><td class="mono">C3 00 00 6E</td><td>Place another</td></tr>
+<tr><td class="mono">D6 FF 63</td><td>Call routine 99: the plants</td></tr></table></div>
+<p>To check the count, I made the game start in each routine from 0 to 83 in turn. Routines 2 to 73 all drew a complete place: gardens, halls, cellars, a ship's deck. The others drew parts or messages.</p>
+<h2 id="fill">The fill</h2>
+<p>The filling routine at <code>$6E17</code> keeps a list of starting points and colours one row at a time, looking above and below for places to continue. As it goes, it takes each byte from a pattern 16 pixels wide and 16 lines tall, chosen by screen position. In this room, two fill commands change 3,104 bytes. Everything else together changes 1,718.</p>
+<h2>What it costs</h2>
+<p>Interpreting is slow. In the emulator, building the first room took about 3.5 million processor cycles, a full second. So the room is drawn once, into a hidden area at <code>$A100</code>, and shown when it is ready. While you play, that picture serves as the clean background.</p>
+<footer>Interpreter <code>$6CAF</code>, command table <code>$6C31</code>, script table <code>$C0CA</code>, expressions <code>$72CF</code>, numbers <code>$6B73</code>.</footer>
+</main>
+<script>
+const F=FL2.film,buf=new Uint8Array(6144),c=$('#c').getContext('2d');let i=0;$('#s').max=F.length;
+const N={0xC1:'PLACE OBJECT',0xC3:'PLACE OBJECT',0xD6:'CALL',0xD7:'CALL with own workspace',0xCD:'RETURN',0xDC:'FLOOD FILL',0xDA:'MOVE TO',0xE7:'PLACE next to the last object',0xE9:'STORE in memory',0xEC:'WAIT / SETTING'};
+const name=b=>b<0xC0?'LINE':N[b]||'SETTING';
+function render(ch){c.fillStyle='#000';c.fillRect(0,0,768,576);c.fillStyle='#4ade80';for(let o=0;o<6144;o++)if(buf[o]){const[x,y]=zxPos(o);for(let j=0;j<8;j++)if(buf[o]>>(7-j)&1)c.fillRect((x*8+j)*3,y*3,3,3);}
+ c.fillStyle='#ffd43b';for(const o in ch){const[x,y]=zxPos(+o),d=ch[o];for(let j=0;j<8;j++)if(d>>(7-j)&1)c.fillRect((x*8+j)*3,y*3,3,3);}}
+function go(n){let ch={};if(n<i){buf.fill(0);i=0;}while(i<n){ch={};const d=unb64(F[i][2]);for(let k=0;k<d.length;k+=3){const o=d[k]|d[k+1]<<8;ch[o]=buf[o]^d[k+2];buf[o]=d[k+2];}i++;}
+ render(ch);$('#s').value=i;const f=F[i-1];$('#op').textContent=f?`${i}/${F.length}   $${hex(f[0],4)}: ${f[1].slice(0,8).match(/../g).join(' ').toUpperCase()}...   ${name(parseInt(f[1].slice(0,2),16))}`:'Empty. Press play.';}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<(i>=F.length?2500:130))return;t=0;go(i>=F.length?0:i+1);},false);
+$('#nx').onclick=()=>{pl.pause();go(i>=F.length?0:i+1);};$('#s').oninput=e=>{pl.pause();go(+e.target.value);};go(F.length);
+</script></html>

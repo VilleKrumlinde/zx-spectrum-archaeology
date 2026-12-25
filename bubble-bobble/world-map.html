@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One byte that runs the world | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>One byte that runs the world</h1>
+<p class="lead">A 768 byte grid answers four different questions about the level, so moving things almost never have to be compared with each other.</p>
+<p>At <code>$F800</code> the game keeps one byte for each of the 32 × 24 character cells. It looks like a copy of the Spectrum's colour memory, but it is really the game's model of the world:</p>
+<pre><code>bit   7 6       5        4 3 2 1 0
+      current   solid    number of the bubble in this cell (0 = none)
+      0 up  1 right  2 down  3 left</code></pre>
+<figure class="lab" data-demo="world" data-level="9"><figcaption class="cap">The game's real level data, with its bubble rules ported to JavaScript. Arrows show the stored current. Yellow cells show where each bubble has signed the map. Click a bubble to pop it, and any neighbours go with it.</figcaption></figure>
+<h2>Bubbles read the wind</h2>
+<p>A bubble has no velocity. On each update it wipes its number from the cell it is in, reads the top two bits of that cell, moves one pixel that way, and signs the cell it arrives in. The swirling, crowding movement comes entirely from the map. Level 9 above has two complete circulation loops.</p>
+<h2>Crowding without comparisons</h2>
+<p>If the new cell already carries a bubble number, the bubble takes one extra step in a random direction. That is the restless jostling you see where currents meet. Testing 12 bubbles against each other would take 66 comparisons. Here each bubble looks at two bytes.</p>
+<h2>Chain pops</h2>
+<p>When a bubble pops, the game scans the 4 × 4 cells around it. Every non-zero number it finds is turned directly into the address of a bubble record, which gets marked as popped. That bubble does the same on its own turn, so a cluster unzips over several frames.</p>
+<pre><code>$B774  LD HL,cell-33       <i>; one up and one left of the popped bubble</i>
+       LD C,4              <i>; four rows</i>
+row    LD B,4              <i>; four columns</i>
+col    LD A,(HL)
+       AND $1F             <i>; is there a bubble number here?</i>
+       CALL NZ,mark_bubble <i>; number -> record address -> popped</i></code></pre>
+<h2>Riding a bubble</h2>
+<p>A falling player tests the cells under its feet with <code>AND $3F</code> rather than <code>AND $20</code>, so bubbles count as well as walls. If the cell is a wall, the player lands. If it is only a bubble, holding jump bounces the player off it. Otherwise the number in the cell says which bubble to pop.</p>
+<nav class="next" aria-label="Previous and next"><span></span><a href="beam.html">Dodging the beam →</a></nav>
+<footer><strong>How we know.</strong> Bubble update <code>$B836</code>, pop scan <code>$B774</code>, foot test <code>$AE7F</code>, direction table <code>$B8DB</code>. In 24 emulated games with random input, the scan popped 615 neighbours and falling players popped 46 bubbles through the map. A separate Python decoder rebuilt the wall and current bits for 73 levels and matched the game's memory everywhere except one cell in the wall, where the printed level number overwrites the map.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three speeds for almost nothing</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/scene.js"></script>
+<main>
+<h1>Three speeds for almost nothing</h1>
+<p class="lead">Things far away seem to move slowly, and near things fast. Games call this parallax. It usually means drawing several scenes on top of each other.</p>
+<p>In round 3, Cobra runs past a fence of bars. The bars move by 1 pixel per update, the landscape by 2, and the ground by 4. There are 25 updates per second. Only the middle layer is real work.</p>
+<div class="lab"><b>Take the layers apart</b>
+<canvas id="c" width="760" height="410" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label><input type="checkbox" id="a" checked> Far layer moves</label><label><input type="checkbox" id="b" checked> Landscape moves</label><label><input type="checkbox" id="d" checked> Ground moves</label></div>
+<p class="mono" id="t"></p><p class="cap">The bars from round 3 behind the landscape of round 1. The panel shows everything that changes for the far layer and the ground.</p></div>
+<h2>The far layer is one byte</h2>
+<p>The painter pushes the register pair <code>HL</code> wherever there is no wall. For the night sky, both halves hold <code>$FF</code>, solid ink. In round 3 they hold <code>$7F</code>, which has one hole in eight pixels. Repeated across the screen it makes a fence of vertical lines.</p>
+<p>To move the fence, the game turns the byte by one bit before painting. Bits that leave on one side come back on the other. When you walk one way, the game writes <code>RLCA</code> into its own code, for the other way <code>RRCA</code>, and if you stand still <code>NOP</code>.</p>
+<pre><code>9C8A  LD A,($8BFE)     <i>; the background byte</i>
+9C8D  NOP              <i>; replaced: RLCA, RRCA or NOP</i>
+9C8E  LD ($8BFE),A
+9C91  LD L,A           <i>; HL is pushed wherever it is empty</i>
+9C92  LD H,A</code></pre>
+<p>Smith described the idea in his interview: a pattern rolled at half speed, written into the empty blocks. The painting costs nothing extra, because the empty space had to be painted anyway. It is only possible because the landscape is repainted completely each time.</p>
+<h2>Moving the ground by moving instructions</h2>
+<p>The ground is a pattern 48 pixels wide, six bytes on each line. They are loaded into three register pairs, and 14 <code>PUSH</code> instructions repeat them across the screen: <code>HL DE BC HL DE BC</code> and so on.</p>
+<p>Within 16 pixels, the ground uses four shifted copies and the one-byte step, like the <a href="program.html#four">landscape</a>. To go further, the game shifts <b>the row of instructions</b> by one place. The program then starts with <code>DE</code> instead of <code>HL</code>, and the whole ground has moved by 16 pixels. That is 13 bytes copied, instead of several hundred.</p>
+<h2>Eight stars, one byte</h2>
+<p>Round 1 has a black sky with a few stars. Every star uses the same byte, with one single pixel in it, and the byte is turned in the same way as the fence. A star is drawn only where the sky is empty, so stars disappear behind buildings. When the pixel leaves the byte, all eight addresses move one column on.</p>
+<footer>Background byte <code>$8BFE</code>, instruction table <code>$88A4</code>. Ground painter <code>$9D53</code>, shuffle <code>$9D2F</code> and <code>$9D41</code>. Stars <code>$A04D</code>. I logged all three positions while walking: 1, 2 and 4 pixels per update, every time.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let bar=0x7f,ps=0,g=0;const z=4,RG=['HL','DE','BC'];
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,410);const sky=bar.toString(2).padStart(8,'0');const W=176,sh=(16-ps%16)%16,lag=sh%8,by=sh-lag,c0=4+Math.ceil(ps/16);
+ for(let q=0;q<4;q++)for(let y=0;y<16;y++){let s='';for(let k=-1;k<12;k++){const x=cell(q+4,(c0+k)%CB.n),p=x&3;s+=p?line((x>>2)+1,y,lag).slice((p-1)*16,p*16):sky+sky;}
+  for(let X=0;X<W;X++){const u=X-by+16;const k=Math.floor(u/16);if(s[u]==='0'){c.fillStyle=(cell(q+4,(c0-1+k)%CB.n)&3)?paper(colour(q+4,(c0-1+k)%CB.n,y>7)):'#8a8f98';c.fillRect(20+X*z,14+(q*16+y)*z,z,z);}else{c.fillStyle='#000';c.fillRect(20+X*z,14+(q*16+y)*z,z,z);}}}
+ for(let y=0;y<16;y++){const s=line(0,y,(48-g%48)%48);for(let X=0;X<W;X++){c.fillStyle=s[X%48]==='1'?'#000':y<8?ZXB[6]:ZX[1];c.fillRect(20+X*z,14+(64+y)*z,z,z);}}
+ const r=Math.floor(g/16)%3;text(c,'far: '+sky.replace(/1/g,'█').replace(/0/g,'·')+'  $'+hex(bar),20,356,'#ddd','15px ui-monospace,monospace');text(c,'ground: PUSH '+Array.from({length:14},(_,i)=>RG[(i+r)%3]).join(' '),20,388,COL.y,'15px ui-monospace,monospace');}
+let t=0,n=0;const st=()=>{if($('#a').checked)bar=(bar<<1|bar>>7)&255;if($('#b').checked)ps=(ps+2)%256;if($('#d').checked)g=(g+4)%48;n++;$('#t').textContent=`After ${n} updates (${(n/25).toFixed(1)} s): far ${n} px, landscape ${2*n} px, ground ${4*n} px if nothing is switched off.`;draw();};
+const pl=player($('#p'),dt=>{t+=dt;if(t<80)return;t=0;st();});['a','b','d'].forEach(i=>$('#'+i).onchange=draw);draw();
+</script></html>

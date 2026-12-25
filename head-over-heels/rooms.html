@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rooms as nested recipes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Rooms as nested recipes</h1>
+<p class="lead">301 rooms in 5,053 bytes. An average room is shorter than this sentence.</p>
+<h2>Counting bits, not bytes</h2>
+<p>A room is a stream of bits with no wasted space. It starts with its number, shape, colours, wall style, four doors and floor, mostly three bits each. Then come the objects. A floor position is x, y and height from 0 to 7, so it also takes three bits per number.</p>
+<div class="lab"><b>Decode a real room</b>
+<div class="row"><label>Room <select id="r"></select></label><button id="p"></button><input type="range" id="s" min="0" value="0" aria-label="Objects placed"></div>
+<canvas id="c" width="760" height="440" style="width:100%"></canvas>
+<p class="mono" id="hx" style="overflow-wrap:anywhere"></p><p id="t"></p>
+<p class="cap">Decoded in your browser from the original bytes. Colour shows how deeply nested the recipe was. Every object is drawn as a plain cube.</p></div>
+<h2>Three ways to save</h2>
+<ul>
+<li><b>Runs.</b> One object type can be followed by any number of positions. The position x 7, y 7, height 0 (a top corner of the room) is reserved to mark the end of the run.</li>
+<li><b>Shared settings.</b> Two flag bits say whether the objects face the same way, so the direction is stored once or once per object.</li>
+<li><b>Macros.</b> Codes from <code>$C0</code> up are not objects. They mean "insert recipe number so-and-so, moved by this much". There are 28 recipes in 369 bytes, and they can use each other, up to three levels deep.</li></ul>
+<p>Across the game, 408 macro calls help to place 2,936 objects. That is about 1.7 bytes per object, including walls, doors and colours.</p>
+<h2>Reading bits with a marker</h2>
+<p>The bit reader (<code>$A242</code>) has a pretty detail. It needs to know when a byte is used up, but it has no counter. When it loads a byte, it shifts a 1 in behind it as a marker. As bits are taken from the front, the marker moves up. When only zeros are left, the marker itself has just come out, and it is time for the next byte.</p>
+<pre><code>A24B  RL C             <i>; next bit out</i>
+A24D  JR Z,refill      <i>; nothing left: that was the marker</i>
+A24F  RLA              <i>; collect it</i>
+A250  DJNZ A24B
+...
+A255  INC HL           <i>; refill</i>
+A259  LD C,(HL)
+A25A  SCF              <i>; the marker</i>
+A25B  RL C</code></pre>
+<h2>How I checked this</h2>
+<p>I wrote a decoder from my reading of the code and ran it on every room. In all 301, the end-of-room code appears inside the very last byte. If any field had the wrong width, that would fall apart quickly.</p>
+<footer>Rooms <code>$5C71</code> (230 rooms) and <code>$6B16</code> (71 rooms). Macros <code>$5B00</code>.</footer>
+</main>
+<script>
+const M=unb64(HOH.macros),mac={};for(let p=0;p<M.length&&M[p];p+=M[p]+1)mac[M[p+1]]=M.slice(p,p+M[p]+1);
+function reader(b,i){let v=0x80;return n=>{let r=0;while(n--){let q=v>>7;v=v<<1&255;if(!v){const x=b[++i];q=x>>7;v=(x<<1|1)&255;}r=r<<1|q;}return r;};}
+const sx=v=>v&4?v-8:v;
+function decode(b){const g=reader(b,1),o=[];g(4);for(let i=0;i<9;i++)g(3);
+ (function items(g,X,Y,Z,d){for(;;){const c=g(8);if(c===255)return;if(c>=0xC0){const x=g(3),y=g(3),z=g(3);items(reader(mac[c],1),X+sx(x),Y+sx(y),Z+z-7,d+1);continue;}
+  const f=g(2);if(f&2)g(1);for(;;){if(!(f&2))g(1);const x=g(3),y=g(3),z=g(3);if(f&1&&x===7&&y===7&&!z)break;o.push({c,x:X+x,y:Y+y,z:Z+z,d});if(!(f&1))break;}}})(g,0,0,0,0);return o;}
+const c=$('#c').getContext('2d'),K=['#ffd43b','#22b8cf','#4ade80','#ff6b6b'];let O=[],data;
+HOH.rooms.forEach((r,i)=>$('#r').append(new Option(`$${r.id}: ${unb64(r.d).length} bytes, ${r.n} objects`,i)));
+const P=(x,y,z)=>[380+(x-y)*30,130+(x+y)*15-z*22];
+const sh=(k,f)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(k.substr(i,2),16)*f)).join(',')+')';
+function face(p,k){c.fillStyle=k;c.strokeStyle='#111';c.beginPath();p.forEach((q,i)=>c[i?'lineTo':'moveTo'](...q));c.closePath();c.fill();c.stroke();}
+function cube({x,y,z,d}){const k=K[d],X=x+1,Y=y+1,Z=z+1;face([P(x,y,Z),P(X,y,Z),P(X,Y,Z),P(x,Y,Z)],k);face([P(x,Y,z),P(X,Y,z),P(X,Y,Z),P(x,Y,Z)],sh(k,.75));face([P(X,y,z),P(X,Y,z),P(X,Y,Z),P(X,y,Z)],sh(k,.5));}
+function draw(){const n=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,440);c.strokeStyle='#3a3d46';for(let i=0;i<=8;i++){c.beginPath();c.moveTo(...P(i,0,0));c.lineTo(...P(i,8,0));c.moveTo(...P(0,i,0));c.lineTo(...P(8,i,0));c.stroke();}
+ // the game counts height downwards from the top
+ O.slice(0,n).map(o=>({...o,z:7-o.z})).sort((a,b)=>a.x+a.y+a.z-b.x-b.y-b.z).forEach(cube);
+ ['in the room itself','in a macro','in a macro in a macro','three deep'].forEach((l,i)=>{c.fillStyle=K[i];c.fillRect(20,18+i*24,14,14);text(c,l,42,30+i*24,'#ddd');});
+ $('#t').textContent=`${n} of ${O.length} objects placed.`;}
+function load(){data=unb64(HOH.rooms[$('#r').value].d);O=decode(data);$('#s').max=O.length;$('#s').value=O.length;$('#hx').textContent=[...data].map(v=>hex(v)).join(' ');draw();}
+$('#r').onchange=load;let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<160)return;t=0;$('#s').value=+$('#s').value>=O.length?0:+$('#s').value+1;draw();},false);$('#s').oninput=()=>{pl.pause();draw();};load();
+</script></html>

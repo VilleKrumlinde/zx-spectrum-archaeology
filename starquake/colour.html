@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The colours are the map</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/room.js"></script>
+<main>
+<h1>The colours are the map</h1>
+<p class="lead">Every cell of the screen has one byte for its colour. In Starquake that byte also says what the cell is made of.</p>
+<h2>Bright means air</h2>
+<p>The colour byte has room for an ink colour, a paper colour, and a "bright" bit. The game reserves two meanings:</p>
+<ul><li><b>Bright</b>: you can pass. <b>Not bright</b>: solid.</li><li><b>Bright green on bright green</b>: a lift. It carries BLOB up, and creatures refuse to enter.</li></ul>
+<p>To see if BLOB can take a step, the game looks at the cells next to him in colour memory. There is no second map to store, to build or to keep in step with the picture. What you see is what you hit.</p>
+<pre><code>D38B  LD A,(HL)        <i>; the colour of a cell above</i>
+D38C  CP B             <i>; B = $40, the bright bit</i>
+D38D  JR C,D394        <i>; less: not bright, so it is solid</i>
+D38F  INC HL           <i>; next cell</i></code></pre>
+<div class="lab"><b>Walk, and rebuild the world</b>
+<canvas id="c" width="768" height="432" style="width:100%;cursor:pointer;touch-action:manipulation"></canvas>
+<div class="row"><button id="l">Left</button><button id="r">Right</button><button id="x">Stop</button><button id="p"></button><button id="z">Reset</button></div>
+<div class="row"><label>Room <select id="n"><option value="236">236, with a lift</option><option value="350">350</option><option value="198">198</option></select></label><label>View <select id="v"><option value="0">as on the TV</option><option value="1">as the game reads it</option><option value="2">all ink colours shown</option></select></label></div>
+<p class="cap">Click a cell to flip its bright bit. The shape stays, but rock turns into air, or air into rock. Movement is simplified. Falling uses the game's own table of speeds. Leaving at the top of the lift brings BLOB back to the start.</p></div>
+<p>I did the same in the real game. BLOB stood on a rock ledge. I set the bright bit in the cells below him and changed nothing else. He fell straight through, into a ledge that was still fully visible.</p>
+<h2>Falling without fractions</h2>
+<p>BLOB falls faster and faster. The game reads his speed from 16 numbers: <code>1 0 1 0 1 2 1 2 1 2 2 3 2 3 3 4</code>. Alternating 1 and 0 gives half a pixel per picture, 1 and 2 gives one and a half. That is smooth acceleration with whole numbers only.</p>
+<h2 id="tidy">Only clean up what shows</h2>
+<p>When a creature passes, the game sets the ink colour of the cells it touches. Normally you would have to put the old colour back afterwards. The bright rule makes that easy:</p>
+<ul><li>Solid cells are never entered, so they never need repair.</li>
+<li>Lifts have a green paper colour. The painter skips any cell with that paper bit set.</li>
+<li>Empty cells do get the wrong ink. But there are no pixels in them, so nobody can see it. They are left as they are.</li>
+<li>That leaves cells you can pass that also have a picture, such as plants. Only these go on a list and are repaired after each update.</li></ul>
+<p>Over all 512 rooms, the list has 4.5 cells on average and never more than 32 from the scenery. The whole playfield is 576 cells. In room 236, after 600 pictures of play, 131 empty cells carried a leftover ink colour. Choose "all ink colours shown" above and walk around to see the trail.</p>
+<footer>Reading cells <code>$D2F0</code>, colouring sprites <code>$D8B1</code>, repairs <code>$D969</code> with the list at <code>$5B20</code>. Fall table <code>$C751</code>, lift test <code>$C721</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),BL=unb64(SQ.blob);let S,x,y,dir=0,fall=0,lift=0,drop=0;
+function reset(){S=roomCells(buildRoom(+$('#n').value)).map(q=>({a:q.a,g:q.g}));[x,y]={236:[120,40],350:[56,40],198:[104,60]}[$('#n').value];dir=fall=0;put();draw();}
+const at=(cx,cy)=>cx<0||cx>31||cy<0||cy>17?0:S[cy*32+cx].a,solid=(px,py)=>!(at(px>>3,py>>3)&64);
+const free=(X,Y)=>{for(let j=0;j<16;j+=5)for(let i=0;i<16;i+=5)if(solid(X+i,Y+j))return false;return true;};
+function put(){for(let r=0;r<900&&!free(x,y);r++){x=(x+8)%240;if(x<8)y=(y+8)%128;}}
+function paint(){for(let j=y>>3;j<=y+15>>3;j++)for(let i=x>>3;i<=x+15>>3;i++){const q=S[j*32+i];if(q&&q.a&64&&!(q.a&32)&&!q.g)q.a=q.a&0xf8|[7,2,6,4,5,3][drop>>5&7]||q.a;}}
+function step(){const inLift=at(x+8>>3,y+15>>3)===0x64||at(x+8>>3,y+8>>3)===0x64;
+ if(dir&&free(x+2*dir,y))x+=2*dir;else if(dir)dir=0;
+ if(inLift){fall=0;if(y<4){[x,y]=[120,40];dir=0;put();}else if(free(x,y-2))y-=2;}else{const v=SQ.fall[Math.min(15,fall)];if(free(x,y+1)){fall++;for(let k=0;k<v&&free(x,y+1);k++)y++;}else fall=0;}drop++;paint();}
+function draw(){const v=$('#v').value;S.forEach((q,i)=>{const X=i%32,Y=i>>5;if(v==='1'){c.fillStyle=q.a===0x64?'#166534':q.a&64?'#15171c':'#9a3412';c.fillRect(X*24,Y*24,24,24);c.strokeStyle='#ffffff18';c.lineWidth=1;c.strokeRect(X*24,Y*24,24,24);}else{drawCell(c,X,Y,q,3);if(v==='2'&&!q.g){c.fillStyle=ZX[q.a&7|8];c.globalAlpha=.45;c.fillRect(X*24+4,Y*24+4,16,16);c.globalAlpha=1;}}});
+ pic(c,BL,x>>1&3,(x&~7)*3,y*3,3,'#fff');if(v==='1'){text(c,'solid',12,20,'#fff','14px system-ui,sans-serif');}}
+c.canvas.onclick=e=>{const r=c.canvas.getBoundingClientRect(),k=768/r.width/24,X=Math.min(31,Math.max(0,Math.floor((e.clientX-r.left)*k))),Y=Math.min(17,Math.max(0,Math.floor((e.clientY-r.top)*k)));S[Y*32+X].a^=64;draw();};
+$('#l').onclick=()=>dir=-1;$('#r').onclick=()=>dir=1;$('#x').onclick=()=>dir=0;$('#z').onclick=reset;$('#n').onchange=reset;$('#v').onchange=draw;
+let acc=0;player($('#p'),dt=>{acc+=dt;while(acc>=20){acc-=20;step();}draw();});reset();
+</script></html>

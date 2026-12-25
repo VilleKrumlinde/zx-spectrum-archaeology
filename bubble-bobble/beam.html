@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dodging a TV beam it cannot see | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Dodging a TV beam it cannot see</h1>
+<p class="lead">Drawing straight to the visible screen flickers if the beam passes at the wrong moment. The fix is an estimate held inside a single instruction.</p>
+<p>The reference article first documented this mechanism, with help from a photo of the original source code posted by Kevin Edwards. Here we check how accurate the guess is, and whether it works.</p>
+<pre><code>$A430  ADD A,estimate       <i>; the operand IS the variable</i>
+       LD ($A431),A         <i>; store the new total back into the code</i></code></pre>
+<p>Every drawing job adds its cost in scan lines. Before drawing, the game checks the sprite's old and new positions against a 30 line band starting at the estimate. If either overlaps, it moves on to the next sprite and comes back later.</p>
+<figure class="lab" data-demo="beam"><figcaption class="cap">Recorded from level 30, slowed down about 260 times. Blue is the true beam position in the emulator and yellow is the band the game avoids. Order, timing and positions are real; every enemy uses the same artwork.</figcaption></figure>
+<h2>The wrap-around is part of the design</h2>
+<p>The estimate starts each frame at 185. It is a single byte, so it wraps to 0 after 71 more lines. The picture starts 64 lines after the interrupt, so 0 lands close to the top of the screen, and the invisible border needs no special case.</p>
+<h2>How good are the costs?</h2>
+<div class="scroll"><table><tr><th>Job</th><th>Game's figure</th><th>Measured average</th></tr>
+<tr><td>Draw, shifted (3 bytes wide)</td><td>11 lines</td><td>11.0</td></tr>
+<tr><td>Draw, aligned (2 bytes wide)</td><td>8 lines</td><td>7.8</td></tr>
+<tr><td>Erase, aligned</td><td>7 lines</td><td>5.1</td></tr>
+<tr><td>Erase, shifted</td><td>20 lines</td><td>12.3</td></tr></table></div>
+<p>The drawing costs are close to exact. The erase costs are generous. Over 2,555 checks on level 1, the estimate was on average 5.7 lines behind the true beam, and never more than 15 lines out. The 30 line band absorbs that.</p>
+<h2>Does it work?</h2>
+<p>We removed the four checks from the running game and counted the screen bytes where the beam caught a sprite after it was erased but before it was redrawn. Each figure covers 1,000 TV frames.</p>
+<div class="scroll"><table><tr><th>Level</th><th>With checks</th><th>Without</th><th>Level</th><th>With checks</th><th>Without</th></tr>
+<tr><td>1</td><td>21</td><td>149</td><td>12</td><td>440</td><td>4,804</td></tr>
+<tr><td>2</td><td>160</td><td>368</td><td>16</td><td>654</td><td>11,067</td></tr>
+<tr><td>3</td><td>187</td><td>192</td><td>25</td><td>1,102</td><td>4,069</td></tr>
+<tr><td>5</td><td>127</td><td>127</td><td>30</td><td>143</td><td>7,222</td></tr>
+<tr><td>8</td><td>254</td><td>110</td><td>50</td><td>1,045</td><td>2,199</td></tr></table></div>
+<p>In total the checks removed 86% of the damage. They made little difference on levels 3 and 5, and level 8 did slightly worse with them. These are single runs, and play diverges once the timing changes, so read the individual rows loosely. The benefit is largest on busy levels, where drawing takes long enough for the beam to catch up.</p>
+<nav class="next" aria-label="Previous and next"><a href="world-map.html">← One byte of world</a><a href="walk-cycle.html">Free animation →</a></nav>
+<footer><strong>How we know.</strong> Sprite loop <code>$A3AD</code>, estimate <code>$A430</code>, comparison <code>$A42B</code>. Reproduce the table with <code>tools/tearing.py</code>. The emulator only approximates the slowdown from memory contention, so allow for a small timing error.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The stack as a graphics chip</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script><script src="js/data-arthur.js"></script>
+<main>
+<h1>The stack as a graphics chip</h1>
+<p class="lead">The Z80's fastest way to move two bytes is <code>PUSH</code> and <code>POP</code>, meant for return addresses. This game draws nearly everything with them.</p>
+<p>The technique itself was well known among Spectrum programmers. What stands out is how far it is taken. The screen routines were first described in the <a href="https://www.emix8.org/ggdisasm/">emix8 graphics article</a>, which this page builds on.</p>
+
+<h2>Reading: sprites</h2>
+<p>To draw a sprite, the stack pointer is aimed at its data. Each <code>POP DE</code> fetches two bytes and moves on: normally a mask (what to keep of the background) and a graphic.</p>
+<div class="lab"><b>Two scanlines of Arthur, one POP at a time</b>
+<div class="cols"><div><div class="cap">Data, in memory order</div><div id="data" class="mono"></div></div><div><div class="cap">Screen: 3 bytes × 2 lines</div><canvas id="c" width="384" height="140" style="width:100%"></canvas></div></div>
+<div class="row"><button id="play"></button><button id="step">Step</button><span id="txt"></span></div></div>
+<ul><li><b>It zigzags.</b> Right to left on the first line, one line down, then left to right. The data is stored in that order, so the screen pointer never has to jump back. Stepping sideways or down is a single one-byte instruction.</li>
+<li><b>Two lines share a mask.</b> The middle and left masks are kept in registers and used again on the way back. That saves two bytes in twelve, and only slightly fattens the outline.</li></ul>
+<p>The whole trip takes 223 T-states for two lines, or 37 per byte, masking included.</p>
+
+<h2>Writing: background</h2>
+<p>For background, <code>PUSH DE</code> writes two bytes in 11 T-states. Compare the alternatives:</p>
+<div class="lab"><b>Filling one 30-byte line</b><canvas id="f" width="800" height="170" style="width:100%"></canvas><div class="row"><button id="again">Run again</button></div></div>
+<p>There is no loop counter either. The code is unrolled: a separate routine for each width, in steps of two cells, for empty space and for patterns. The map command's width picks the routine directly from a table (<code>$A018</code>).</p>
+<p>Repeating patterns are four bytes wide. They are loaded once, then pushed across the row alternately as <code>DE</code> and <code>BC</code>.</p>
+
+<h2>Colour: jump into the middle</h2>
+<p>The width of a colour run varies, so the attribute painter is fifteen <code>PUSH DE</code> instructions in a row, and a jump whose distance is <em>written into the code</em> just before it runs:</p>
+<pre><code>A279  LD A,$0F
+A27B  SUB B            <i>; how many pushes to skip</i>
+A27C  LD (A281),A      <i>; overwrite the jump distance</i>
+A27F  LD SP,HL
+A280  JR ??            <i>; land somewhere in the run</i>
+A282  PUSH DE          <i>; x15</i>
+      ...</code></pre>
+<p>Colours are only touched where a piece of scenery begins or ends, and only while scrolling. In the loop captured for the <a href="beam.html">beam page</a>, 5,884 bitmap bytes were written, but just <strong>2</strong> colour bytes.</p>
+
+<h2>Clipping without clipping</h2>
+<p>There is no code to trim sprites at the left and right edges. The last two columns of the screen are black ink on black paper. Sprites draw there happily, unseen. That is why the game's picture is 30 cells wide.</p>
+
+<h2>Is it safe?</h2>
+<p>If an interrupt fired while the stack pointed at the screen, the return address would be written into the picture. So interrupts are off for the entire loop, except for one instruction: <code>EI</code>, <code>HALT</code>, <code>DI</code> at <code>$8CF2</code>. That is also how the game waits for the TV.</p>
+<footer>Code: sprite <code>$8EA8</code>, fills <code>$A4ED</code> to <code>$BDFF</code>, attributes <code>$A27C</code>.</footer>
+</main>
+<script>
+const b=unb64(ARTHUR.R0).subarray(50,60),c=$('#c').getContext('2d');
+const S=[['POP DE','right byte, line 1: mask then graphic',[0,1],[[2,0,1,0]]],['POP DE','middle byte, line 1. Its mask is kept in C',[2,3],[[1,0,3,2]]],['POP DE','left byte, line 1. Its mask is kept in A. Then INC H: down one line',[4,5],[[0,0,5,4]]],['POP DE','two graphics at once: left and middle, line 2, using the kept masks',[6,7],[[0,1,6,4],[1,1,7,2]]],['POP DE','right byte, line 2, with a mask of its own',[8,9],[[2,1,9,8]]]];
+let k=0,acc=0;const bg=(x,y)=>(x*3+y*5)%4<2;
+function draw(){$('#data').innerHTML=[...b].map((v,i)=>{const cur=k&&S[k-1][2].includes(i),done=k&&i<S[k-1][2][0];return`<span style="display:inline-block;padding:4px 6px;margin:2px;border-radius:4px;border:2px solid ${cur?'var(--acc)':'var(--line)'};opacity:${done?.4:1}">${hex(v)}<br><small>${[0,2,4,8].includes(i)?'mask':'gfx'}</small></span>`;}).join('');
+  const px={};for(let i=0;i<k;i++)for(const[x,y,g,m]of S[i][3])px[x+','+y]=[b[g],b[m],i===k-1];
+  c.fillStyle='#111';c.fillRect(0,0,384,140);for(let y=0;y<2;y++)for(let x=0;x<24;x++){const p=px[(x>>3)+','+y],bit=7-(x&7);let on=bg(x,y),col='#3f6b35';if(p){const m=p[1]>>bit&1,g=p[0]>>bit&1;if(g){on=1;col='#00d7d7';}else if(!m)on=0;}c.fillStyle=on?col:'#000';c.fillRect(x*16+1,y*70+2,14,64);if(p&&p[2]&&!(x&7)){c.strokeStyle='#ffd43b';c.lineWidth=3;c.strokeRect(x*16+2,y*70+2,124,64);}}
+  $('#txt').innerHTML=k?`<b>POP ${k} of 5</b>: ${S[k-1][1]}`:'Background before drawing';}
+const st=()=>{k=(k+1)%6;draw();};$('#step').onclick=()=>{pl.pause();st();};
+const pl=player($('#play'),dt=>{acc+=dt;if(acc>1500){acc=0;st();}});draw();
+const M=[['LDIR',21,'21 T per byte'],['LD (HL),A / INC L',11,'11 T per byte'],['PUSH DE',5.5,'5.5 T per byte']],f=$('#f').getContext('2d');let t0=performance.now();
+function fill(t){const T=(t-t0)*.2;f.fillStyle='#0d0e12';f.fillRect(0,0,800,170);f.font='15px system-ui';M.forEach(([n,p,d],i)=>{const y=10+i*54,done=Math.min(30,Math.floor(T/p));f.fillStyle='#ccc';f.fillText(n,8,y+16);f.fillStyle='#888';f.fillText(done>=30?Math.round(p*30)+' T':d,8,y+34);for(let x=0;x<30;x++){f.fillStyle=x>=30-done&&n==='PUSH DE'||x<done&&n!=='PUSH DE'?'#22b8cf':'#24262d';f.fillRect(150+x*21,y,19,34);}});if(T<700)requestAnimationFrame(fill);}
+$('#again').onclick=()=>{t0=performance.now();requestAnimationFrame(fill);};requestAnimationFrame(fill);
+</script></html>

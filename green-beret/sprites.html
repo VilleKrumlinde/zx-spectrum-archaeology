@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wipe and draw in one stroke</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Wipe and draw in one stroke</h1>
+<p class="lead">Soldiers, gyrocopters and shots are all drawn differently. Each method is the cheapest one for the place where it is used.</p>
+<h2>Flying machines: the old picture is the eraser</h2>
+<p>Gyrocopters and other large flyers are seven bytes wide and 32 lines high. Wiping such a big picture first and drawing it again later leaves a long gap, and the beam could show it.</p>
+<p>So the game never wipes them as a separate step. It remembers the picture it drew last time. For each byte of the screen it does two things at once: it clears the pixels of the <b>old picture</b> and adds those of the <b>new one</b>. Then it writes the byte, once.</p>
+<div class="lab"><b>A gyrocopter moves two pixels</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Progress <input type="range" id="n" min="0" max="100" value="45"></label></div>
+<div class="row"><label>Method <select id="k"><option value="one">one stroke, as in the game</option><option value="two">wipe first, then draw</option></select></label><label>Move <select id="d"><option value="2,2">right and down</option><option value="-2,0">left</option><option value="0,-2">up</option></select></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">The large picture is what the TV would show if the beam came at this moment. Real graphics from the game, without the rotor, which is drawn separately. The real routine goes back and forth from line to line.</p></div>
+<pre><code>AC25  LD A,(DE)        <i>; a byte of the old picture</i>
+AC26  CPL              <i>; turn it into an eraser</i>
+AC27  AND (HL)         <i>; wipe the old pixels...</i>
+AC28  OR B             <i>; ...add the new ones</i>
+AC29  LD (HL),A        <i>; and write once</i></code></pre>
+<p>If the move crosses into the next byte, the two pictures are out of step by one column. The game then changes a few instructions in the loop, so that one of them skips a byte at the end of each line.</p>
+<p>I tested the routine on an empty sky with all moves of up to two pixels, in all four positions within a byte. The result was always identical to a fresh drawing, and it wrote each byte exactly once.</p>
+<h2 id="sky">The sky costs nothing</h2>
+<p>The picture is split at line 104. Below it is the scrolling scenery. Above it is plain sky, and the sky never scrolls, because there is nothing to see move. That saves the work for 72 of the 136 lines.</p>
+<p>It also changes how soldiers are drawn there. Below the line, the scenery is repainted on every update, and that wipes the soldiers automatically. Above it, the background is always empty, so wiping means <b>writing zeros</b>. Nothing has to be saved or restored.</p>
+<p>Even the outline is skipped. Near scenery, a soldier needs a mask that clears a hole for him. In an empty sky there is nothing to clear. The game has a second drawing loop for this case: 3,880 cycles instead of 5,027.</p>
+<div class="scroll"><table><tr><th></th><th>Sky</th><th>Scenery</th></tr><tr><td>Scrolls</td><td>no</td><td>yes, 64 lines</td></tr><tr><td>Wiping</td><td>write zeros</td><td>comes with the repaint</td></tr><tr><td>Mask</td><td>not needed</td><td>needed</td></tr><tr><td>One soldier</td><td>3,880 cycles</td><td>5,027 cycles</td></tr></table></div>
+<h2 id="shift">Ready-made positions and shared masks</h2>
+<p>A sprite can start at any even pixel. Shifting it while drawing would be slow, so most pictures are stored four times, each moved by two more pixels. That is quick but needs a lot of memory: about 17 kilobytes for pictures and masks.</p>
+<p>To save some of it, pictures <b>share masks</b>. The table has 35 pictures but only 27 masks. Several kinds of soldier with similar outlines run on the same four masks.</p>
+<p>The bytes are stored in a zigzag: one line from left to right, the next from right to left. After a line the drawing position is already at the correct end for the next one.</p>
+<footer>Large flyers <code>$AB60</code>, changed instructions at <code>$ACBF</code> and <code>$ACEE</code>. Soldiers <code>$A78F</code>, with the two loops at <code>$A7E7</code> and <code>$A835</code>. Wiping the sky <code>$A87F</code>. Picture table <code>$5B3F</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),G=(()=>{const d=unb64(GB.heli),o=[];for(let y=0;y<32;y++){const r=[...d.slice(y*7,y*7+7)];o.push(y&1?r.reverse():r);}return o;})();
+const W=72,HH=38,on=(x,y)=>y>=0&&y<32&&x>=0&&x<56&&G[y][x>>3]>>(7-(x&7))&1;
+function draw(){const [dx,dy]=$('#d').value.split(',').map(Number),two=$('#k').value==='two',n=+$('#n').value/100,cells=9*HH,ox=8,oy=3,z=7;let done=Math.round(n*cells*(two?2:1));
+ c.fillStyle='#15171c';c.fillRect(0,0,760,420);c.fillStyle='#0a7f8f';c.fillRect(10,40,W*z,HH*z);text(c,'On the screen now',10,26,COL.dim);let lost=0;
+ for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const i=y*9+(x>>3),a=on(x-ox,y-oy),b=on(x-ox-dx,y-oy-dy);let v;if(two)v=i<done-cells?b:i<done?0:a;else v=i<done?b:a;if(!v&&a&&b)lost++;if(v){c.fillStyle='#000';c.fillRect(10+x*z,40+y*z,z,z);}}
+ const q=Math.min(cells-1,done%cells),cur=n>0&&n<1;if(cur){c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(10+(q%9)*8*z,40+Math.floor(q/9)*z-1,8*z,z+2);c.lineWidth=1;}
+ const X=536;text(c,'Old (eraser)',X,26,COL.r);text(c,'New',X,206,COL.g);for(const [col,sx,sy,Y] of[[COL.r,0,0,40],[COL.g,dx,dy,220]]){c.fillStyle='#1b1d24';c.fillRect(X,Y,W*3,HH*3);c.fillStyle=col;for(let y=0;y<HH;y++)for(let x=0;x<W;x++)if(on(x-ox-sx,y-oy-sy))c.fillRect(X+x*3,Y+y*3,3,3);}
+ text(c,two?'Wiping leaves a hole until the drawing is done.':'Above the yellow mark: new. Below it: still the old one.',10,340,'#ccc');
+ let u=0;for(let y=0;y<32;y++)for(let x=0;x<56;x++)if(on(x,y)&&on(x-dx,y-dy))u++;c.fillStyle='#262932';c.fillRect(10,365,504,18);c.fillStyle=lost?COL.r:COL.g;c.fillRect(10,365,504*(1-lost/u),18);text(c,'share of the unchanged pixels that are visible',10,404,'#999','13px system-ui,sans-serif');
+ $('#t').textContent=lost?`${lost} pixels are missing that belong to both pictures.`:'No pixel is missing. There is always a complete machine.';}
+$('#k').onchange=$('#d').onchange=draw;$('#n').oninput=()=>{pl.pause();draw();};let a=45;const pl=player($('#p'),dt=>{a=(a+dt*.03)%112;$('#n').value=Math.min(100,a);draw();});draw();
+</script></html>

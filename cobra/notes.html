@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cobra: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="duck">The rubber duck is the clock</h2>
+<p>A weapon is on loan. While you have it, a duck sits in the panel. Every 15 updates the dissolve moves down one line. In every update, eight random pixels in a narrow band below that line are cleared. When the band reaches the bottom, the game combines all 40 bytes of the picture's last eight lines with <code>OR</code>. Only if the result is zero is the weapon taken away.</p>
+<p>So there is no separate timer to keep in step with the picture. I gave Cobra a knife and counted: 742 lit pixels after one second, 318 after 17 seconds, one single pixel after 33, and at 34 seconds the weapon was gone (<code>$A0ED</code>).</p>
+<h2>A shield you can lose</h2>
+<p>If you are hit while armed, you lose the weapon and not a life. The routine that takes the weapon is the same one that hands out a new one, called with the number of "no weapon" (<code>$945F</code>).</p>
+<h2>Enemy behaviour</h2>
+<p>Seven records of seven bytes hold the enemies, their knives, the burgers and the girl. The first byte is the state: free, in the air, or a number from 0 to 17 that picks a routine from a table (<code>$8C57</code>). A thug that wants to throw reserves a record for the knife first, trembles for 16 updates, and only then lets go. So he can never find that there is no room for his knife.</p>
+<p>The number of the record matters as well. Thugs in the first records follow you up, by jumping when you are higher. Those in the last ones, which drop in from above, don't. Two walk off edges where the others leap. The difference in character comes free with the loop counter (<code>$931D</code>, <code>$9343</code>).</p>
+<h2>Difficulty in a few numbers</h2>
+<p>After each round the game asks for 10 more knockouts, sends enemies in more quickly, makes knives faster up to a limit, and halves a mask that decides how often thugs throw (<code>$8F7B</code>).</p>
+<h2>One digit at a time</h2>
+<p>Six score digits are too much to draw in each update. So the game draws one digit per update, in turn. The score is stored as text, and adding to it carries from digit to digit like on paper (<code>$A6DE</code>, <code>$A60D</code>).</p>
+<h2>An interrupt address that wraps around</h2>
+<p>The interrupt jumps to the last byte of memory. The jump instruction stored there takes its second half from the first byte of the ROM, which lies just behind it, because addresses wrap around. <a href="../head-over-heels/notes.html#irq">Head over Heels</a> does the same.</p>
+<h2>Text inside the program</h2>
+<p>Text is placed directly after the call that prints it. The print routine takes its own return address as the start of the text, and returns behind the end. Small codes in the text move the cursor or change colour (<code>$A369</code>).</p>
+<h2>Jokes</h2>
+<p>The programmer's name is mirrored on the title page. In the key menu, the fire key is called MURDER. The game ends with GAME UNDER. Pressing space pauses the game with a tune, and any key brings you back.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so I read the code from scratch. The snapshot was taken while BASIC was still running, so I started the game at its own entry point. A small emulator ran it with random joystick moves, 5,000 TV pictures in each round, and logged what ran and what was written.</p>
+<p>At first the game froze. The emulator did not imitate the floating bus. That was the best clue of all, and I added it in a private copy.</p>
+<h2>Limits</h2>
+<ul><li>Most timings ignore the slowdown from shared video memory. I repeated the main ones with an approximation. The painter is not affected in its order, but everything takes a little longer.</li>
+<li>For long runs I made Cobra immortal. I never finished a round, so the final opponent at the end of round 3 is known from the code only.</li>
+<li>I forced rounds 2 and 3 to start directly.</li>
+<li>I read the music player, but not all of its commands were heard in my tests.</li>
+<li>I have not run the game on a real +2A or +3. My test only shows that it stops if the port always reads 255.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

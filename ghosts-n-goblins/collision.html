@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The renderer writes the physics</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script><script src="js/data-collision.js"></script>
+<main>
+<h1>The renderer writes the physics</h1>
+<p class="lead">There is no collision map in this game. The drawing code leaves notes for the physics code as it paints.</p>
+
+<h2>The idea</h2>
+<p>To know whether Arthur is standing on something, most games look up the map a second time. Here the map is <a href="map.html">compressed</a>, so looking things up at random would be slow. But the painter walks through every visible piece of scenery anyway. So whenever it paints something solid, it appends a three-byte note to a small list:</p>
+<div class="lab"><b>A real frame and the notes it left behind</b>
+<p class="cap">Lists read from the game's memory after this frame. Press play to watch the painter work down the screen. The wall boxes look slightly offset because their positions are tuned to the corner of Arthur they are compared with. Their width here is illustrative.</p>
+<canvas id="c" width="768" height="576" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><input id="y" type="range" min="16" max="192" value="192" aria-label="Painted down to line"></div>
+<div class="row"><label><input type="checkbox" id="g" checked><span class="sw" style="background:#4ade80"></span> Ground</label><label><input type="checkbox" id="w" checked><span class="sw" style="background:#f472b6"></span> Walls</label><label><input type="checkbox" id="h" checked><span class="sw" style="background:#facc15"></span> Weapons</label></div>
+<div class="scroll"><table id="tab"></table></div></div>
+
+<div class="scroll"><table><tr><th>List</th><th>Entry</th><th>Written by</th><th>Read by</th></tr>
+<tr><td>Ground <code>$5BBD</code></td><td>right edge, width, Y</td><td>background fill <code>$A432</code></td><td>landing test <code>$9C87</code></td></tr>
+<tr><td>Walls <code>$5B90</code></td><td>column, Y, height</td><td>scenery stamp <code>$ACCB</code>, some objects <code>$8526</code></td><td>blocking test <code>$9C30</code></td></tr>
+<tr><td>Weapons <code>$5BB0</code></td><td>X, Y, pointer to its flags</td><td>weapon logic <code>$8B5F</code></td><td>enemy hit test <code>$884D</code></td></tr></table></div>
+
+<h2>Why it is clever</h2>
+<ul>
+<li><b>It is nearly free.</b> The painter already has the position and width in registers.</li>
+<li><b>It is tiny.</b> The physics checks a handful of entries, never the whole map. This frame has <span id="n"></span>.</li>
+<li><b>It can't disagree with the picture.</b> If you can see the ground, it is in the list. If it is off screen, it doesn't exist.</li>
+<li><b>Objects can join in.</b> A moving obstacle just adds its own entry and becomes solid.</li></ul>
+<p>The price is that the physics always uses the ground from the previous picture. At 2 pixels per step, nobody notices.</p>
+
+<h2>Solid or not? Ask the graphics pointer</h2>
+<p>How does the painter know what is solid? There is no flag for it. The third byte of a map command selects the graphics. Two of its bits also pick the memory page of the pattern. Patterns in the first page group are ground. Everything else is decoration:</p>
+<pre><code>A42B  LD A,(IY+2)      <i>; which graphics?</i>
+A42E  AND $0C          <i>; page group</i>
+A430  JR NZ,no_note    <i>; not group 0: just scenery</i>
+A432  LD HL,(BFAE)     <i>; end of the ground list</i>
+A435  LD (HL),D        <i>; right edge</i>
+A437  LD (HL),B        <i>; width</i>
+A43C  LD (HL),A        <i>; Y</i></code></pre>
+<p>That explains the picture above: the hill's face is not ground, so you can walk in front of it. Only its top edge is.</p>
+
+<h2>The landing test reads with the stack</h2>
+<p>The physics side is quick too. It points the stack pointer at the list, so each <code>POP</code> fetches two bytes and moves on by itself. The entries are three bytes long, so the loop is written out twice, once for each alignment.</p>
+
+<h2>Weapons: a note and a mailbox</h2>
+<p>Weapons use the same idea. Each flying lance writes its position to a list, plus the address of its own flag byte. When an enemy finds a weapon inside its box, it sets a bit at that address. The weapon finds the message on its next turn and removes itself (<code>$8AE0</code>).</p>
+<p>The list is also double-buffered. At the start of each loop, last loop's list is copied from <code>$5BB0</code> to <code>$5BA3</code>. Enemies read the copy while weapons write the new one, so it doesn't matter who moves first. Thirteen bytes is all it takes: four weapons and an end marker.</p>
+<footer>Positions are in 2-pixel units vertically, and in 8-pixel cells horizontally (2-pixel units for weapons).</footer>
+</main>
+<script>
+const scr=unb64(COLL.screen),off=document.createElement('canvas');off.width=256;off.height=192;zxDraw(off.getContext('2d'),scr);
+const c=$('#c').getContext('2d');c.imageSmoothingEnabled=false;let Y=192;
+$('#n').textContent=`${COLL.ground.length} ground entries, ${COLL.walls.length} walls and ${COLL.hits.length} weapons`;
+function draw(){c.fillStyle='#000';c.fillRect(0,0,768,576);c.drawImage(off,0,0,256,Y,0,0,768,Y*3);
+  c.lineWidth=4;c.font='bold 18px ui-monospace,monospace';const rows=[];
+  if(Y<192){c.fillStyle='#ffe600';c.fillRect(0,Y*3,768,3);}
+  COLL.ground.forEach(([r,w,y],i)=>{if(y*2>Y)return;if($('#g').checked){c.strokeStyle='#4ade80';c.beginPath();c.moveTo((r-w)*24,y*6);c.lineTo(Math.min(r,30)*24,y*6);c.stroke();}rows.push(['Ground',hex(r)+' '+hex(w)+' '+hex(y),`cells ${r-w} to ${r}, line ${y*2}`]);});
+  COLL.walls.forEach(([x,y,h])=>{if(y*2>Y)return;const sx=x>127?x-256:x;if($('#w').checked){c.strokeStyle='#f472b6';c.strokeRect(sx*24,y*6,48,h*6);}rows.push(['Wall',hex(x)+' '+hex(y)+' '+hex(h),`cell ${sx}, line ${y*2}, ${h*2} pixels tall`]);});
+  COLL.hits.forEach(([x,y,p])=>{if(y*2>Y)return;if($('#h').checked){c.strokeStyle='#facc15';c.beginPath();c.arc(x*6,y*6,11,0,7);c.stroke();}rows.push(['Weapon',hex(x)+' '+hex(y)+' '+hex(p),`x ${x*2}, line ${y*2}, flags at $DF${hex(p)}`]);});
+  $('#tab').innerHTML='<tr><th>List</th><th>Bytes</th><th>Meaning</th></tr>'+rows.map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td>${r[2]}</td></tr>`).join('');}
+for(const i of['g','w','h'])$('#'+i).onchange=draw;
+$('#y').oninput=e=>{Y=+e.target.value;pl.pause();draw();};let hold=0;
+const pl=player($('#play'),dt=>{if(Y>=192&&(hold+=dt)<2500)return;hold=0;Y=Y>=192?16:Math.min(192,Y+dt*.04);$('#y').value=Y;draw();},false);draw();
+</script></html>

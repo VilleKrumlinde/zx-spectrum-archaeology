@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Floors as short lists</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Floors as short lists</h1>
+<p class="lead">You can stand on bridges, trucks and roofs. The game never looks at the scenery to find out where.</p>
+<h2>Where can I stand?</h2>
+<p>Many games ask the map: is there a solid tile under my feet? In Green Beret the map is a <a href="map.html">pair of scripts</a>, which can only be read forwards. So there is nothing to ask. Instead every stage comes with a few lists of numbers.</p>
+<ul><li><b>Ladders:</b> one position each. Two spare bits tell which floors it connects.</li><li><b>Upper floor and middle floor:</b> pairs of numbers, where a floor starts and where it ends.</li><li><b>Ground:</b> always there, so it needs no list.</li></ul>
+<p>All ladders of the four stages take 184 bytes, and all floors 208.</p>
+<div class="lab"><b>The first stage with its lists</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="x" min="0" max="1680" step="2" value="300"></label></div>
+<div class="row"><label>Hero is on <select id="h"><option value="0">the upper floor</option><option value="1" selected>the middle floor</option><option value="2">the ground</option></select></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real scenery and real lists. Pink: floors. Yellow: ladders. The rows below show the lists, with the entries that are checked first in white. The arrows show where a new enemy would come in on each side.</p></div>
+<h2>Only look at what is near</h2>
+<p>The lists are sorted, and the screen only scrolls one way. When a floor or a ladder has left the screen on the left, the game moves the start of its list forward by one entry. It never comes back. So a check looks at the next four floors or five ladders, however long the stage is.</p>
+<p>The same idea controls special events. There are lists for mines, paratroopers and officers who carry weapons. For each list the game compares <b>one</b> number with the scroll position. If they are equal, the event happens and the list moves on.</p>
+<h2 id="enemies">Enemies that come to your floor</h2>
+<p>When a new enemy is due, the game checks both edges of the screen in the floor lists. It picks a side by chance. If the floor <b>you are on</b> reaches that edge, the enemy enters there. If not, it takes a lower one.</p>
+<p>This gives the feeling of being hunted, without any planning by the enemies. In a long run I noted where they entered:</p>
+<div class="scroll"><table><tr><th>Hero on</th><th>Upper</th><th>Middle</th><th>Ground</th></tr><tr><td>Upper floor</td><td>35</td><td>9</td><td>26</td></tr><tr><td>Middle floor</td><td>0</td><td>88</td><td>57</td></tr><tr><td>Ground</td><td>0</td><td>0</td><td>151</td></tr></table></div>
+<p>Once on screen, a common soldier notes whether you are above or below him. When he reaches a ladder, he takes it if it goes your way. He uses the same ladder routine as the hero.</p>
+<h2 id="hurry">Don't stand still</h2>
+<p>One kind of special soldier leaps along and kicks. At the start of a game, one new enemy in eight is of this kind. Finishing a stage doubles the share, up to one in two. But so does <b>waiting</b>: a clock runs only while the screen does not scroll. When I let the hero stand still, the share went from one in eight to one in four after about 80 seconds.</p>
+<footer>Lists from <code>$5C2D</code>, floor check <code>$B217</code>, ladder check <code>$B104</code>, moving the lists <code>$B254</code> and <code>$B277</code>, new enemies <code>$BE25</code>, waiting counter <code>$A56F</code>.</footer>
+<script src="js/scenery.js"></script>
+</main>
+<script>
+const c=$('#c').getContext('2d'),C=wholeStage(),Z=3,X=44,PX=w=>w*2-4,YS=[16,16+96,16+192];
+function draw(){const s=+$('#x').value,hero=+$('#h').value,L=s/2,Rr=L+112;c.fillStyle='#15171c';c.fillRect(0,0,760,400);c.save();c.beginPath();c.rect(X,10,672,206);c.clip();
+ for(let i=0;i<=28;i++){const k=C[Math.floor(s/8)+i];if(k)for(let r=0;r<8;r++)tile(c,k,r,X+(i*8-s%8)*Z,16+r*8*Z,Z,k.a[r]);}
+ const F=[GB.hi,GB.mid];F.forEach((f,j)=>f.forEach(([a,b])=>{c.fillStyle='#ff2bd6';c.fillRect(X+(PX(a)-s)*Z,YS[j]-2,(b-a)*2*Z,5);}));c.fillStyle='#ff2bd6';c.fillRect(X,YS[2]-2,672,5);
+ GB.lad.forEach(([w,f])=>{const y0=f===0?YS[1]:YS[0],y1=f===1?YS[1]:YS[2];c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect(X+(PX(w)-s+3)*Z,y0+3,30,y1-y0-6);});c.lineWidth=1;c.restore();
+ const has=(f,w)=>f.some(([a,b])=>w>=a&&w<b),pick=w=>hero===0&&has(GB.hi,w)?0:hero<2&&has(GB.mid,w)?1:2,l=pick(L+1),r=pick(Rr-1);
+ const arrow=(x,y,d)=>{c.fillStyle=COL.r;c.beginPath();c.moveTo(x,y-14);c.lineTo(x+d*26,y-26);c.lineTo(x,y-38);c.fill();};const ay=i=>i?YS[i]:50;arrow(10,ay(l),1);arrow(750,ay(r),-1);
+ const line=(name,list,y,lim,fmt)=>{text(c,name,X,y,COL.dim,'14px system-ui,sans-serif');const i0=Math.max(0,list.findIndex(e=>(e[lim]??0)>=L-(lim?0:6)));const all=list.findIndex(e=>(e[lim]??0)>=L-(lim?0:6))<0;list.slice(i0,i0+7).forEach((e,i)=>text(c,fmt(e),X+90+i*83,y,all?'#555':i<(lim?4:5)?'#fff':'#777','13px ui-monospace,monospace'));};
+ line('Upper',GB.hi,262,1,e=>e[0]+'-'+e[1]);line('Middle',GB.mid,296,1,e=>e[0]+'-'+e[1]);line('Ladders',GB.lad,330,0,e=>e[0]+['m','u','b'][e[1]]);text(c,'m: ground to middle, u: middle to upper. The screen shows '+L+' to '+Rr+'.',X,366,'#999','13px system-ui,sans-serif');
+ const N=['upper floor','middle floor','ground'];$('#t').textContent=`New enemies enter on the ${N[l]} (left) or the ${N[r]} (right).`;}
+$('#h').onchange=draw;$('#x').oninput=()=>{pl.pause();draw();};let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a<60)return;a=0;$('#x').value=(+$('#x').value+2)%1680;draw();});draw();
+</script></html>

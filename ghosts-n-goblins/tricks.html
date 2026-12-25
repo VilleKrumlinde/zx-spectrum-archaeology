@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Small tricks</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script>
+<main>
+<h1>Small tricks</h1>
+<p class="lead">Five short pieces of code that each earn their place.</p>
+
+<h2 id="aim">Aimed shots with a line-drawing algorithm</h2>
+<p>When an enemy fires at Arthur, the shot flies in a straight line at any angle. With no multiply or divide instruction, how do you get the slope?</p>
+<p>You don't need it. The game stores the horizontal and vertical distances, and moves the shot with the method normally used to <em>draw lines</em>: keep a running error, and let it decide whether to step sideways or down. Three steps per loop, only additions and subtractions (<code>$9A45</code>).</p>
+<div class="lab"><b>Click to aim</b><canvas id="aimc" width="720" height="330" style="width:100%;cursor:crosshair"></canvas><div class="row"><button id="aimp"></button><span id="aims" class="mono"></span></div></div>
+<p>One routine handles steep and shallow angles alike. If the step budget runs out halfway through a downward run, a flag bit remembers to resume there next loop.</p>
+
+<h2 id="rng">A random generator from an addition</h2>
+<p>Randomness comes from a 31-bit shift register: shift left, and feed in the exclusive-or of two of its bits. Testing two bits and combining them usually takes several instructions and a branch. Here an addition does it, because the <em>carries</em> compute the exclusive-or:</p>
+<pre><code>91E6  LD A,(BF72)
+91E9  AND $48          <i>; keep bits 6 and 3</i>
+91EB  ADD A,$38        <i>; bit 6 of the result = bit 6 XOR bit 3</i>
+91ED  RLA
+91EE  RLA              <i>; move it into the carry flag</i>
+91F2  RL (HL)          <i>; shift it in, four bytes in a row</i></code></pre>
+<div class="lab"><div class="scroll"><table id="xt"></table></div><div class="row"><button id="rs">Next number</button><span id="rv" class="big"></span></div><div id="rb" class="mono" style="overflow-wrap:anywhere"></div></div>
+<p>I ran the register until it repeated. The period is 2,147,483,647, exactly 2³¹−1. That is the longest possible for this size, so the two bits were well chosen.</p>
+
+<h2 id="font">A new font for four instructions</h2>
+<p>The game carries almost no font of its own. It borrows the one built into the Spectrum's ROM and makes it bold while printing, by combining each line with itself shifted one pixel:</p>
+<pre><code>95FE  LD A,(HL)
+95FF  RRCA             <i>; one pixel right</i>
+9600  OR (HL)          <i>; combined with the original</i>
+9601  LD (DE),A</code></pre>
+<div class="lab"><canvas id="fc" width="720" height="150" style="width:100%"></canvas><p class="cap">Illustration with a digit drawn for this page: original, shifted, combined.</p></div>
+<p>It also skips the first line of each character, which is always blank, so text is seven lines tall and prints faster.</p>
+
+<h2 id="water">Moving water for the price of one tile</h2>
+<p>One set of patterns ripples constantly, wherever it appears on screen. Nothing on screen is animated. Each loop the game rotates the <em>source pattern</em> by a pixel, and since the background is repainted anyway, every copy moves (<code>$9431</code>).</p>
+<div class="lab"><canvas id="wc" width="720" height="128" style="width:100%"></canvas><div class="row"><button id="wp"></button></div><p class="cap">Real pattern bytes. Each loop, some lines rotate by one pixel and others by three in total, so bands drift at different speeds.</p></div>
+<p>Only a quarter of the lines are touched per loop, to spread the work.</p>
+
+<h2 id="smc">Variables that live inside instructions</h2>
+<p>A value that is written once and read many times can be stored directly in the instruction that uses it. The read then costs nothing extra. The game does this throughout its hot code:</p>
+<div class="scroll"><table><tr><th>Patched byte</th><th>Instruction</th><th>What it really is</th></tr>
+<tr><td><code>$A1ED</code></td><td><code>LD H,n</code></td><td>which set of painters to use, clipped or fast</td></tr>
+<tr><td><code>$A218</code></td><td><code>LD HL,nn</code></td><td>screen address of the current row</td></tr>
+<tr><td><code>$A21C</code>, <code>$A21D</code></td><td><code>LD DE,nn</code></td><td>lines left, and current column</td></tr>
+<tr><td><code>$A281</code></td><td><code>JR n</code></td><td>how many colour pushes to skip</td></tr>
+<tr><td><code>$ACAF</code></td><td><code>LD HL,nn</code></td><td>saved colour address</td></tr>
+<tr><td><code>$8C0A</code></td><td><code>CP n</code></td><td>end of the object list</td></tr>
+<tr><td><code>$9931</code> to <code>$9934</code></td><td><code>LD DE,nn</code>, <code>LD C,n</code></td><td>ladder bit patterns for this scroll position</td></tr></table></div>
+</main>
+<script>
+// ---- aimed shot: literal translation of $99F5 / $9A45
+const ac=$('#aimc').getContext('2d'),SC=5.6;let src=[12,8],tgt=[100,48],sh,trail=[];
+function fire(){const dx=Math.abs(tgt[0]-src[0]),dy=Math.abs(tgt[1]-src[1]);sh={x:src[0],y:src[1],dx,dy,err:dx>>1,f:false,sx:tgt[0]>=src[0]?1:-1,sy:tgt[1]>=src[1]?1:-1,n:0};trail=[[...src]];}
+function stepShot(){let L=0,H=0,a=sh.err,n=3,inY=sh.f;while(n){if(!inY){a-=sh.dy;if(a>=0){L++;n--;continue;}a&=255;inY=true;}H++;a+=sh.dx;if(a>255){a&=255;L++;inY=false;}n--;}
+  sh.err=a;sh.f=inY;sh.x+=sh.sx*L;sh.y+=sh.sy*H;sh.n++;trail.push([sh.x,sh.y]);if(sh.x<0||sh.x>128||sh.y<0||sh.y>60)fire();}
+function drawAim(){ac.fillStyle='#0d0e12';ac.fillRect(0,0,720,330);ac.strokeStyle='#444';ac.setLineDash([4,6]);ac.beginPath();ac.moveTo(src[0]*SC,src[1]*SC);ac.lineTo(tgt[0]*SC,tgt[1]*SC);ac.stroke();ac.setLineDash([]);
+  ac.fillStyle='#e0319a';ac.fillRect(src[0]*SC-10,src[1]*SC-10,20,20);ac.strokeStyle='#22b8cf';ac.lineWidth=2;ac.strokeRect(tgt[0]*SC-10,tgt[1]*SC-10,20,20);ac.lineWidth=1;
+  trail.forEach(([x,y],i)=>{ac.fillStyle=i===trail.length-1?'#ffd43b':'#ffd43b66';ac.fillRect(x*SC-3,y*SC-3,6,6);});$('#aims').textContent=`dx ${sh.dx}  dy ${sh.dy}  error ${sh.err}`;}
+$('#aimc').onclick=e=>{const r=e.target.getBoundingClientRect();tgt=[Math.round((e.clientX-r.left)/r.width*720/SC),Math.round((e.clientY-r.top)/r.height*330/SC)];fire();drawAim();};
+let at=0;fire();drawAim();player($('#aimp'),dt=>{at+=dt;if(at>70){at=0;stepShot();drawAim();}});
+// ---- rng
+$('#xt').innerHTML='<tr><th>bit 6</th><th>bit 3</th><th>masked</th><th>+ $38</th><th>result bit 6</th></tr>'+[0,8,64,72].map(v=>`<tr><td>${v>>6&1}</td><td>${v>>3&1}</td><td class="mono">$${hex(v)}</td><td class="mono">$${hex(v+56)}</td><td><b>${v+56>>6&1}</b></td></tr>`).join('');
+let R=[0x7d,0xe8,0xaa,0x06];function rng(){let c=((R[0]&0x48)+0x38)>>6&1;for(let i=3;i>=0;i--){const n=R[i]>>7;R[i]=(R[i]<<1|c)&255;c=n;}return R[0];}
+function showR(){const s=R.map(v=>v.toString(2).padStart(8,'0')).join('');$('#rb').innerHTML=[...s].map((c,i)=>i===1||i===4?`<b class="bad">${c}</b>`:c).join('').replace(/^/,'')+' &larr; new bit';$('#rv').textContent=R[0];}
+$('#rs').onclick=()=>{rng();showR();};showR();
+// ---- font
+const G=[0,0x3c,0x20,0x38,0x04,0x24,0x18,0],fc=$('#fc').getContext('2d');fc.fillStyle='#0d0e12';fc.fillRect(0,0,720,150);
+[[G,'#22b8cf',40],[G.map(v=>v>>1),'#e0319a',280],[G.map(v=>v|v>>1),'#ffd43b',520]].forEach(([g,c,x])=>{g.forEach((v,y)=>{for(let i=0;i<8;i++){fc.fillStyle=v>>(7-i)&1?c:'#1b1d24';fc.fillRect(x+i*17,8+y*17,15,15);}});});
+fc.fillStyle='#ccc';fc.font='34px system-ui';fc.fillText('OR',206,86);fc.fillText('=',462,86);
+// ---- water: pattern bytes from $E0F0, order of rotations from $8D9C
+let P=[0xf6,0xfd,0xf6,0xbf,0x6f,0x7f,0xf6,0xf7,0xb7,0xf7,0xcc,0x99,0x33,0xcc,0x33,0x99],cnt=0,wt=0;const wc=$('#wc').getContext('2d'),ror=i=>P[i]=P[i]>>1|(P[i]&1)<<7;
+function water(){cnt++;const c=cnt&3;[c,c+4,c+4,c+4,c+8,c+12,c+12,c+12].forEach(ror);}
+function drawW(){wc.fillStyle='#000';wc.fillRect(0,0,720,128);P.forEach((v,y)=>{for(let x=0;x<90;x++)if(v>>(7-(x&7))&1){wc.fillStyle='#00a5d7';wc.fillRect(x*8,y*8,8,8);}});}
+drawW();player($('#wp'),dt=>{wt+=dt;if(wt>40){wt=0;water();drawW();}});
+</script></html>

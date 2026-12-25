@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Head over Heels: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="dissolve">A dissolve made from one AND</h2>
+<p>Between rooms the screen melts. The routine at <code>$9507</code> goes over the whole bitmap. Each byte is shifted one pixel and combined with itself using <code>AND</code>, so a pixel stays lit only if its neighbour is lit too. The pixel that falls off one byte is carried into the next. One pass goes forwards, the next backwards, four times each.</p>
+<div class="lab"><b>Eight passes</b><canvas id="c" width="768" height="256" style="width:100%"></canvas><div class="row"><button id="n">Next pass</button><span id="t"></span></div><p class="cap">My own test picture. A short delay inside the original loop slows it down so that you can see it.</p></div>
+<h2 id="irq">An interrupt address borrowed from the ROM</h2>
+<p>In the interrupt mode used here, the processor reads its jump address from a table. Which entry it reads can depend on whatever hardware is connected, so programs usually set aside 257 bytes filled with one value. This game points the table at <code>$3900</code>, an area of the ROM that is all <code>$FF</code>. That gives address <code>$FFFF</code>, the very last byte of memory, and costs nothing.</p>
+<p>There is room for only one byte there. It holds <code>$18</code>, the first half of a short jump. The second half is read from the next address, which wraps around to the first byte of the ROM: <code>$F3</code>. Together they mean "jump back 13 bytes", landing at <code>$FFF4</code>, where a normal jump leads to the real routine.</p>
+<h2 id="copy">Six copy routines</h2>
+<p>The table at <code>$9418</code> has one address for each window width. Each routine is a row of <code>LDI</code> instructions, one per byte, so the width never has to be counted.</p>
+<h2 id="two">Two heroes, one set of rules</h2>
+<p><code>$A94B</code> picks the data block for the hero being moved: <code>$A2C0</code> or <code>$A2D2</code>. The variable at <code>$A294</code> has one bit for each. Code that only applies to one of them tests its bit. Everything in a room, heroes included, uses the same 18-byte record, and its type number selects a behaviour routine from the table at <code>$83BC</code>.</p>
+<h2>A steady pace</h2>
+<p>The main loop at <code>$706B</code> waits until four TV frames have passed, so the game runs at 12.5 steps per second. Quiet rooms don't run faster than busy ones.</p>
+<h2>How I worked</h2>
+<p>The starting point was a memory snapshot. I found no published disassembly, so the code was read from scratch. I ran it in a small emulator, let it play with random keys, and logged which code ran and what it wrote. The tools are in the project's <code>tools</code> folder.</p>
+<h2>Limits</h2>
+<ul><li>The emulator has no Spectrum ROM and ignores the slowdown from shared video memory. I give counts rather than exact times for that reason.</li>
+<li>The averages come from short walks through a few rooms. Other rooms will differ.</li>
+<li>The room decoder is checked against the end of each record. I named the header fields from how they are used and did not check each one on screen.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let g,n;function init(){n=0;const o=document.createElement('canvas');o.width=192;o.height=64;const x=o.getContext('2d',{willReadFrequently:true});x.fillStyle='#000';x.fillRect(0,0,192,64);x.fillStyle='#fff';x.beginPath();x.arc(36,32,24,0,7);x.fill();x.fillRect(72,10,44,44);x.font='bold 48px sans-serif';x.fillText('H',134,50);
+ const d=x.getImageData(0,0,192,64).data;g=[];for(let i=0;i<192*64;i++)g[i]=d[i*4]>127?1:0;for(let y=14;y<50;y+=6)for(let q=76;q<112;q++)g[y*192+q]=0;}
+function draw(){c.fillStyle='#000';c.fillRect(0,0,768,256);c.fillStyle='#4ade80';g.forEach((v,i)=>{if(v)c.fillRect(i%192*4,(i/192|0)*4,4,4);});$('#t').textContent=n?`After pass ${n}, ${n%2?'forwards':'backwards'}.`:'Before.';$('#n').textContent=n===8?'Start again':'Next pass';}
+$('#n').onclick=()=>{if(n===8)init();else{const o=g.slice(),d=n%2?1:-1;g=o.map((v,i)=>v&(o[i+d]||0));n++;}draw();};init();draw();
+</script></html>

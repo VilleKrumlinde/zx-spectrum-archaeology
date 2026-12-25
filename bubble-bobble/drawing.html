@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drawing as few bytes as possible | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Drawing as few bytes as possible</h1>
+<p class="lead">Three habits run through the drawing routines, and each removes work from the innermost loop.</p>
+<h2>The stack as a data pipe</h2>
+<p>The game points the stack pointer at the sprite data. Each <code>POP DE</code> then fetches a mask byte and an image byte and moves on, in 10 T-states. Doing the same with ordinary loads would take 26. Drawing happens inside the interrupt handler, where no other interrupt can disturb the borrowed stack.</p>
+<p>The <a href="https://www.emix8.org/bbdisasm/">reference article</a> explains how each sprite is split into three parts so that the middle eight rows never have to check for a cell boundary.</p>
+<h2>Zig-zag</h2>
+<figure class="lab" data-demo="zigzag"><figcaption class="cap">A simplified copy, three bytes wide and eight rows high. The zig-zag never has to walk back to the left edge.</figcaption></figure>
+<p>The sprite eraser uses two address registers, one for the clean background and one for the screen. Going back to the left edge means moving both. Sweeping right on one row and left on the next avoids it, saving 16 T-states per row in this example, or about 20%. The bubble images are even <em>stored</em> in zig-zag order, with every second row back to front.</p>
+<h2>Bubbles that wipe their own trail</h2>
+<p>Characters are erased and then redrawn. Bubbles are normally drawn only once. For every byte the routine takes the clean background from <code>$E000</code>, adds the bubble, and writes the result over whatever was there:</p>
+<pre><code>screen = (screen AND outside) OR (background AND inside) OR bubble</code></pre>
+<p>The bubble picture is 14 pixels across in a 16 pixel box, leaving an empty border of one pixel on every side. That border is the eraser. When a bubble drifts one pixel, the blank edge lands on its old outline and replaces it with clean background. The routine also restores one extra row below the bubble, which covers the occasional two pixel step upward.</p>
+<div class="scroll"><table><tr><th>Moving one object between byte boundaries</th><th>Average T-states</th></tr>
+<tr><td>Sprite: erase, then draw</td><td>5,240</td></tr>
+<tr><td>Bubble: one combined pass</td><td>3,751</td></tr></table></div>
+<p>The price is that bubbles do not blend with one another. Where two overlap, the later one cuts a square from the earlier, as you can see in the screenshots.</p>
+<h2>Shifted copies made on demand</h2>
+<p>Bubbles move one pixel at a time, so they need eight shifted copies, 384 bytes per design. For the special bubbles only the small symbol is stored. When a level starts, the game stamps it onto an ordinary bubble and shifts that seven times to build the rest.</p>
+<nav class="next" aria-label="Previous and next"><a href="colour-collision.html">← Colour as physics</a><a href="rom-clipping.html">Clipping into ROM →</a></nav>
+<footer><strong>How we know.</strong> Eraser <code>$A483</code> and <code>$A53C</code>, sprite drawing <code>$A614</code> and <code>$A6F3</code>, bubbles <code>$B9E7</code>, special bubble builder <code>$BF5B</code>. Timings are averages from an emulated run with approximate memory contention.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

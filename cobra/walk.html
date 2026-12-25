@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Walking is shifting</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/scene.js"></script>
+<main>
+<h1>Walking is shifting</h1>
+<p class="lead">Two problems, one table: how to move a figure by less than a byte, and how to move its legs.</p>
+<h2>The usual trouble</h2>
+<p>A byte on the screen is eight pixels wide. To put a figure at any other position its picture must be shifted. Doing this while drawing is slow. Keeping ready-shifted copies is fast, but costs memory for each copy. And then you also need several drawings for the walk.</p>
+<h2>Use one set for both</h2>
+<p>Cobra's thugs walk 2 pixels per update. In four updates they cover one byte. Their walk also has four drawings. So the artist drew each step <b>already moved</b> by 0, 2, 4 and 6 pixels. The game looks at bits 1 and 2 of the figure's position, and they choose the drawing. The rest of the position chooses the byte on the screen.</p>
+<div class="lab"><b>Drag the thug</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="s" min="0" max="126" step="2" value="22"></label></div>
+<p class="cap" id="t"></p><p class="cap">Above: the four stored drawings in their three-byte boxes. Below: the box only ever moves by whole bytes, but the thug moves smoothly.</p></div>
+<p>There is no counter for the animation and no code to run it. When a thug stops, his legs stop. When he turns around, the steps run in reverse order through a mirrored set. I measured the drawings: the centre of each one lies about 2 pixels further right than the one before, for all the walkers and for the pram.</p>
+<p>The cost is freedom. A figure drawn this way must move at about this speed, or its feet would slide. Some thugs do walk faster, and their legs simply go faster too.</p>
+<p>Cobra himself stays at the same spot while the world scrolls. His drawings are not moved, and he has a small counter instead.</p>
+<h2>Drawing it</h2>
+<p>Each byte of a figure comes with a mask that says which pixels keep the background. Both are read with a single <code>POP</code>. The rows run alternately to the right and to the left, so the program never has to go back to the start of a line.</p>
+<p>Nothing is ever erased. The whole landscape is painted again before the figures, and that wipes them out.</p>
+<pre><code>9BB9  POP DE           <i>; E = mask, D = picture</i>
+9BBA  LD A,(HL)
+9BBB  AND E            <i>; keep the background around the figure</i>
+9BBC  OR D             <i>; add the figure</i>
+9BBD  LD (HL),A
+9BBE  INC L            <i>; next byte; on every second line DEC L</i></code></pre>
+<h2 id="jump">One curve for every jump</h2>
+<p>A table of 176 numbers describes half a sine wave, up and down again. Cobra's jump steps through it four places at a time, a thug's jump five at a time. A thrown knife uses it too. If someone walks off a ledge, there is no separate code for falling: they enter the same curve at its highest point.</p>
+<div class="lab"><b>The curve</b><canvas id="j" width="760" height="230" style="width:100%"></canvas>
+<div class="row"><label><input type="radio" name="m" value="53" checked> Jump</label><label><input type="radio" name="m" value="90"> Step off a ledge</label></div><p class="cap">Real table. Dots are successive updates. The curve is entered part-way up, so a jump starts at full speed.</p></div>
+<footer>Drawing <code>$9B84</code>, sprite table <code>$882B</code>, position kept in the object record at <code>$88B0</code>. Curve <code>$FC00</code>, Cobra's jump <code>$96EE</code> and <code>$9730</code>, falling <code>$9883</code>, enemies <code>$92AC</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),T=unb64(CB.thug),SN=unb64(CB.sine);
+// 32 rows, 3 bytes, mask+data pairs, rows alternately left-right and right-left
+const FR=[0,1,2,3].map(f=>{const o=[];for(let y=0;y<32;y++){const r=[];for(let i=0;i<3;i++){const p=f*192+y*6+2*i;r.push([T[p],T[p+1]]);}o.push(y&1?r.reverse():r);}return o;});
+function thug(f,x,y,s){FR[f].forEach((r,j)=>r.forEach(([m,d],b)=>{for(let i=0;i<8;i++){const k=7-i;if(m>>k&1)continue;c.fillStyle=d>>k&1?'#000':'#fff';c.fillRect(x+(b*8+i)*s,y+j*s,s,s);}}));}
+function draw(){const p=+$('#s').value,f=p>>1&3,b=p>>3;c.fillStyle='#15171c';c.fillRect(0,0,760,400);
+ for(let i=0;i<4;i++){const x=60+i*170;c.fillStyle='#1e3a5f';c.fillRect(x,30,24*4,128);thug(i,x,30,4);c.strokeStyle=i===f?COL.y:'#555';c.lineWidth=i===f?3:1;c.strokeRect(x,30,96,128);for(let k=1;k<3;k++){c.beginPath();c.moveTo(x+k*32,30);c.lineTo(x+k*32,158);c.stroke();}text(c,'+'+i*2+' px',x+48,20,i===f?COL.y:'#999','13px system-ui,sans-serif','center');}
+ const s=4.4,y=210;c.fillStyle='#1e3a5f';c.fillRect(20,y,160*s,32*s);c.strokeStyle='#33415e';c.lineWidth=1;for(let k=0;k<=20;k++){c.beginPath();c.moveTo(20+k*8*s,y);c.lineTo(20+k*8*s,y+32*s);c.stroke();}
+ thug(f,20+b*8*s,y,s);c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(20+b*8*s,y,24*s,32*s);c.fillStyle='#d7d7d7';c.fillRect(20,y+32*s,160*s,6);
+ $('#t').textContent=`Position ${p} = byte ${b}, drawing ${f+1} (moved by ${f*2} pixels).`;}
+$('#s').oninput=()=>{pl.pause();draw();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<90)return;t=0;$('#s').value=(+$('#s').value+2)%128;draw();},false);draw();
+const j=$('#j').getContext('2d');function jd(){const s=+[...document.querySelectorAll('input[name=m]')].find(e=>e.checked).value;j.fillStyle='#15171c';j.fillRect(0,0,760,230);j.strokeStyle='#555';j.lineWidth=2;j.beginPath();SN.forEach((v,i)=>j.lineTo(20+i*4.1,215-v*3));j.stroke();for(let i=s;i<176;i+=4){j.fillStyle=COL.y;j.beginPath();j.arc(20+i*4.1,215-SN[i]*3,4,0,7);j.fill();}text(j,s===53?'enters here, rising':'enters here, at the top',20+s*4.1,s===53?90:52,'#ccc','13px system-ui,sans-serif',s===53?'right':'left');}
+document.querySelectorAll('input[name=m]').forEach(e=>e.onchange=jd);jd();
+</script></html>

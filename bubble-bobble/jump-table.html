@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A jump is 32 numbers | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>A jump is 32 numbers</h1>
+<p class="lead">The most important movement in the game is a lookup table and a counter.</p>
+<figure class="lab" data-demo="jump"><figcaption class="cap">The player's jump table at $B57D. Green steps rise and red steps fall. The highlighted number is applied to the current position.</figcaption></figure>
+<p>The numbers trace a smooth arc: 41 pixels up, a short float at the top, and 41 pixels down. On level 1 the platforms are 32 pixels apart, so a jump clears one with a little to spare. The programmer could tune the feel of the game by editing a list.</p>
+<h2>One-way platforms from one comparison</h2>
+<p>In Bubble Bobble you jump up through platforms and land on top of them. The rule comes from the position in the table:</p>
+<pre><code>$AD7D  CP $10              <i>; first half of the jump?</i>
+       JR NC,check_floor   <i>; only the falling half looks for a floor</i></code></pre>
+<p>While rising, the game does not look at the vertical path at all. Passing through platforms is simply what happens when nobody checks.</p>
+<h2>One counter for three states</h2>
+<p>The counter is 0 when standing and 1 to 32 when jumping. If the list runs out before the player finds a floor, it becomes <code>$FF</code>, which means falling at a constant two pixels per step. Enemies have tables of their own, one for climbing to the next platform and one for hopping across gaps.</p>
+<h2>The table you can hear</h2>
+<p>The jump sound on the 48K machine reads the same table. The routine at <code>$8FAE</code> uses the jump counter to fetch the current step, turns it into a delay, and clicks the speaker at that rate. The sound follows the arc of the jump because it is the arc of the jump.</p>
+<nav class="next" aria-label="Previous and next"><a href="rom-clipping.html">← Clipping into ROM</a><a href="index.html">Back to the list</a></nav>
+<footer><strong>How we know.</strong> Player movement <code>$AD65</code>, player table <code>$B57D</code>, enemy tables <code>$B59D</code> to <code>$B5FC</code>, sound <code>$8FAE</code>.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

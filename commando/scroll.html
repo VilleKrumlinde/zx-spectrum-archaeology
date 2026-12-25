@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scroll only the things</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Scroll only the things</h1>
+<p class="lead">Moving a whole screen is slow on a Spectrum. So the game arranged for most of it not to need moving.</p>
+<h2>Nothing to see, nothing to do</h2>
+<p>The playfield is 32 bytes wide and 184 lines tall, almost 6 kilobytes. Moving it with the processor's own copy instruction would take about 124,000 cycles. The game has about 140,000 for one update, and that must also cover soldiers, shots, sound and thinking.</p>
+<p>But look at the picture: most of it is bare ground. Bare ground looks the same after it has moved. So the game keeps a list of the objects in view. To scroll, it adds one to the height of each, which means two lines down, and draws them again. In my runs through all eight areas it wrote about 900 bytes of scenery in a scrolling update, not 6,000.</p>
+<h2>The eraser is the picture</h2>
+<p>An object that moves down leaves its old pixels behind. Something has to remove them. Every byte of picture is stored together with a second byte that says which pixels to clear first. In most games this <b>mask</b> is the outline of the figure. Here it is something else.</p>
+<p>I compared the two for 20 pieces of scenery. The second byte is the picture itself, moved up by exactly one scroll step. It clears the pixels that were set last time, and no others.</p>
+<div class="lab"><b>A rock and its eraser</b>
+<canvas id="r" width="760" height="280" style="width:100%"></canvas>
+<div class="row"><label>Move the eraser down <input type="range" id="d" min="0" max="2" value="0"></label><span id="dt"></span></div>
+<p class="cap">Real data. On the right both are laid on top of each other: white pixels match, red ones are only in the eraser, blue ones only in the picture.</p></div>
+<p>Of the 2,202 eraser bytes I checked, 2,147 are identical to the picture two lines further down. All of them remove at least that much. Each object also starts with two blank lines, so there is room for the eraser to reach above it.</p>
+<div class="lab"><b>Scroll some scenery</b>
+<canvas id="c" width="768" height="400" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="st">One step</button><label><input type="checkbox" id="e" checked> Use the erasers</label></div>
+<p class="cap" id="t"></p></div>
+<pre><code>8A94  POP DE           <i>; E = picture, D = eraser</i>
+8A95  LD A,(HL)        <i>; what is on screen</i>
+8A96  AND D            <i>; remove last step's pixels</i>
+8A97  OR E             <i>; add this step's pixels</i>
+8A98  LD (HL),A
+8A99  INC L            <i>; next byte</i></code></pre>
+<p>The picture is read with <code>POP</code>, which fetches two bytes in one short instruction. That has a danger, and <a href="repair.html">the next page</a> is about it.</p>
+<h2 id="refresh">A flag in the refresh counter</h2>
+<p>The scenery is drawn on every update, even when nothing scrolls. This repairs the holes left by soldiers who walked across it. But in that case nothing has to be erased. It would even do harm, because the erasers would punch holes in soldiers standing nearby.</p>
+<p>So the narrow objects have two drawing loops, one with erasing and one without. Something must tell them which to use. The answer sits in the register <code>R</code>. The processor uses it to count through memory rows so that the chips don't forget their contents. Only seven bits count. The eighth stays as the program left it.</p>
+<pre><code>91A4  LD A,$80
+91A6  LD R,A           <i>; scrolling: top bit on</i>
+91AA  XOR A
+91AB  LD R,A           <i>; standing still: top bit off</i>
+...
+8A33  LD A,R           <i>; the test also copies the top bit</i>
+8A35  JP P,$8A5B       <i>; into the sign flag</i></code></pre>
+<p>I redrew the same 96 scenes both ways. Without erasers, 46 pixels were switched off on average, and with them 64. The first number is not zero because the larger objects always erase. The loop without erasers is also a little faster: up to 10 percent for the whole scenery, 4 percent on average.</p>
+<p>That second loop has a small trick of its own. It needs only the picture bytes, but the picture and eraser bytes alternate in memory. So it moves the stack by one byte and uses <code>POP AF</code>. The picture byte lands in <code>A</code>, where it is needed, and the eraser byte falls into the flags.</p>
+<footer>Object list <code>$FF00</code>, step <code>$917C</code>, scenery <code>$91BF</code>, drawing loops by width from <code>$8A14</code> to <code>$8D57</code>. Copy estimate: 5,888 bytes at 21 cycles. The objects used here are rocks, palms, boxes and sandbags at <code>$C000</code> and up.</footer>
+</main>
+<script>
+const G={};for(const k in CM.obj){const o=CM.obj[k];G[k]={...o,g:unb64(o.g),m:unb64(o.m)};}
+const bit=(a,w,x,y)=>a[y*w+(x>>3)]>>(7-(x&7))&1;
+const r=$('#r').getContext('2d');
+function rock(){const o=G.rock,s=9,W=24,H=22,d=+$('#d').value;r.fillStyle='#15171c';r.fillRect(0,0,760,280);
+ ['The picture','What the eraser clears','Both together'].forEach((t,k)=>text(r,t,20+k*250,24,COL.dim));let miss=0;
+ for(let y=0;y<H+2;y++)for(let x=0;x<W;x++){const a=y<H&&bit(o.g,3,x,y),e=y-d>=0&&y-d<H&&!bit(o.m,3,x,y-d),raw=y<H&&!bit(o.m,3,x,y);
+  const px=(k,c)=>{r.fillStyle=c;r.fillRect(20+k*250+x*s,44+y*s,s-1,s-1);};
+  if(a)px(0,'#eee');if(raw)px(1,COL.c);if(a&&e)px(2,'#eee');else if(e){px(2,COL.r);miss++;}else if(a){px(2,'#4c6ef5');miss++;}}
+ $('#dt').textContent=d*1+' lines: '+miss+' pixels differ';}
+$('#d').oninput=rock;rock();
+const c=$('#c').getContext('2d'),W=192,H=100;let scr,obj,n=0;
+const put=[['rock',2,20],['leaves',9,10],['trunk',10,26],['crate',17,40],['bagl',4,60],['bagm',6,60],['bagr',10,60],['leaves',19,74],['trunk',20,90],['rock',12,88]];
+function reset(){scr=Array(W*H).fill(0);obj=put.map(([k,x,y])=>({k,x,y}));n=0;for(const o of obj)draw1(o);show();}
+function draw1(o){const g=G[o.k];for(let y=0;y<g.h;y++){const Y=o.y+y;if(Y<0||Y>=H)continue;for(let x=0;x<g.w*8;x++){const X=o.x*8+x;if(X>=W)continue;if($('#e').checked&&!bit(g.m,g.w,x,y))scr[Y*W+X]=0;if(bit(g.g,g.w,x,y))scr[Y*W+X]=g.col;}}}
+let bytes=0;function step(){bytes=0;for(const o of obj){o.y+=2;if(o.y>=H){o.y-=H+26;}}for(const o of obj){draw1(o);const g=G[o.k];for(let y=0;y<g.h;y++)if(o.y+y>=0&&o.y+y<H)bytes+=g.w;}n++;show();}
+function show(){c.fillStyle='#cdcd00';c.fillRect(0,0,768,400);for(let i=0;i<W*H;i++)if(scr[i]){c.fillStyle=scr[i];c.fillRect(i%W*4,(i/W|0)*4,4,4);}
+ $('#t').textContent=n+' steps. '+($('#e').checked?'Last step: '+bytes+' bytes drawn, out of '+W/8*H+' in this window. The ground was not touched.':'Without erasers every object leaves a trail of its old pixels.');}
+$('#e').onchange=reset;$('#st').onclick=()=>{pl.pause();step();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<80)return;t=0;step();});reset();
+</script></html>

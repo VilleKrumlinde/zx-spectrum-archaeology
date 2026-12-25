@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Half the game on every other frame | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Half the game on every other frame</h1>
+<p class="lead">With two players, seven enemies and twelve bubbles, there is too much to do in a fiftieth of a second. The game divides it by type.</p>
+<p>The TV interrupt arrives 50 times a second. Its handler looks at the lowest bit of a frame counter and does one of two jobs:</p>
+<pre><code>$8D81  CALL count_frames
+       RR L                <i>; odd or even?</i>
+       JR C,sprites        <i>; draw 9 sprites, then move players and enemies</i>
+       JP bubbles          <i>; move and draw 12 bubbles</i></code></pre>
+<figure class="lab" data-demo="split"><figcaption class="cap">Measured on level 5, with four enemies and the fire button held. Switch to the alternative to see why the split exists.</figcaption></figure>
+<p>In this sample the sprite frames take 37,500 to 45,600 T-states and the bubble frames 33,000 to 42,700. Added together, no pair fits in the 69,888 available.</p>
+<h2>Three layers, three speeds</h2>
+<div class="scroll"><table><tr><th>Work</th><th>When</th><th>Why there</th></tr>
+<tr><td>Sprites, player control, enemy movement</td><td>Every odd frame</td><td>Must look and feel steady</td></tr>
+<tr><td>Bubbles</td><td>Every even frame</td><td>Slow drift hides the lower rate</td></tr>
+<tr><td>Catching, items, water, scoring</td><td>Main loop, in whatever time is left</td><td>A slight delay goes unnoticed</td></tr></table></div>
+<p>So the game slows down gracefully. On a quiet level the rules loop runs many times per frame. On a busy one it runs less often, but movement keeps its speed. Two flags, at <code>$FEC4</code> and <code>$FEC5</code>, let the main loop suspend either half while it edits shared data.</p>
+<p>It can come very close to the limit. On level 30 we recorded a sprite frame that ended 349 T-states, a two-hundredth of a frame, before the next interrupt.</p>
+<nav class="next" aria-label="Previous and next"><a href="walk-cycle.html">← Free animation</a><a href="self-modifying.html">Code that rewrites itself →</a></nav>
+<footer><strong>How we know.</strong> Interrupt handler <code>$8D72</code>, sprite half <code>$A3AD</code> and <code>$AA60</code>, bubble half <code>$B62C</code>, main loop <code>$8D0C</code>. Timings come from <code>tools/trace.c</code> with approximate memory contention.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

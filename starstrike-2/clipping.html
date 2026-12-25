@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cutting and testing by halving</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Cutting and testing by halving</h1>
+<p class="lead">Two of the hardest jobs in 3D graphics are solved with one idea: look in the middle.</p>
+<h2>The window is one byte wide</h2>
+<p>The view is 256 pixels wide. That's exactly the range of one byte. Positions are kept in two bytes, so points far outside can be stored too. If the upper byte is zero, the point lies between 0 and 255, which means inside. The view is only 128 lines high, so the game doubles the height first. Then the same test works in both directions.</p>
+<p>One check covers a whole triangle: combine the upper bytes of all corners with <code>OR</code>. If the result is zero, everything is visible and nothing has to be cut.</p>
+<h2>Cutting a line</h2>
+<p>Suppose one end is inside and the other is outside. Where does the line cross the border? Take the point in the middle. If it's outside, it replaces the outer end. If it's inside, it replaces the inner end. Repeat until the two are neighbours.</p>
+<div class="lab"><b>Find the border</b>
+<canvas id="c" width="760" height="420" style="width:100%;touch-action:none"></canvas>
+<div class="row"><button id="n">Halve</button><button id="r">Start again</button><button id="p"></button><span id="t"></span></div>
+<p class="cap">Drag either end. If both start outside, the game first looks for a middle point that is inside. The numbers are the two coordinates as the game stores them, upper byte and lower byte.</p></div>
+<p>Each step needs two additions and two shifts. On the planet surface I counted about 29 lines per picture, of which most needed no cutting. All cuts together took about 42 halvings per picture.</p>
+<p>Triangles are cut in the same way, side by side. The result can have more than three corners, so it is filled as several triangles.</p>
+<h2 id="back">Front or back?</h2>
+<p>Every triangle has its corners listed in a fixed direction. Seen from the front, they run one way round. Seen from behind, they run the other way. So the game must find out in which direction three points turn.</p>
+<p>The usual formula multiplies differences of positions. For large triangles near the player, that means 16-bit numbers and 32-bit results. The game does something else:</p>
+<ol><li>Sort the corners from left to right, and count the swaps.</li><li>Halve the long side until it reaches the middle corner's position.</li><li>Is the middle corner above or below that place? Together with the number of swaps, this gives the answer.</li></ol>
+<div class="lab"><b>Which side is it?</b>
+<canvas id="b" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="bn">Halve</button><label>Turn corner C <input type="range" id="g" min="0" max="628" value="210"></label></div>
+<p class="cap" id="bt"></p></div>
+<p>I compared 6,000 random triangles with the exact formula. For large ones there was no difference at all. For triangles inside the view, 18 of 3,000 came out differently, by rounding. The ones I looked at were very thin.</p>
+<p>Is it faster? Not always. Small triangles took about 1,450 cycles, large ones about 2,150. For small ones, two multiplications might do as well. But this method never overflows, and it shares its idea with the cutting. In space, about half of all triangles are thrown away here, before any filling is done.</p>
+<footer>Lines <code>$90D1</code>. Triangles <code>$96DC</code>, one side <code>$97AC</code>, halving <code>$9886</code>. Front or back <code>$95BA</code>. Fractions round down, so the results can be off by one pixel.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),b=$('#b').getContext('2d'),S=.72,OX=190,OY=118;
+let E,cur,steps,drag=-1;E=[[60,190],[520,-90]];
+const inn=p=>p[0]>=0&&p[0]<256&&p[1]>=0&&p[1]<256,mid=(p,q)=>[(p[0]+q[0])>>1,(p[1]+q[1])>>1],hx=v=>hex(v>>8&255)+' '+hex(v&255);
+function reset(){cur=E.map(p=>p.slice());steps=[];}
+function done(){return inn(cur[0])===inn(cur[1])?inn(cur[0])||steps.length>12||mid(...cur).every((v,i)=>v===cur[0][i]||v===cur[1][i]):mid(...cur).every((v,i)=>v===cur[0][i])||mid(...cur).every((v,i)=>v===cur[1][i]);}
+function halve(){if(done())return false;const m=mid(...cur);steps.push(m);const a=inn(cur[0]),d=inn(cur[1]);
+ if(a!==d)cur[inn(m)===a?0:1]=m;else if(inn(m))cur[1]=m;else{const out=(p,q)=>[0,1].some(i=>(p[i]<0&&q[i]<0)||(p[i]>255&&q[i]>255));if(out(cur[0],m))cur[0]=m;else if(out(cur[1],m))cur[1]=m;else{steps.push(null);cur[1]=m;}}return true;}
+const M=p=>[OX+p[0]*S,OY+p[1]*S];
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,420);c.fillStyle='#222633';c.fillRect(OX,OY,256*S,256*S);c.strokeStyle='#889';c.lineWidth=2;c.strokeRect(OX,OY,256*S,256*S);text(c,'the view',OX+8,OY+256*S-10,'#889','13px system-ui,sans-serif');
+ c.strokeStyle='#555';c.beginPath();c.moveTo(...M(E[0]));c.lineTo(...M(E[1]));c.stroke();c.strokeStyle=COL.y;c.lineWidth=4;c.beginPath();c.moveTo(...M(cur[0]));c.lineTo(...M(cur[1]));c.stroke();
+ steps.forEach(m=>{if(!m)return;c.fillStyle=inn(m)?COL.g:COL.r;c.beginPath();c.arc(...M(m),4,0,7);c.fill();});
+ E.forEach((p,i)=>{c.fillStyle='#fff';c.beginPath();c.arc(...M(p),8,0,7);c.fill();});
+ cur.forEach((p,i)=>{const y=40+i*62,k=inn(p)?COL.g:COL.r;text(c,'end '+(i+1)+(inn(p)?': inside':': outside'),590,y,k);text(c,'x '+hx(p[0])+'  y '+hx(p[1]),590,y+22,'#ddd','13px ui-monospace,monospace');});
+ $('#t').textContent=`${steps.length} halvings${done()?'. Finished.':''}`;}
+$('#n').onclick=()=>{pl.pause();halve();draw();};$('#r').onclick=()=>{pl.pause();reset();draw();};
+const pos=e=>{const r=$('#c').getBoundingClientRect();return[Math.round(((e.clientX-r.left)*760/r.width-OX)/S),Math.round(((e.clientY-r.top)*420/r.height-OY)/S)];};
+$('#c').onpointerdown=e=>{const p=pos(e),d=E.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));drag=d[0]<d[1]?0:1;if(d[drag]>60)drag=-1;else{$('#c').setPointerCapture(e.pointerId);pl.pause();}};
+$('#c').onpointermove=e=>{if(drag<0)return;const p=pos(e);E[drag]=[Math.max(-250,Math.min(780,p[0])),Math.max(-150,Math.min(400,p[1]))];reset();draw();};$('#c').onpointerup=()=>drag=-1;
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<700)return;t=0;if(!halve())reset();draw();},false);reset();draw();
+let bs=0;
+function tri(){const g=$('#g').value/100,A=[70,250],B=[400,90],C=[235+120*Math.cos(g),175+120*Math.sin(g)],N=['A','B','C'],pts=[A,B,C];b.fillStyle='#15171c';b.fillRect(0,0,760,380);
+ b.fillStyle='#222633';b.beginPath();b.moveTo(...A);b.lineTo(...B);b.lineTo(...C);b.closePath();b.fill();
+ const o=[0,1,2];let sw=0;for(const [i,j] of [[0,1],[1,2],[0,1]])if(pts[o[i]][0]>pts[o[j]][0]){[o[i],o[j]]=[o[j],o[i]];sw++;}
+ let L=pts[o[0]].slice(),R=pts[o[2]].slice();const Q=pts[o[1]];let m=null,n=0;for(;n<bs;n++){m=[(L[0]+R[0])/2,(L[1]+R[1])/2];if(Math.abs(m[0]-Q[0])<1){n++;break;}if(m[0]<Q[0])L=m;else R=m;}
+ b.strokeStyle='#777';b.lineWidth=2;b.beginPath();b.moveTo(...pts[o[0]]);b.lineTo(...pts[o[2]]);b.stroke();b.strokeStyle=COL.y;b.lineWidth=5;b.beginPath();b.moveTo(...L);b.lineTo(...R);b.stroke();
+ b.strokeStyle='#555';b.lineWidth=1;b.setLineDash([4,4]);b.beginPath();b.moveTo(Q[0],10);b.lineTo(Q[0],370);b.stroke();b.setLineDash([]);if(m){b.fillStyle=COL.y;b.beginPath();b.arc(...m,6,0,7);b.fill();}
+ pts.forEach((p,i)=>{b.fillStyle=i===o[1]?COL.c:'#fff';b.beginPath();b.arc(...p,7,0,7);b.fill();text(b,N[i],p[0]+11,p[1]-9,i===o[1]?COL.c:'#fff');});
+ const near=m&&Math.abs(m[0]-Q[0])<2,at=pts[o[0]][1]+(pts[o[2]][1]-pts[o[0]][1])*(Q[0]-pts[o[0]][0])/((pts[o[2]][0]-pts[o[0]][0])||1),up=Q[1]<at,front=up===(sw%2===0);
+ [['order',o.map(i=>N[i]).join(' '),'#ddd'],['swaps',sw,'#ddd'],['halvings',bs?n:0,COL.y],['middle corner is',near?(up?'above':'below'):'?',COL.c],['corners run',near?(front?'clockwise':'the other way'):'?',near?COL.g:'#888']].forEach(([a,v,k],i)=>{text(b,a,500,70+i*36,'#999');text(b,v,740,70+i*36,k,'16px system-ui,sans-serif','right');});
+ $('#bt').textContent=near?`A to B to C runs ${front?'clockwise':'anticlockwise'}. In the game, one direction means front and the other back.`:'Press Halve until the yellow point stands on the dashed line.';}
+$('#bn').onclick=()=>{bs=bs>11?0:bs+1;tri();};$('#g').oninput=()=>{bs=0;tri();};tri();
+</script></html>

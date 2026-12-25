@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waste time to save the picture</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Waste time to save the picture</h1>
+<p class="lead">Painting the screen takes longer than showing it. So how can the result look perfect?</p>
+<h2>Two runners on one track</h2>
+<p>The TV draws the picture from top to bottom 50 times per second. If the game changes a row while the beam is passing, half of the old picture and half of the new one are visible: it tears. <a href="../ghosts-n-goblins/beam.html">Ghosts 'n Goblins</a> avoids that by estimating how long everything takes.</p>
+<p>Flying Shark's painter needs 84,094 cycles. One TV picture lasts only 69,888. The painter is slower than the beam, so it can't stay ahead of it. But it can do something else:</p>
+<ol><li>Start just <b>after</b> the beam has entered the playfield. The beam is faster and runs away, showing the old picture.</li><li>The beam reaches the bottom, goes back to the top and starts again. By then the painter has done most of the work and is far ahead.</li><li>The beam never catches up. It shows only the new picture.</li></ol>
+<div class="lab"><b>Painter against beam</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Painting starts <input type="range" id="s" min="0" max="30000" step="100" value="17000"></label><span id="t"></span></div>
+<p class="cap">Drawn from measured times. The lines must not cross inside the playfield. The green band shows the start times seen in the real game, and the red one shows them with the waiting removed.</p></div>
+<h2>The hard part: always start on time</h2>
+<p>Before the painter runs, the game updates colours and handles collisions, and that takes longer when many enemies are around. So the start would move, and the race could be lost.</p>
+<p>The solution is almost funny. There is room for a fixed number of objects. For each one that <b>isn't</b> there, the game runs an empty loop that takes about as long as handling it would have:</p>
+<pre><code>BD85  LD A,(9D18)      <i>; free places in the list...</i>
+BD88  ADD A,(HL)       <i>; ...of both kinds</i>
+BD89  RET Z            <i>; all used: no waiting</i>
+BD8A  LD B,$28
+BD8C  DJNZ BD8C        <i>; do nothing</i>
+BD8E  DEC A
+BD8F  JR NZ,BD8A       <i>; once per missing object</i></code></pre>
+<h2>Testing it</h2>
+<p>I switched off both waiting loops and measured again:</p>
+<div class="scroll"><table><tr><th></th><th>Painting starts at</th><th>TV pictures that tear</th></tr>
+<tr><td>Original</td><td>16,502 to 17,299 cycles</td><td class="good"><b>0 of 600</b></td></tr>
+<tr><td>Without waiting</td><td>8,539 to 11,022 cycles</td><td class="bad"><b>138 of 603</b></td></tr></table></div>
+<p>Without the waiting, the painter starts before the beam arrives. The beam then overtakes it in the middle of the screen.</p>
+<p>The game does one update every three TV pictures, 16.7 per second. That was true for every one of the 500 updates I measured. It never slows down when the screen fills up, because the quiet moments are just as slow.</p>
+<footer>Waiting loops <code>$BD8A</code> and <code>$BCE1</code>, plus a fixed delay at <code>$A0F9</code>. Tearing is calculated from measured start times and a steady painting speed. The emulator ignores the slowdown from shared video memory.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,D=84094,L=14336,X=t=>60+t/(2.45*F)*680,Y=r=>40+r/24*310;let now=0;
+function draw(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,400);c.fillStyle='#1f3b2a';c.fillRect(X(16502),40,Math.max(3,X(17299)-X(16502)),310);c.fillStyle='#4a1f24';c.fillRect(X(8539),40,X(11022)-X(8539),310);
+ c.strokeStyle='#444';c.strokeRect(60,40,680,310);text(c,'top',22,50,COL.dim,'13px system-ui,sans-serif');text(c,'bottom',10,350,COL.dim,'13px system-ui,sans-serif');text(c,'time',700,372,COL.dim,'13px system-ui,sans-serif');
+ let torn=0;for(let f=0;f<2;f++){const a=f*F+L,b=a+192*224;c.strokeStyle=COL.c;c.lineWidth=4;c.beginPath();c.moveTo(X(a),Y(0));c.lineTo(X(b),Y(24));c.stroke();text(c,'beam '+(f+1),X(b)-20,Y(24)+22,COL.c,'14px system-ui,sans-serif');
+  let last=null;for(let r=0;r<24;r++){const n=a+r*1792>s+(r+1)*D/24;if(last!==null&&n!==last){torn=1;c.fillStyle=COL.r;c.beginPath();c.arc(X(a+r*1792),Y(r),9,0,7);c.fill();}last=n;}}
+ c.strokeStyle=COL.y;c.beginPath();c.moveTo(X(s),Y(0));c.lineTo(X(s+D),Y(24));c.stroke();text(c,'painter',X(s+D*.5)+12,Y(12)+16,COL.y,'14px system-ui,sans-serif');
+ c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.moveTo(X(now),40);c.lineTo(X(now),350);c.stroke();
+ $('#t').innerHTML=`cycle ${s.toLocaleString('en')}: <b class="${torn?'bad':'good'}">${torn?'the picture tears':'no tearing'}</b>`;}
+$('#s').oninput=draw;player($('#p'),dt=>{now=(now+dt*45)%(2.45*F);draw();},false);draw();
+</script></html>

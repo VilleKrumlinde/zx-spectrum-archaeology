@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One map, flown sixteen times</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>One map, flown sixteen times</h1>
+<p class="lead">A long journey needs a big map. Unless you fly over a wide one again and again, a little to the side each time.</p>
+<h2>A window that jumps sideways</h2>
+<p>The map is a grid of blocks, 32 wide and 72 tall. A block is 32 by 32 pixels. The playfield is only four blocks wide, so on one flight you see an eighth of the map.</p>
+<p>At the top end, the game goes back to the bottom row and picks another starting column from a list of 16 numbers. Then you fly over the same rows, but through another window. The windows overlap, so you do see the same crater twice. It just stands somewhere else, next to other things.</p>
+<div class="lab"><b>Eight of the 72 rows</b>
+<canvas id="c" width="1024" height="256" style="width:100%"></canvas>
+<div class="row"><label>Flight <input type="range" id="f" min="1" max="16" value="1"></label><button id="p"></button><span id="t"></span></div>
+<div class="row"><label><input type="checkbox" id="k" checked> Colours carry on upwards</label></div>
+<canvas id="v" width="512" height="256" style="width:100%;max-width:512px"></canvas>
+<p class="cap">Top: a piece of the real map, with the current window bright. Below: what the player sees of these rows on that flight.</p></div>
+<h2>What it costs</h2>
+<div class="scroll"><table><tr><th>Part</th><th>Bytes</th></tr>
+<tr><td>Map: 32 by 72 blocks</td><td>2,304</td></tr><tr><td>Blocks: up to 128, each 4 by 4 tiles</td><td>2,048</td></tr><tr><td>Tiles: 256, each 8 by 8 pixels</td><td>2,048</td></tr><tr><td>One colour per tile</td><td>256</td></tr><tr><td>The 16 starting columns</td><td>16</td></tr><tr><th>Together</th><th>6,672</th></tr></table></div>
+<p>Sixteen flights of 2,304 pixels make 36,864 pixels. Stored as a plain black and white picture, that would be 589,824 bytes. Together the windows use every one of the 2,304 map cells.</p>
+<p>Enemy waves are not tied to the map rows. They are listed by the total distance, so each flight has its own.</p>
+<h2 id="targets">The picture is the enemy list</h2>
+<p>Three tile numbers have a special meaning: they are gun positions and other ground targets. When a new row is prepared, the game compares its 16 tiles with these numbers. A match is entered into a short table of active targets with its position.</p>
+<p>So a designer who puts a gun into the picture has also put it into the game. Along the 16 flights the three tiles appear 447 times, without one extra byte.</p>
+<p>When a target is hit, the game writes a wreck over it, directly into the buffer that holds the landscape. Nothing needs to remember the wreck. It moves with the ground, and disappears when it leaves the screen.</p>
+<h2 id="colour">Colours that carry on upwards</h2>
+<p>Each tile has one colour byte, but 106 of the 256 entries contain a special value that means "no change". The row above then keeps the colour from the row below, column by column. Along the whole journey, 82 percent of all tiles get their colour this way.</p>
+<p>That is why the same crater or shoreline fits every kind of ground. Turn the checkbox off to see where the colours would be missing.</p>
+<p>One colour is even changed on the fly. The plain dotted tile is used for both sand and sea. Its entry turns light blue when the flight nears the end of the map.</p>
+<footer>Map <code>$7700</code>, blocks <code>$6F00</code>, tiles <code>$6700</code>, colours <code>$9000</code>, starting columns <code>$8EA5</code>. Next row <code>$9B61</code>, block to tiles <code>$9BB4</code>, target search and colours <code>$B210</code>. My decoder matched all 5,318 tile rows the game produced in a run of more than one full lap.</footer>
+</main>
+<script>
+const D={};for(const k of['map','bl','ti','at','win'])D[k]=unb64(TC[k]);
+const RGB=['#000','#0000d8','#d80000','#d800d8','#00d800','#00d8d8','#d8d800','#d8d8d8','#000','#0000ff','#ff0000','#ff00ff','#00ff00','#00ffff','#ffff00','#ffffff'];
+const N=8,keep=()=>$('#k').checked,c=$('#c').getContext('2d'),v=$('#v').getContext('2d');
+const tile=(x,k)=>{const r=k>>2,t=k&3;return D.bl[D.map[r*32+(x>>2)]*16+(3-t)*4+(x&3)];};
+function paint(g,x0,w,ox,z,H){const col=Array(w).fill(0x68);for(let k=0;k<N*4;k++)for(let i=0;i<w;i++){const t=tile(x0+i,k);let a=D.at[t],q=a!==255;if(q)col[i]=a;else if(keep())a=col[i];
+  const b=a>>3&8,y=H-(k+1)*8*z,x=ox+i*8*z;g.fillStyle=q||keep()?RGB[b|a>>3&7]:'#7f1d1d';g.fillRect(x,y,8*z,8*z);g.fillStyle=q||keep()?RGB[b|a&7]:'#ffb4b4';
+  for(let l=0;l<8;l++){const p=D.ti[t*8+l];if(p===0)continue;for(let j=0;j<8;j++)if(p>>(7-j)&1)g.fillRect(x+j*z,y+l*z,z,z);}}}
+let big=null,bigk=null;
+function draw(){const f=+$('#f').value,w=D.win[f-1];
+ if(bigk!==keep()){bigk=keep();paint(c,0,128,0,1,256);big=c.getImageData?c.getImageData(0,0,1024,256):null;}
+ if(big)c.putImageData(big,0,0);
+ c.fillStyle='rgba(10,12,18,.72)';c.fillRect(0,0,w*32,256);c.fillRect(w*32+128,0,1024-w*32-128,256);c.strokeStyle='#ff6b6b';c.lineWidth=4;c.strokeRect(w*32+2,2,124,252);
+ v.fillStyle='#15171c';v.fillRect(0,0,512,256);paint(v,w*4,16,192,1,256);
+ text(v,'flight '+f,20,40,'#eee','22px system-ui,sans-serif');text(v,'column '+w,20,70,COL.dim,'18px system-ui,sans-serif');
+ $('#t').textContent=`Flight ${f} of 16 starts at map column ${w}.`;}
+$('#f').oninput=()=>{pl.pause();draw();};$('#k').onchange=draw;let T=0;const pl=player($('#p'),dt=>{T+=dt;if(T<1400)return;T=0;$('#f').value=+$('#f').value%16+1;draw();},false);draw();
+</script></html>

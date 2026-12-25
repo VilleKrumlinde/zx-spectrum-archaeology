@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Colour that can lag behind</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/scene.js"></script>
+<main>
+<h1>Colour that can lag behind</h1>
+<p class="lead">Smooth scrolling and full colour do not go together on a Spectrum. Cobra does not solve the problem. It hides it.</p>
+<h2>The problem</h2>
+<p>The Spectrum stores colour separately from pixels. Every block of 8 by 8 pixels has just two colours, called ink and paper. You can slide the pixels by 2, but the colour blocks can't follow. They only jump by 8. A wall that moves smoothly would drag a flickering edge of wrong colour with it.</p>
+<h2>The answer is an agreement</h2>
+<ul><li>In the whole playfield the <b>ink is the colour of the sky</b>. In the night scenes that is black. Bricks are the paper showing through, and the mortar is ink.</li>
+<li>Empty sky is solid ink. No paper shows, so <b>it does not matter what paper colour the block has</b>.</li>
+<li>Every right end of a wall is drawn so that its <b>last six pixels are ink</b>.</li></ul>
+<p>The picture is never more than six pixels ahead of its colours. So what pokes out into the next block is always sky. Try it, and then break the agreement.</p>
+<div class="lab"><b>What the colour blocks really do</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="s" min="0" max="62" step="2" value="14"></label></div>
+<div class="row"><label><input type="checkbox" id="g"> Show the colour blocks</label><label><input type="checkbox" id="b"> Break the agreement: sky without ink</label></div>
+<p class="cap" id="t"></p><p class="cap">Real map, textures and colours from round 1. With the blocks shown, the hidden paper colour shines through faintly.</p></div>
+<h2>Does the game keep its word?</h2>
+<p>I checked all 24 landscape textures of the three rounds. Every single right end finishes with six ink pixels on all 16 lines. I also looked at the ink colour of every block in the playfield at 300 moments in each round. In rounds 1 and 3 it was always black. In round 2 it is blue like the sky, or black deep inside a wall.</p>
+<p>The figures follow the same rule. They have an outline of paper and a body of ink. In front of the sky they are white, and in front of a cyan wall they turn cyan. Nobody has to recolour anything.</p>
+<h2>Moving the colours</h2>
+<p>Twice per 16 pixels the colours do have to jump. Most of them can simply be copied one place over. That takes 26 copy instructions in a row for each line of blocks, plus one new block at the edge. The new column comes straight from the map. It costs up to about 9,000 cycles, and it happens in only one of four updates while walking.</p>
+<p>A few columns at both sides stay black, both ink and paper. New pieces appear behind them. The <a href="beam.html">beam trick</a> needs them too.</p>
+<footer>Colour shift <code>$A725</code> to <code>$A830</code>, new column <code>$A760</code>, colour lists <code>$8D1A</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');
+function draw(){const pos=+$('#s').value,g=$('#g').checked,br=$('#b').checked,z=4,W=184,sh=(16-pos%16)%16,c0=6+Math.ceil(pos/16);c.fillStyle='#15171c';c.fillRect(0,0,760,420);
+ // rows 3..6 of the map; colours sit on 8-pixel blocks, pixels are up to 6 further right
+ const lag=sh%8,by=sh-lag;let out=0;
+ for(let q=0;q<6;q++)for(let y=0;y<16;y++){let s='';for(let k=-1;k<13;k++){const x=cell(q+2,c0+k),p=x&3;s+=p?line((x>>2)+1,y,lag).slice((p-1)*16,p*16):(br?'0':'1').repeat(16);}
+  for(let X=0;X<W;X++){const u=X-by+16,k=Math.floor(u/16);const pap=paper(colour(q+2,c0-1+k,y>7));const ink=s[u]!=='0';c.fillStyle=ink?'#000':pap;c.fillRect(12+X*z,14+(q*16+y)*z,z,z);if(g&&ink){c.globalAlpha=.28;c.fillStyle=pap;c.fillRect(12+X*z,14+(q*16+y)*z,z,z);c.globalAlpha=1;}}}
+ if(g){c.strokeStyle='rgba(255,107,107,.45)';c.lineWidth=1;for(let X=0;X<=W;X+=8){c.beginPath();c.moveTo(12+X*z,14);c.lineTo(12+X*z,398);c.stroke();}for(let Y=0;Y<=96;Y+=8){c.beginPath();c.moveTo(12,14+Y*z);c.lineTo(748,14+Y*z);c.stroke();}}
+ $('#t').textContent=lag?`The pixels are ${lag} ahead of their colours.`:'Pixels and colours line up here.';if(br)$('#t').textContent+=' Now the wrong colours show.';}
+['s','g','b'].forEach(i=>$('#'+i).oninput=()=>{if(i==='s')pl.pause();draw();});let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<120)return;t=0;$('#s').value=(+$('#s').value+2)%64;draw();},false);draw();
+</script></html>

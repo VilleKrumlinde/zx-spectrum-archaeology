@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Following the beam</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Following the beam</h1>
+<p class="lead">Sprites are wiped and redrawn right on the visible screen, with no hidden copy. You never see them missing.</p>
+<h2>The problem</h2>
+<p>The TV picture is painted by a beam that runs down the screen 50 times a second. Green Beret repaints the lower 64 lines of the playfield on every update. That moves the scenery, and it also wipes out every sprite standing there. The sprites are then drawn again.</p>
+<p>If the beam passes in between, the sprite is missing from that picture, and it flickers. The usual cure is to compose the picture in a hidden buffer. Here only the <b>scenery</b> has a buffer. The sprites do not.</p>
+<h2>Start just behind it</h2>
+<p>The game waits after the start of a TV picture until the beam has entered the scrolling part. Then it begins to repaint. The beam is about twice as fast, so it runs away and never meets the repainting. It will be back one full picture later. By then the repainting is done, and so are the sprites.</p>
+<div class="lab"><b>One update takes three TV pictures</b>
+<canvas id="c" width="760" height="430" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Time <input type="range" id="t" min="0" max="1000" value="300"></label></div>
+<div class="row"><label><input type="checkbox" id="w" checked> Wait for the beam first</label><span id="m"></span></div>
+<p class="cap">Left: what the screen memory holds. Right: time runs to the right, screen lines downwards. White: the beam. Yellow: scenery being repainted. Red: a sprite is wiped but not yet redrawn. A white line crossing red means a flicker. The start, the repaint and the first three sprites use typical measured times; the fourth is estimated.</p></div>
+<h2>Does it work?</h2>
+<p>I logged every sprite drawn on the scrolling part. With moving scenery, <b>none of 11,459</b> was late for the beam. Then I took out the wait while the hero stood still. Now the beam caught 3,714 of 7,268 sprites half finished. With the wait it was 0 of 5,353.</p>
+<p>The hero is drawn first, so he is the safest. Even without the wait he was never caught in my test.</p>
+<h2>Waiting by working</h2>
+<p>Half a TV picture is a long time to do nothing. So when the scenery moves, the wait is replaced by real work: shifting the whole buffer one pixel to the left. That takes 38,765 cycles. When nothing moves, an empty loop of 37,971 cycles stands in. Both lead to the same starting point, within 2 percent.</p>
+<p>A second one-pixel shift happens later, in the third picture. So the scenery moves two pixels per update, and there are nearly 17 updates per second.</p>
+<div class="scroll"><table><tr><th>TV picture</th><th>Work</th></tr>
+<tr><td>1</td><td>Shift the buffer one pixel (or wait), then copy it to the screen behind the beam</td></tr>
+<tr><td>2</td><td>Draw the hero, enemies, shots and score. Then make sound until the picture ends</td></tr>
+<tr><td>3</td><td>Read the keys, move colours, shift one more pixel, move all enemies. Then more sound</td></tr></table></div>
+<h2>The copy loop counts for free</h2>
+<p>The copy uses <code>LDI</code>, which moves one byte and counts down a pair of registers. The visible part is 28 bytes by 64 lines, so the counter starts at 1,792. <code>LDI</code> itself reports when it reaches zero. No line counter is needed. The screen address of each line comes from a list, read with the stack pointer.</p>
+<pre><code>A9C4  LD BC,$0700      <i>; 28 bytes x 64 lines</i>
+A9C7  POP DE           <i>; address of the next screen line</i>
+A9C8  INC L            <i>; skip four bytes of the buffer</i>
+      ...
+A9CC  LDI              <i>; 28 of these</i>
+      ...
+AA04  JP PE,$A9C7      <i>; until BC is zero</i></code></pre>
+<footer>Main loop <code>$A37E</code>. Wait <code>$AD56</code>, shift <code>$AA0C</code>, copy <code>$A9B9</code> (31,205 cycles), sprites <code>$A5FE</code>. Buffer <code>$8000</code> to <code>$87FF</code>, line list <code>$FF02</code>. Times are without the slowdown of shared video memory.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,SP=[[56,144,'hero'],[104,144],[150,112],[190,144]],REP=487.6;
+const X0=290,W=450,Y0=40,H=340,sx=t=>X0+t/(3*F)*W,sy=l=>Y0+l/192*H;
+function plan(){const wait=$('#w').checked?38153:180,end=wait+31205;let t=end+1400;return{b:wait,end,s:SP.map(p=>[p,t+=5600])};}
+const beam=(l,f)=>f*F+14336+l*224;
+function draw(){const now=+$('#t').value/1000*3*F,P=plan();c.fillStyle='#15171c';c.fillRect(0,0,760,430);
+ text(c,'Screen memory now',16,26,COL.dim);const mx=16,s=1,mw=250,my=Y0,k=H/192;c.fillStyle='#0e7490';c.fillRect(mx,sy(32),mw,sy(168)-sy(32));
+ const done=Math.max(0,Math.min(64,(now-P.b)/REP));c.fillStyle='#4b5563';c.fillRect(mx,sy(104),mw,64*k);if(done>0&&done<64){c.fillStyle='rgba(255,212,59,.35)';c.fillRect(mx,sy(104),mw,done*k);}
+ let hit=0;P.s.forEach(([p,t],i)=>{const [x,y]=p;for(let l=0;l<24;l+=2){const ln=y+l,r=P.b+(ln-104)*REP,gone=now>r&&now<t;c.fillStyle=gone?'rgba(255,107,107,.25)':i?'#eee':COL.g;c.fillRect(mx+x,sy(ln),24*1.2,2*k);}
+  let bad=0;for(let l=0;l<24;l++)for(let f=0;f<3;f++){const b=beam(y+l,f);if(b>P.b+(y+l-104)*REP&&b<t)bad=1;}hit+=bad;});
+ const bl=(now%F-14336)/224;if(bl>=0&&bl<192){c.fillStyle='#fff';c.fillRect(mx-8,sy(bl),mw+16,2);}
+ text(c,'Beam and drawing over time',X0,26,COL.dim);c.fillStyle='#1b1d24';c.fillRect(X0,Y0,W,H);for(let f=0;f<=3;f++){c.strokeStyle='#444';c.beginPath();c.moveTo(sx(f*F),Y0);c.lineTo(sx(f*F),Y0+H);c.stroke();if(f<3)text(c,'picture '+(f+1),sx(f*F)+8,Y0+H+18,'#999','13px system-ui,sans-serif');}
+ P.s.forEach(([p,t])=>{const y=p[1];c.fillStyle='rgba(255,107,107,.45)';c.beginPath();c.moveTo(sx(P.b+(y-104)*REP),sy(y));c.lineTo(sx(P.b+(y-80)*REP),sy(y+24));c.lineTo(sx(t),sy(y+24));c.lineTo(sx(t),sy(y));c.fill();c.fillStyle=p[2]?COL.g:'#eee';c.fillRect(sx(t)-2,sy(y),4,24*k);});
+ c.lineWidth=3;c.strokeStyle=COL.y;c.beginPath();c.moveTo(sx(P.b),sy(104));c.lineTo(sx(P.end),sy(168));c.stroke();
+ c.lineWidth=2;c.strokeStyle='#fff';for(let f=0;f<3;f++){c.beginPath();c.moveTo(sx(beam(0,f)),sy(0));c.lineTo(sx(beam(192,f)),sy(192));c.stroke();}
+ c.strokeStyle=COL.c;c.beginPath();c.moveTo(sx(now),Y0);c.lineTo(sx(now),Y0+H);c.stroke();c.lineWidth=1;text(c,'line 104',X0+W-62,sy(104)-5,'#999','13px system-ui,sans-serif');
+ text(c,'green: hero',16,Y0+H+18,COL.g,'13px system-ui,sans-serif');
+ $('#m').textContent=hit?`${hit} of 4 sprites caught by the beam.`:'No sprite is caught by the beam.';}
+$('#w').onchange=draw;$('#t').oninput=()=>{pl.pause();draw();};const pl=player($('#p'),dt=>{$('#t').value=(+$('#t').value+dt*.09)%1000;draw();});draw();
+</script></html>

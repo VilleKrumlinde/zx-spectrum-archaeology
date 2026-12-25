@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikie: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="seats">The classroom puzzle</h2>
+<p>The eight pupils are eight records of four bytes: column, row, picture and the number of bumps left. One more pair of bytes holds the empty chair. When the last bump lands (<code>$BC74</code>), the pupil's position and the empty one are exchanged. That is the whole mechanism. In a random game I saw the empty chair move from the bottom row to the middle one.</p>
+<p>The bump count differs: two of the pupils need four bumps, the others three.</p>
+<h2>The word decides the hearts</h2>
+<p>Each room has a message of up to ten characters, such as "OPEN!" for the first one. The game counts its letters, and that is how many hearts you must collect. Each heart then flies to the top of the screen as the next letter. There are 16 messages. After the last one the game returns to the ninth, not the first. One of them reads "LUV JOFFA", the programmer's nickname. Another is "FROBUSH!", a name he later used online.</p>
+<h2>A credit in the mirror</h2>
+<p>The menu shows the programmer's name written backwards. Another game in this project, <i>Terra Cresta</i>, has the same joke. The two also share code: the random number routine and the routine that fills rectangles with colour contain identical stretches of 22 and 27 bytes.</p>
+<h2>Random numbers</h2>
+<p>Three bytes are shifted by one bit, and the bit pushed in is a mix of two others (<code>$7621</code>). It takes 16 instructions. Starting from 1, my copy repeats after 130,305 steps, far less than the 16.7 million that three bytes could give. Nobody would notice in a game.</p>
+<h2>Twelve bytes for the interrupt</h2>
+<p>The interrupt address is read from a part of the ROM filled with <code>$FF</code>, so it lands on the last byte of memory. The jump there takes its second half from the first byte of the ROM, and goes back to <code>$FFF4</code>. <a href="../head-over-heels/notes.html#irq">Head over Heels</a> does the same. Here, the unused gap between the two jumps is copied together with them. In the original of that block, the gap holds the eight bit masks used for looking up the walking map.</p>
+<h2>One engine, two sizes</h2>
+<p>Thrown things are half as tall as people. Before drawing one, the game changes a few addresses inside the drawing routine so that it starts halfway through, then changes them back (<code>$AA55</code>).</p>
+<h2>Different rooms, same loop</h2>
+<p>All rooms use one main loop with two calls that depend on the room. In the classroom a teacher throws something at you. In the locker room and canteen you can pick things up and throw them, and the game aims for you at the nearest opponent. In the gym, touching a dancer stuns you for a moment. The gym also has a beat: a list of note lengths, each starting a burst of noise.</p>
+<h2>Doors</h2>
+<p>In the hallways you can open doors. A random number decides what happens: in one case out of four, and only once, there is a bonus. Otherwise something comes out that can stun you if you stand in front of it. I read this in the code but did not manage to trigger it with random play.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran all nine stages with random joystick moves, while I logged which code ran and what it wrote. To see later stages I set the stage number by hand and made the hero uncatchable. For the main claims I either rebuilt the routine and compared results, or switched the trick off in the running game and looked at the damage.</p>
+<p>The game updated at 50 pictures a second in all five rooms, using 43 to 60% of the time on average.</p>
+<h2>Limits</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real timings are longer.</li>
+<li>I didn't play the game to its end, so the last scene in the school yard is known only from its code.</li>
+<li>In one sample from the canteen, 16 stray pixels were on the screen in the unchanged game. I think it was a thrown object, but did not follow it up.</li>
+<li>The menu's two-voice music and the high-score table were only skimmed.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

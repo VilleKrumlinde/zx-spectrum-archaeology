@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starstrike II: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<p><img src="img/surface.png" alt="A valley drawn with blue lines, with zigzag barriers, stars and small shaded targets" width="380"> <img src="img/tunnel.png" alt="A tunnel in perspective with triangular markings and a shaded block" width="380"></p>
+<h2 id="pilot">Pilots that don't know angles</h2>
+<p>An enemy that wants to fly at you needs a direction in space. The game picks one of the three axes at random. It checks one bit: is the enemy on the plus or the minus side of you? The new course then points straight back along that axis. The missile does the same.</p>
+<p>The ship doesn't jump to the new course. It turns by a small fixed step per picture until it gets there, which looks like flying. I tested the choice with 600 random positions. The next move always reduced the distance on the chosen axis (<code>$66FE</code>, turning <code>$6778</code>).</p>
+<h2>Seventeen little games</h2>
+<p>Launch, menu, star map, hyperspace, force field, dogfight, valley, tunnel, reactor: the program treats each as a numbered phase. There are three tables, with one jump per phase: what to do when entering, on every round, and when leaving. A phase ends by writing the next number with the top bit set. In <i>Crash</i>, the authors said each level was in effect a separate game to write. The code looks exactly like that.</p>
+<h2>Tunnels from building blocks</h2>
+<p>A tunnel piece takes two bytes: how far it is behind the last one, and what it is. There are 22 blocks with 421 pieces, in exactly 864 bytes. Seven tunnels are lists of four or five blocks, with 61 to 98 pieces each. The first block is the same everywhere, and several others are shared.</p>
+<p>Other phases use similar lists: ten formations at the force field with four bytes per object, and 19 groups for the valley with two.</p>
+<h2>Hits are flat</h2>
+<p>When you fire, the game doesn't calculate in 3D. It takes the screen position the object was drawn at, and checks if it is close enough to the crosshair. How close depends on the distance, through a table of about fifty numbers (<code>$A015</code>). If several objects qualify, the nearest is hit.</p>
+<h2>A wall from one division</h2>
+<p>The force field is a huge grid. Its lines are evenly spaced, so only the spacing and the centre are divided by the distance. All other lines follow by adding. A few extra bits behind the point keep the lines from drifting (<code>$BCCA</code>).</p>
+<h2>The hyperspace hole</h2>
+<p>A growing ring first swallows the old stars. Then a second ring brings the new ones. For each star, the game checks if it's inside the circle. Between the two rings, one instruction is changed from "return if less" to "return if not less". So the same code first hides what is inside, and then shows only that (<code>$AEF0</code>).</p>
+<p>The check needs squares of up to 128, too large for the normal multiplication. So the game writes a <code>RET</code> into the middle of it. The routine then stops before rounding and returns the full product. Afterwards the old byte is put back. The star map uses this too (<code>$8F90</code>).</p>
+<h2>A jump through the ROM</h2>
+<p>The interrupt vector is read from an address in the ROM that contains <code>FF FF</code>. So the processor jumps to the very last byte of memory. The game has put the code for "jump" there. The two bytes of the target are read after the end of memory, which is the start of the ROM: <code>F3 AF</code>. So the interrupt routine must live at <code>$AFF3</code>, and it does.</p>
+<h2>Sounds in the program text</h2>
+<p>To play a sound, the code calls a routine, and the number of the sound is stored directly after the call. The routine reads the byte and moves the return address past it. That saves loading a register each time. The noise for explosions comes from bytes of the ROM, read from a random position.</p>
+<h2 id="cheat">Hear and obey</h2>
+<p>Caps Shift and Space together pause the game. The pause loop also compares the keys with a hidden list: <code>HEAR AND OBEY</code>. After that, Q, W and E each refill one gauge and continue the game, and R just continues. I tried it with E and the gauge went to its maximum. P and Y together show a copyright message.</p>
+<h2>Smaller things</h2>
+<ul><li><b>Random numbers</b> are drawn again until they fit the wanted range. The seed is mixed with the processor's refresh counter (<code>$83EA</code>).</li>
+<li><b>The cockpit covers the view</b> where the guns stick into it. The four corners use one routine, which writes the upper and the lower corner at the same time (<code>$895F</code>).</li>
+<li><b>Horizontal and vertical lines</b> have their own fast code. For vertical ones, the instruction that sets a pixel is patched with the right bit.</li>
+<li><b>Stars</b> are 128 pairs of bytes.</li></ul>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran the game with random steering. Later phases were entered by setting the phase number. I kept the gauges full, because my random pilot is very bad. Numbers for single routines come from calling them alone with chosen or random inputs.</p>
+<h2>Limits</h2>
+<ul><li>Timings ignore the slowdown from shared video memory. I repeated only the test of the pause with an approximation of it, with the same result: 0 torn of 81 with it, 85 of 85 without.</li>
+<li>Most measurements come from the star system Alpha. I didn't play the game to its end.</li>
+<li>I looked at the docking and landing sequences only as pictures, and at the scanner in the dogfight only briefly.</li>
+<li>Sources differ on the authors. Search results also mention Pete Lyon for this game, but I couldn't open that page to check it.</li></ul>
+<footer>Phase tables <code>$D6D8</code>, <code>$D9C3</code>, <code>$D9F8</code>. Tunnel lists <code>$E7AC</code>, blocks <code>$7CA0</code> to <code>$7FFF</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A room in 12 bytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/room.js"></script>
+<main>
+<h1>A room in 12 bytes</h1>
+<p class="lead">A Spectrum screen takes 6,912 bytes. Starquake has 512 of them, and only about 40,000 bytes of memory for everything.</p>
+<h2>Blocks made of blocks</h2>
+<p>The playfield is cut into a grid of 4 by 3 large blocks. A room is just the list of those 12 block numbers, row by row. Rooms are stored one after another, so finding one is a single multiplication.</p>
+<p>A large block is itself four numbers. Each one names a small block of up to 8 by 6 characters. Neighbouring small blocks start only four columns apart, so wide ones overlap, which hides the seams of the grid.</p>
+<div class="lab"><b>Build a real room</b>
+<canvas id="c" width="768" height="432" style="width:100%"></canvas>
+<p class="mono" id="b"></p>
+<div class="row"><label>Room <select id="r"><option value="236">236</option><option value="198">198</option><option value="350">350</option><option value="502">502</option></select></label><button id="p"></button><label>Pieces <input type="range" id="s" min="0" max="48" value="48"></label></div>
+<p class="cap" id="t"></p></div>
+<p>This decoder reproduces the game exactly. I had the game draw all 512 rooms and compared them with mine: every pixel and every colour matched.</p>
+<h2>Small blocks with holes</h2>
+<p>Most small blocks are mostly empty. So each one starts with a stencil: six bytes, one bit per character cell. Only cells with a 1 have graphics stored behind it. The largest block takes 357 bytes, an empty one takes six.</p>
+<p>There is a neat detail in the layout. Graphics are stored <b>after</b> the stencil, colours <b>before</b> it, in reverse. One address in the middle gives both. The painter reads forwards for shapes and backwards for colours.</p>
+<div class="scroll"><table><tr><th>Part</th><th>Count</th><th>Bytes</th></tr>
+<tr><td>Rooms</td><td>512, all different</td><td>6,144</td></tr>
+<tr><td>Large blocks</td><td>255 in use</td><td>1,020</td></tr>
+<tr><td>Small blocks, shapes and colours</td><td>91</td><td>7,971</td></tr>
+<tr><td>Their addresses and types</td><td>91</td><td>273</td></tr>
+<tr><td><b>The whole planet</b></td><td></td><td><b>15,408</b></td></tr></table></div>
+<p>That is 30 bytes per room, graphics included. The rooms form a grid 16 wide and 32 tall. Leaving to the right adds 1 to the room number, going down adds 16.</p>
+<h2>A type for every block</h2>
+<p>Each small block also has a type. Some types only pick a colour. Others leave a note while the room is drawn: here is a teleport, here a security door, here a place where an item may lie. So the game objects need no list of their own. They are part of the scenery.</p>
+<h2 id="colours">Colour schemes nobody stored</h2>
+<p>The same rocks appear in many colours. Where the data says "scheme colour", the game fills in one of four colours picked for that room. They come from the random number generator. But just before, the game <b>resets the generator</b>, using the address of the room's data as the start value.</p>
+<p>The same start always gives the same numbers. So a room looks the same on every visit, in every game, and the choice takes no memory. I redrew all 512 rooms with different histories, and none of them changed. In total, 48 different schemes appear.</p>
+<div class="lab"><b>What if the room had another address?</b>
+<canvas id="d" width="768" height="432" style="width:100%"></canvas>
+<div class="row"><label>Start value <input type="range" id="k" min="-60" max="60" value="0"></label><button id="z">Real one</button></div>
+<p class="cap" id="u"></p></div>
+<p>After the room is drawn, the generator gets its old state back. Otherwise the creatures would be the same on every visit too. And they should be <a href="creatures.html">different</a>.</p>
+<footer>Rooms <code>$7530</code>, large blocks <code>$9840</code>, types <code>$9740</code>, small block addresses <code>$EB23</code>. Room builder <code>$A80A</code>, block painter <code>$EA65</code>, random numbers <code>$DAC6</code>. Four rooms and the 38 small blocks they need are included here.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d'),NM=['black','blue','red','magenta','green','cyan','yellow','white'];
+function draw(){const n=+$('#r').value,k=+$('#s').value,room=buildRoom(n);c.fillStyle='#000';c.fillRect(0,0,768,432);roomCells(room,k).forEach((q,i)=>{if(q.g)drawCell(c,i%32,i>>5,q,3);});
+ c.strokeStyle='#ffffff40';c.lineWidth=1;for(let x=1;x<4;x++){c.beginPath();c.moveTo(x*192,0);c.lineTo(x*192,432);c.stroke();}for(let y=1;y<3;y++){c.beginPath();c.moveTo(0,y*144);c.lineTo(768,y*144);c.stroke();}
+ const st=room.steps[k-1],cur=st&&k<48?st.i:-1;$('#b').innerHTML=room.bytes.map((v,i)=>i===cur?`<b style="color:var(--acc)">[${hex(v)}]</b>`:hex(v)).join(' ');
+ if(cur>=0){c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect(cur%4*192+2,(cur>>2)*144+2,188,140);$('#t').textContent=`Large block ${st.big} = small blocks ${SQ.big[st.big].join(', ')}. Just placed: small block ${st.sm}, with ${st.cells.length} filled cells.`;}else $('#t').textContent=k?'The finished room, from the 12 bytes above.':'Nothing drawn yet.';}
+function recolour(){const n=+$('#r').value,o=+$('#k').value,room=buildRoom(n,0x7530+12*n+o);roomCells(room).forEach((q,i)=>drawCell(d,i%32,i>>5,q,3));$('#u').textContent=`Room ${n}, start value ${0x7530+12*n+o}${o?'':' (the real one)'}. Colours: ${room.pal.map(v=>NM[v]).join(', ')}.`;}
+$('#r').onchange=()=>{$('#s').value=48;draw();recolour();};$('#s').oninput=()=>{pl.pause();draw();};$('#k').oninput=recolour;$('#z').onclick=()=>{$('#k').value=0;recolour();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<180)return;t=0;const k=+$('#s').value;$('#s').value=k>=48?0:k+1;draw();},false);draw();recolour();
+</script></html>

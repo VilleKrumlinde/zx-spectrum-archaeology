@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Follow the beam, then draw on top</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Follow the beam, then draw on top</h1>
+<p class="lead">The TV reads the screen while the game writes it. If they cross in the middle, the picture tears.</p>
+<h2>The slower runner starts second</h2>
+<p>A TV picture is drawn by a beam from top to bottom, 50 times a second. The beam needs 224 processor cycles per line. The game's copy needs about 284 per line, so the beam is faster.</p>
+<p>If the copy starts first, the beam will catch up and pass it. Above that point you see the new picture, below it the old one. If the copy starts just <b>behind</b> the beam, they never meet: the beam only gets further ahead. This time it shows the old picture everywhere, and next time the new one.</p>
+<div class="lab"><b>Beam and copy</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><label>Copy starts at <input type="range" id="s" min="0" max="30000" step="100" value="17300"></label><button id="a">Average start</button><button id="b">Without the pause</button></div>
+<p id="t"></p>
+<p class="cap">Time runs to the right, in processor cycles after the start of a TV picture. The beam reaches the playfield after 14,336 cycles.</p></div>
+<h2>A pause that seems useless</h2>
+<p>Before the copy, the game draws up to four enemies. Then it runs a loop that counts from 300 to zero and does nothing. It costs 7,800 cycles, more than a tenth of a picture.</p>
+<p>I removed that pause and counted. In my model of the beam, 58 percent of the updates would tear without it, and 19 percent with it. It helps a lot, but it is a fixed pause. When there are few enemies the copy still starts too early, and one line in the picture is off by a pixel. <a href="../flying-shark/beam.html">Flying Shark</a>, a year later, goes further and wastes exactly the time the missing enemies would have used.</p>
+<h2>Draw the ship last, on the real screen</h2>
+<p>Enemies are drawn into the landscape buffer, and have to be removed again. Your ship and all shots are treated differently. They are drawn onto the visible screen right after the copy. They don't need to be erased, because the next copy paints over them.</p>
+<p>The beam has just finished with the playfield, and comes back for the next picture. In 99 percent of the updates everything was in place before it did. So nothing flickers.</p>
+<h2>Losing an interrupt on purpose</h2>
+<p>An update takes two TV pictures, which gives 25 per second. How does the game keep that rhythm? It switches interrupts off during the copy and all the drawing. The signal for the second picture arrives in that time, and is simply lost. By the time interrupts are on again, the next one to get through is the third.</p>
+<p>So the game waits for "the next interrupt" and gets every second one, with no counting. In 6,022 updates each received exactly one. Whether this was planned or just turned out well, I can't tell. When the sky is empty the work can finish before the signal comes. Then an update takes one picture instead of two: 45 times in my sample.</p>
+<footer>Main loop <code>$9324</code>. First four enemies and the pause <code>$ADAD</code>, copy <code>$9ABA</code>, ship <code>$ADD8</code>, shots <code>$A497</code>, erasing <code>$A2A3</code>, interrupts on again <code>$935D</code>. The model ignores the slowdown from shared video memory. On a real machine the copy is slower, so exact percentages will differ.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),X=t=>50+t*690/100000,Y=l=>50+l*300/184;
+function draw(){const S=+$('#s').value,F=69888;c.fillStyle='#15171c';c.fillRect(0,0,760,400);
+ for(const f of[0,F]){c.fillStyle='#262932';c.fillRect(X(f+14336),Y(0),X(41216)-X(0),300);}
+ let x=(14336-S)/(284.3-224),tear=x>0&&x<184;
+ const ln=(a,b,col)=>{c.strokeStyle=col;c.lineWidth=4;c.beginPath();c.moveTo(X(a),Y(0));c.lineTo(X(b),Y(184));c.stroke();};
+ ln(14336,14336+224*184,COL.c);c.save&&c.save();c.beginPath();c.rect&&c.rect(0,0,745,400);c.clip&&c.clip();ln(F+14336,F+14336+224*184,COL.c);c.restore&&c.restore();ln(S,S+52318,COL.y);
+ text(c,'beam',X(14336)+4,40,COL.c);text(c,'next beam',X(F+14336)-26,40,COL.c);text(c,'copy',Math.max(4,X(S)-40),68,COL.y);
+ text(c,'top',10,60,COL.dim,'13px system-ui,sans-serif');text(c,'bottom',4,350,COL.dim,'13px system-ui,sans-serif');
+ for(let t=0;t<=100000;t+=20000)text(c,t.toLocaleString('en'),X(t),380,COL.dim,'13px system-ui,sans-serif',t?'center':'left');
+ if(tear){const t=14336+224*x;c.fillStyle=COL.r;c.beginPath();c.arc(X(t),Y(x),9,0,7);c.fill();text(c,'tear',X(t)+16,Y(x)+5,COL.r);}
+ $('#t').textContent=tear?`They cross at line ${Math.round(x)} of 184. The picture is new above that line and old below it.`:'They never cross. The picture is clean.';$('#t').className=tear?'bad':'good';}
+$('#s').oninput=draw;$('#a').onclick=()=>{$('#s').value=17300;draw();};$('#b').onclick=()=>{$('#s').value=9500;draw();};draw();
+</script></html>

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flight paths in a few bytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Flight paths in a few bytes</h1>
+<p class="lead">Formations that loop and swerve look like stored animations. They are tiny programs with two kinds of commands.</p>
+<h2>Straight on, or around</h2>
+<p>An enemy's path is a list of byte pairs. If the top bit of the first byte is off, it means "fly straight": the number picks one of eight directions at one of two speeds. If the top bit is on, it means "fly a curve". Its other bits tell on which side the centre of the circle lies, where to start, and which way round. The second byte is always the number of steps.</p>
+<div class="lab"><b>The five paths in the game</b>
+<canvas id="c" width="760" height="470" style="width:100%"></canvas>
+<div class="row"><label>Path <select id="w"><option value="0">1: hook</option><option value="1">2: figure of eight</option><option value="2">3: swinging</option><option value="3">4: swerve</option><option value="4">5: zigzag and circle</option></select></label><button id="p"></button><label>Enter at <input type="range" id="x" min="112" max="232" step="8" value="168"></label></div>
+<pre><code id="t"></code></pre>
+<p class="cap">Real path data, run by a copy of the game's rules. The box is the playfield. The game removes enemies that leave it too far.</p></div>
+<h2>One quarter circle for everything</h2>
+<p>Curves usually need sine and cosine, which are slow or need big tables. Here there is a single table: 19 points on a quarter of a circle with a radius of 24 pixels, in 38 bytes.</p>
+<p>The other three quarters are mirror images. The game turns a coordinate negative by flipping all its bits with <code>XOR</code>, with a pair of bytes from a small table for each quarter. In every second quarter it also reads the points backwards. The result is off by one, but positions are rounded to even numbers anyway.</p>
+<p>The same table steers one of your own weapons. In formation, some of your parts fire a shot that circles.</p>
+<h2>Then it comes for you</h2>
+<p>At the end of the list the enemy takes aim. The game works out the distance to your ship across and down. From then on it steps along the longer direction every time, and along the shorter one only when a running total overflows. This is the classic way to draw a straight line on a pixel grid, used here for movement.</p>
+<p>It needs no division, and the aim is set only once. So you can dodge it. Enemy bullets fly by the same rule.</p>
+<footer>Start of the paths <code>$92BC</code>, data <code>$92C1</code> to <code>$92F4</code>: 52 bytes for five paths, including the choice of sprite. Commands <code>$98F8</code>, directions <code>$9294</code>, quarter circle <code>$8D67</code>, mirroring <code>$9988</code>, aiming <code>$976A</code> and <code>$98AA</code>. My version of the rules gave the same position as the running game at every step until the enemy took aim, for all five.</footer>
+</main>
+<script>
+const D={};for(const k of['scr','dir','turn','cir','sgn'])D[k]=unb64(TC[k]);const c=$('#c').getContext('2d'),sg=v=>v<128?v:v-256;
+const DN=['up','up right','right','down right','down','down left','left','up left'];
+function run(n,x){let y=0xE2-256,p=D.scr[n]-0xBC+1;const out=[],txt=[];while(D.scr[p]!==255){const a=D.scr[p],v=D.scr[p+1];p+=2;const cmd=txt.length;
+ if(a<128){txt.push(`${hex(a)} ${hex(v)}   straight ${DN[a&7]}${a>7?', fast':''}, ${v} steps`);for(let i=0;i<v;i++){x+=sg(D.dir[2*a]);y+=sg(D.dir[2*a+1]);out.push([x,y,cmd]);}}
+ else{const q=a&3,s=a&64?-1:1,cx=x+sg(D.turn[2*q]),cy=y+sg(D.turn[2*q+1]);let h=a&32?3:1,l=a&16?18:0;txt.push(`${hex(a)} ${hex(v)}   curve ${s>0?'clockwise':'anticlockwise'}, ${v} steps`);
+  for(let i=0;i<v;i++){for(let k=0;k<2;k++){l+=s;if(l>18){l=0;h=h+1&3;}if(l<0){l=18;h=h+3&3;}}const j=h&1?18-l:l;x=((D.cir[2*j]^D.sgn[2*h])+(cx&255))&254;if(x<60)x+=256;y=((D.cir[2*j+1]^D.sgn[2*h+1])+(cy&255))&254;if(y>=0xD0)y-=256;out.push([x,y,cmd]);}out.push([x,y,cmd]);}}
+ return[out,txt];}
+let i=0;const K=[COL.y,COL.c,COL.g,COL.r,'#c79bf2','#fb923c'];
+function draw(){const[o,t]=run(+$('#w').value,+$('#x').value),z=2,X=x=>180+(x-112)*z+0,Y=y=>70+y*z;i=Math.min(i,o.length-1);c.fillStyle='#15171c';c.fillRect(0,0,760,470);c.fillStyle='#262932';c.fillRect(X(112),Y(0),128*z,184*z);
+ o.forEach(([x,y,k],n)=>{c.fillStyle=K[k%6];c.globalAlpha=n<=i?1:.35;c.fillRect(X(x)-2,Y(y)-2,5,5);});c.globalAlpha=1;const e=o[i];c.fillStyle='#fff';c.fillRect(X(e[0])-9,Y(e[1])-9,18,18);
+ text(c,'step '+(i+1)+' of '+o.length,520,90,'#eee');text(c,'playfield',X(112)+4,Y(184)+22,COL.dim,'13px system-ui,sans-serif');
+ $('#t').innerHTML=t.map((s,k)=>k===e[2]?`<b>${s}</b>`:s).join('\n')+'\nFF      end: aim at the player';}
+$('#w').onchange=$('#x').oninput=()=>{i=0;draw();};let T=0,hold=0;const pl=player($('#p'),dt=>{T+=dt;if(T<40)return;T=0;const n=run(+$('#w').value,+$('#x').value)[0].length;if(i>=n-1){if(++hold>20){hold=0;i=0;}}else i++;draw();});i=pl&&matchMedia('(prefers-reduced-motion: reduce)').matches?999:0;draw();
+</script></html>

@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Routines without an end</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Routines without an end</h1>
+<p class="lead">151 script routines, and not one stores where it stops.</p>
+<h2>The puzzle</h2>
+<p>A routine normally ends with a return command, or has its length stored. Either costs at least a byte each time. But the routines are packed one after another, and the table already says where each one starts. So the end of routine 5 is simply the start of routine 6.</p>
+<p>The interpreter can't check for that after every command without slowing down. Instead it sets a trap:</p>
+<div class="lab"><b>Calling a routine</b>
+<canvas id="c" width="760" height="230" style="width:100%"></canvas>
+<div class="row"><button id="n">Next</button><span id="t"></span></div>
+<p class="cap">Bytes simplified. The mechanism is the one at <code>$719D</code>.</p></div>
+<p>Programmers will recognise the idea. It is how a debugger sets a breakpoint: overwrite an instruction, wait to be called, restore the original.</p>
+<pre><code>71E1  LD (C000),HL     <i>; where the next routine starts</i>
+71E4  LD A,(HL)
+71E5  LD (C00D),A      <i>; keep its first byte</i>
+71E8  LD A,$CD         <i>; $CD = return</i>
+71EA  LD (HL),A        <i>; plant it</i></code></pre>
+<p>What if a routine calls another before it is finished? The first trap is removed, the new one is set, and afterwards the first is planted again. Only one trap exists at any time, so a routine can safely call its own neighbour.</p>
+<p>A script can still use the return command itself, to leave early from inside an <code>IF</code>.</p>
+<h2 id="local">Two kinds of call</h2>
+<p>There are two call commands. <code>$D6</code> is a plain call: the routine shares everything with its caller, which is handy when it should pass something back. <code>$D7</code> first copies the 74-byte workspace onto a stack. When the routine is done, the old workspace returns.</p>
+<p>So a routine can change the pen, the clipping window or its variables and leave no trace. In a modern language we would call these local variables. Each room picks whichever call it needs.</p>
+<footer>Plain call <code>$719D</code>, call with workspace <code>$7141</code>, removing the trap <code>$71D8</code>. The workspace is <code>$C01E</code> to <code>$C067</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),B=['D0','78','DC','2B','E4','29','5C','C8','D6','FF'],S=[['Routine 5 is about to be called. Routine 6 starts right behind it.',-1,0],['Remember the first byte of routine 6 and plant CD (return) there.',-1,1],['Run routine 5.',0,1],['Still running...',2,1],['The next byte is the planted return. Routine 5 is over.',4,1],['Put the original byte back. Routine 6 is intact.',-1,0]];let i=0;
+function draw(){const[t,p,tr]=S[i];c.fillStyle='#15171c';c.fillRect(0,0,760,230);text(c,'Routine 5',30,60,COL.c);text(c,'Routine 6',30+4*70,60,COL.g);
+ B.forEach((b,k)=>{const x=30+k*70,z=k===4&&tr;c.fillStyle=z?'#7f1d1d':COL.panel;c.fillRect(x,75,64,56);c.strokeStyle=k<4?COL.c:COL.g;c.lineWidth=k===p?4:1.5;c.strokeRect(x,75,64,56);text(c,z?'CD':b,x+32,110,z?'#fff':'#eee','22px ui-monospace,monospace','center');if(k===p)text(c,'\u25B2',x+32,155,COL.y,'20px sans-serif','center');});
+ text(c,tr?'Remembered: E4':'Remembered: nothing',30,200,COL.y,'16px ui-monospace,monospace');$('#t').textContent=t;$('#n').textContent=i===S.length-1?'Start again':'Next';}
+$('#n').onclick=()=>{i=(i+1)%S.length;draw();};draw();
+</script></html>

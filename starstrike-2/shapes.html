@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shapes that are recipes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Shapes that are recipes</h1>
+<p class="lead">Turn a box. Then find everything else by going halfway.</p>
+<h2>The expensive way</h2>
+<p>A 3D object is a list of points. When it turns, each point gets a new position. The textbook way takes nine multiplications per point. One multiplication costs about 320 processor cycles in this game, so a point would cost at least 2,900. The biggest object has 28 points.</p>
+<h2>The recipe</h2>
+<p>Starstrike II turns only a <b>box</b> around the object. A box is easy: turn three directions and reach all eight corners by adding and subtracting. Each object then comes with a short program, and it knows only three commands:</p>
+<ul><li><b>Load</b>: take a corner, or a point found earlier.</li><li><b>Halfway</b>: move to the middle between here and another point.</li><li><b>Store</b>: keep this point for later.</li></ul>
+<p>"Halfway" is an addition and a shift for each of x, y and z. If two points are turned correctly, the point halfway between them is correct too. So the finished object is turned, although nobody turned it.</p>
+<div class="lab"><b>A real recipe from the game</b>
+<div class="row"><label>Shape <select id="k"><option>Fighter</option><option>Larger fighter</option><option>Surface target</option><option>Rotating target</option><option>Biggest shape</option><option>Eight-sided block</option></select></label><button id="p"></button><button id="n">One step</button></div>
+<canvas id="c" width="760" height="430" style="width:100%"></canvas>
+<div class="row"><label>Step <input type="range" id="s" min="0" max="47" value="0"></label><span id="t"></span></div>
+<canvas id="d" width="256" height="128" style="width:100%"></canvas>
+<div class="row"><label>Turn <input type="range" id="a" min="0" max="628" value="60"></label><label>Tilt <input type="range" id="b" min="0" max="628" value="50"></label></div>
+<p class="cap">Yellow: the point in hand. Blue: stored points. Below, the same shape with its triangles filled, drawn by a JavaScript copy of the method. The recipe and the triangles are the game's own bytes. The names are mine.</p></div>
+<h2>How small it is</h2>
+<p>Each command takes two bytes. These three are from the biggest shape. The top two bits say what to do, and the rest is the address of a point. A triangle takes four bytes: three point numbers and a pattern.</p>
+<pre><code>CC 23   <i>; load     corner 1   (address $E3CC)</i>
+F6 E3   <i>; halfway  to corner 8 ($E3F6)</i>
+90 63   <i>; store    as point 25 ($E390)</i></code></pre>
+<p>I decoded 61 objects this way. Together they have 488 points, 388 triangles and 165 separate lines, in 4,724 bytes. They stand next to each other in memory and the decoder ends each one exactly where the next begins.</p>
+<h2>What it saves</h2>
+<div class="scroll"><table><tr><th>Object</th><th>Points</th><th>Turn the box</th><th>Recipe</th><th>Nine multiplications per point</th></tr>
+<tr><td>Fighter</td><td>14</td><td>about 18,200</td><td>13,257</td><td>at least 40,500</td></tr>
+<tr><td>Biggest shape</td><td>28</td><td>about 18,200</td><td>29,533</td><td>at least 81,000</td></tr>
+<tr><td>Eight-sided block</td><td>6</td><td>about 18,200</td><td>5,044</td><td>at least 17,400</td></tr></table></div>
+<p>The numbers are processor cycles. The last column is my estimate from the measured cost of a multiplication, without the additions around it. For small objects the box does not pay off. For large ones the gain is clear.</p>
+<p>The price is freedom. Points must lie at halves, quarters and eighths of the box. That's one reason why the ships look so angular and regular.</p>
+<p>Not every object uses a turning box. The first word of each object is the address of a <b>routine</b>. One pyramid, for example, starts from three points on a circle, read from the sine table. Tunnel pieces use other routines again. After that, the same recipe reader takes over.</p>
+<footer>Recipe reader <code>$9916</code>. Box <code>$93E6</code>, corners at <code>$E3CC</code>, points at <code>$E300</code>. Object table <code>$E000</code>, objects <code>$6A22</code> to <code>$7C9F</code>. I compared my decoder with the game's own results for 23 objects: all coordinates were identical.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d');let sh;
+const P=(v,s=2.1)=>{const k=520/(v[2]+520);return[190+v[0]*k*s,215+v[1]*k*s];};
+function load(){sh=readShape(SS.shapes[$('#k').value]||SS.shapes.Fighter);$('#s').max=sh.ops.length;$('#s').value=0;draw();}
+function draw(){const n=+$('#s').value,a=$('#a').value/100,b=$('#b').value/100;
+ const co=CORNER.map(v=>rotate(v.map(q=>q*62),a,b)),r=runShape(sh,co,n);
+ c.fillStyle='#15171c';c.fillRect(0,0,760,430);c.lineWidth=1;c.strokeStyle='#556';
+ for(const [i,j] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]){const p=P(co[i]),q=P(co[j]);c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();}
+ const names=co.map(P),dot=(p,k,s)=>{c.fillStyle=k;c.beginPath();c.arc(p[0],p[1],s,0,7);c.fill();};
+ names.forEach((p,i)=>{dot(p,'#889',4);text(c,i+1,p[0]+7,p[1]-6,'#99a','13px system-ui,sans-serif');});
+ for(const k in r.mem)if(+k<0xE3CC)dot(P(r.mem[k]),COL.c,4);
+ if(n===sh.ops.length){c.strokeStyle='#22b8cf66';for(const f of sh.faces){const q=f.slice(0,3).map(i=>P(r.pts[i]));c.beginPath();c.moveTo(...q[0]);c.lineTo(...q[1]);c.lineTo(...q[2]);c.closePath();c.stroke();}}
+ if(r.from){c.strokeStyle=COL.y;c.lineWidth=2;c.setLineDash([5,5]);c.beginPath();c.moveTo(...P(r.from[0]));c.lineTo(...P(r.from[1]));c.stroke();c.setLineDash([]);}
+ if(r.cur)dot(P(r.cur),COL.y,7);
+ text(c,'The recipe',430,34,COL.dim);const f=Math.max(0,Math.min(sh.ops.length-13,n-7));
+ for(let i=f;i<Math.min(sh.ops.length,f+13);i++){const o=sh.ops[i],y=64+(i-f)*27,on=i===n-1;if(on){c.fillStyle='#3a3413';c.fillRect(422,y-19,320,26);}text(c,i+1,430,y,'#666','13px ui-monospace,monospace');text(c,{load:'load',half:'halfway to',store:'store as'}[o.op],470,y,on?COL.y:'#bbb','15px ui-monospace,monospace');text(c,o.name,590,y,o.op==='store'?COL.c:'#bbb','15px ui-monospace,monospace');}
+ $('#t').textContent=n===sh.ops.length?`Done: ${sh.np} points ready, no multiplication used.`:`${n} of ${sh.ops.length} commands`;
+ const u=newBuf(),z=drawShape(u,sh,a,b,50,250);showBuf(d,u);}
+$('#k').onchange=()=>{pl.pause();load();};for(const i of ['#s','#a','#b'])$(i).oninput=()=>{if(i==='#s')pl.pause();draw();};
+$('#n').onclick=()=>{pl.pause();$('#s').value=(+$('#s').value+1)%(sh.ops.length+1);draw();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<420)return;t=0;const v=+$('#s').value;$('#s').value=v<sh.ops.length?v+1:0;draw();},false);load();
+$('#s').value=sh.ops.length;draw();
+</script></html>

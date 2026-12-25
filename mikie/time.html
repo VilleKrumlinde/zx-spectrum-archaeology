@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spare time and shared space</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Spare time and shared space</h1>
+<p class="lead">Two tricks for a machine that has too little of everything.</p>
+<h2>The waiting loop is the sound player</h2>
+<p>The Spectrum's speaker has two positions. To make a tone, the processor must flip it back and forth at a steady pace, and it can do nothing else meanwhile. In a busy game that is a problem.</p>
+<p>Mikie draws and thinks first. Then it must wait for the next TV picture anyway. So the waiting loop flips the speaker, until a signal that comes 50 times a second tells it to stop.</p>
+<div class="lab"><b>60 TV pictures from the classroom</b>
+<canvas id="c" width="760" height="330" style="width:100%;touch-action:none"></canvas>
+<div class="row"><label>Picture <input type="range" id="s" min="0" max="59" value="25"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Measured in my emulator, which leaves out the slowdown from video memory. Each bar is one TV picture. The grey part is the game's work, the coloured part is sound, and the empty part is silent waiting.</p></div>
+<p>A sound effect is just a list of bytes. Each one sets the pause between flips for <b>one</b> TV picture, so the pitch changes 50 times a second. That gives slides and warbles from a handful of bytes. The price is that the tone has gaps while the game works, which makes it sound rough.</p>
+<p>A newer sound may only interrupt one with the same or a lower number. The numbers double as priorities, so no extra table is needed.</p>
+<h3>Drums from the ROM</h3>
+<p>The menu music has drums. Noise needs irregular numbers, and the Spectrum has plenty lying around: its built-in software. The drum routine reads pauses straight from the ROM. One drum uses the program code at its start, the other uses the shapes of the letters.</p>
+<p>The drum loop has no end. The next interrupt pulls the program out of it, so each drum lasts exactly until the next TV picture.</p>
+<h2 id="swap">Two programs in one place</h2>
+<p>Menu and game are never needed together. So the menu code and some of the hero's pictures were given the <b>same addresses</b>. Whatever is not in use is parked elsewhere. Each time you go from menu to game or back, 2,258 bytes trade places:</p>
+<pre><code>603D  LD A,(DE)        <i>; one byte from here</i>
+603E  EX AF,AF'        <i>; keep it in the spare register</i>
+603F  LD A,(HL)        <i>; one byte from there</i>
+6040  LD (DE),A        <i>; cross over</i>
+6041  EX AF,AF'
+6042  LD (HL),A</code></pre>
+<div class="lab"><b>Swap them</b>
+<canvas id="d" width="760" height="190" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><label>Progress <input type="range" id="w" min="0" max="200" value="70"></label></div>
+<p class="cap">A small model of the two blocks. Running the same loop again puts everything back.</p></div>
+<p>A plain copy would need a third place to hold one block, or the menu would be lost for good. The swap needs one register. And because doing it twice restores the start, the main program calls the same routine four times per round. Each swap takes about 167,000 processor cycles, roughly a twentieth of a second.</p>
+<footer>Sound loop <code>$A0C7</code>, effects <code>$BCEF</code>, drums <code>$C4B8</code> and <code>$C4CD</code>, swap <code>$6034</code>. The two blocks are at <code>$604B</code> and <code>$C39B</code>. I had no ROM in the emulator, so the drums are described from the code and not from listening.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d'),F=69888;
+function draw(){const k=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,330);const X=46,Y=20,H=260;
+ MK.time.forEach(([w,s],i)=>{const h=w/F*H;c.fillStyle=i===k?'#9ca3af':'#5b6270';c.fillRect(X+i*11.7,Y,10,h);if(s&&s<255){c.fillStyle=s<10?'#14532d':`hsl(${190-s*.75},80%,60%)`;c.fillRect(X+i*11.7,Y+h,10,H-h);}if(i===k){c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(X+i*11.7-1,Y-1,12,H+2);}});
+ text(c,'start',4,Y+10,COL.dim,'12px system-ui,sans-serif');text(c,'next',4,Y+H-14,COL.dim,'12px system-ui,sans-serif');text(c,'picture',4,Y+H,COL.dim,'12px system-ui,sans-serif');text(c,'time runs down, pictures run to the right',X,Y+H+28,COL.dim,'14px system-ui,sans-serif');
+ const [w,s]=MK.time[k];$('#t').textContent=`work ${Math.round(w/F*100)}%, free ${Math.round(100-w/F*100)}%. `+(!s||s===255?'No sound.':s<10?'Pause 1: too high to hear, a rest inside the effect.':`Pause ${s}: a tone of about ${Math.round(3500000/(26*s+68)/10)*10} Hz.`);}
+$('#s').oninput=draw;draw();
+const A=[...'MENU PROGRAM  '.repeat(4)].slice(0,50),B=[...'HERO PICTURES '.repeat(4)].slice(0,50);let v=70,dir=1;
+function sw(){let n=v;const a=A.slice(),b=B.slice(),lim=n<=100?n/2:50-(n-100)/2;d.fillStyle='#15171c';d.fillRect(0,0,760,190);for(let i=0;i<50;i++){const x=i<lim;const p=x?b[i]:a[i],q=x?a[i]:b[i];
+  d.fillStyle=x?'#155e75':'#7c2d12';d.fillRect(5+i*15,36,14,34);d.fillStyle=x?'#7c2d12':'#155e75';d.fillRect(5+i*15,126,14,34);text(d,p,12+i*15,58,'#fff','12px ui-monospace,monospace','center');text(d,q,12+i*15,148,'#fff','12px ui-monospace,monospace','center');}
+ text(d,'in use: the shared addresses',5,24,COL.dim,'14px system-ui,sans-serif');text(d,'parked',5,114,COL.dim,'14px system-ui,sans-serif');if(lim>0&&lim<50){d.strokeStyle=COL.y;d.lineWidth=2;d.beginPath();d.moveTo(5+lim*15,72);d.lineTo(5+lim*15,124);d.stroke();}
+ text(d,n<100?'first run':n<200?'second run':'back to the start',5,182,COL.y,'14px system-ui,sans-serif');}
+$('#w').oninput=()=>{ps.pause();v=+$('#w').value;sw();};const ps=player($('#q'),dt=>{v=(v+dt*.03)%201;$('#w').value=v;sw();},false);sw();
+</script></html>

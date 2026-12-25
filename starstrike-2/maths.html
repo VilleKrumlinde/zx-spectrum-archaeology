@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Multiplying and dividing with tables</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Multiplying and dividing with tables</h1>
+<p class="lead">The Z80 processor can add, subtract and shift. Everything else in this game is looked up.</p>
+<h2 id="mul">Multiplying like at school</h2>
+<p>To multiply 47 by 85 on paper, you never need more than the table of single digits. You multiply digit by digit and add the results in the right columns.</p>
+<p>The game does the same with digits that go from 0 to 15. Two such digits make one byte. The table has 16 rows of 16 products, so it fits in 256 bytes. The two digits, put side by side, are the position in the table.</p>
+<div class="lab"><b>One multiplication, four lookups</b>
+<canvas id="m" width="760" height="370" style="width:100%"></canvas>
+<div class="row"><label>First number <input type="range" id="x" min="0" max="127" value="93"></label><label>Second number <input type="range" id="y" min="0" max="127" value="58"></label></div>
+<p class="cap" id="mt"></p></div>
+<p>To bring the right digits together, the code uses <code>RLD</code>. This rare instruction moves half bytes between a register and memory, and was meant for decimal numbers. Here, each use hands over the next position in the table.</p>
+<pre><code>8F71  RLD              <i>; A = the two high digits</i>
+8F73  LD L,(HL)        <i>; the two low digits</i>
+8F74  LD H,$E9         <i>; the table</i>
+8F76  LD E,(HL)        <i>; low digit x low digit</i>
+8F77  LD L,A
+8F78  LD D,(HL)        <i>; high digit x high digit</i></code></pre>
+<p>The numbers run from -127 to 127 and stand for fractions between -1 and 1, so the result is divided by 128 and rounded. In a test with over 4,000 pairs, it was always the correctly rounded value. A multiplication takes 292 to 351 cycles.</p>
+<h2 id="log">Dividing by subtracting</h2>
+<p>A point twice as far away appears twice as close to the centre. So the screen position is the sideways position divided by the distance. That's needed twice for every point, on every picture.</p>
+<p>Logarithms turn this into something easy. The base-2 logarithm of a number says how many times you must double 1 to reach it: 3 for 8, 4 for 16, and about 3.32 for 10. <b>Dividing two numbers is the same as subtracting their logarithms.</b> For example 16 / 8: 4 - 3 = 1, and doubling once gives 2.</p>
+<div class="lab"><b>A point seen from the cockpit</b>
+<canvas id="l" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><label>Sideways <input type="range" id="u" min="-900" max="900" value="420"></label><label>Distance <input type="range" id="z" min="100" max="2560" value="1200"></label></div>
+<p class="cap" id="lt"></p></div>
+<p>The table has logarithms for 1 to 255 only. A larger number is halved until it fits, and each halving adds 1 to the logarithm. That's the high byte of the value, so counting is enough. A second table of 256 bytes leads back from the logarithm to the number.</p>
+<p>The distance is the same for left-right and up-down. So its logarithm is looked up once and used twice. The first coordinate takes about 480 cycles, the second about 305.</p>
+<h2>Good enough</h2>
+<p>I compared 16,000 results with the exact ones, for points inside the window. The average error was 0.4 pixels, the largest 1.4, and over 99% were within one pixel. The eye doesn't notice, because everything moves anyway.</p>
+<p>The special case zero has no logarithm. The table simply has a very negative number there (-4096), so the answer always comes out as 0. No test is needed.</p>
+<h2>A cheaper direction</h2>
+<p>There is a third method in the program, for larger numbers: shift and add, one bit at a time. It takes 380 to 505 cycles. So the author had three tools and picked one for each job.</p>
+<footer>Multiplication <code>$8F5C</code>, table <code>$E900</code>. Division <code>$900C</code> and <code>$9037</code>, logarithms <code>$E400</code> and <code>$E500</code>, way back <code>$E600</code>. Shift and add <code>$8FA4</code>. Sine table <code>$EA00</code>. The JavaScript division uses the game's tables and gave the same answers as the original in 1,500 random tests.</footer>
+</main>
+<script>
+const m=$('#m').getContext('2d'),l=$('#l').getContext('2d'),mono='16px ui-monospace,monospace';
+function mul(){const x=+$('#x').value,y=+$('#y').value,a=x>>4,b=x&15,e=y>>4,f=y&15,Q=[[a,e,256,COL.y],[a,f,16,COL.c],[b,e,16,COL.g],[b,f,1,COL.r]];
+ m.fillStyle='#15171c';m.fillRect(0,0,760,370);const X=44,Y=44,s=19;text(m,'The table of 256 products',X,28,COL.dim);
+ for(let r=0;r<16;r++)for(let c=0;c<16;c++){const v=r*c;m.fillStyle=`rgb(${30+v*.35},${32+v*.35},${42+v*.5})`;m.fillRect(X+c*s,Y+r*s,s-1,s-1);}
+ for(const [r,c,,k] of Q){m.strokeStyle=k;m.lineWidth=3;m.strokeRect(X+c*s-1,Y+r*s-1,s+1,s+1);}
+ text(m,`${x} = ${a} x 16 + ${b}`,400,60,'#eee',mono);text(m,`${y} = ${e} x 16 + ${f}`,400,86,'#eee',mono);
+ Q.forEach(([r,c,w,k],i)=>{text(m,`${r} x ${c} = ${r*c}`,400,128+i*30,k,mono);text(m,w>1?`x ${w}`:'',540,128+i*30,'#888',mono);text(m,r*c*w,720,128+i*30,k,mono,'right');});
+ m.strokeStyle='#666';m.lineWidth=1;m.beginPath();m.moveTo(400,234);m.lineTo(724,234);m.stroke();text(m,'sum',400,260,'#eee',mono);text(m,x*y,720,260,'#fff',mono,'right');
+ text(m,'divided by 128',400,294,'#888',mono);text(m,Math.floor((x*y+64)/128),720,294,'#fff',mono,'right');
+ $('#mt').textContent=`As fractions: ${(x/128).toFixed(2)} x ${(y/128).toFixed(2)} = ${(x*y/16384).toFixed(2)}.`;}
+function lg(){const x=+$('#u').value,z=+$('#z').value,r=logDiv(x,z),ex=x*256/z,sx=v=>60+v*.27,ax=Math.abs(x),A=ax?log2(ax)/256:null,B=log2(z)/256;
+ l.fillStyle='#15171c';l.fillRect(0,0,760,400);text(l,'From above',40,28,COL.dim);
+ const ox=190,oy=370,k=.115,px=ox+x*k,py=oy-z*k;l.strokeStyle='#445';l.lineWidth=1;l.beginPath();l.moveTo(ox,oy);l.lineTo(ox-150,oy-300);l.moveTo(ox,oy);l.lineTo(ox+150,oy-300);l.stroke();
+ const wy=oy-90,hw=45;l.strokeStyle='#888';l.lineWidth=3;l.beginPath();l.moveTo(ox-hw,wy);l.lineTo(ox+hw,wy);l.stroke();text(l,'window',ox+hw+10,wy+4,'#888','13px system-ui,sans-serif');
+ l.strokeStyle=COL.y;l.lineWidth=1.5;l.beginPath();l.moveTo(ox,oy);l.lineTo(px,py);l.stroke();l.fillStyle=COL.y;l.beginPath();l.arc(px,py,7,0,7);l.fill();l.fillStyle='#eee';l.fillRect(ox-6,oy-4,12,10);
+ const X=390;[['log of '+ax,A===null?'none (-16)':A.toFixed(3),COL.y],['minus log of '+z,B.toFixed(3),COL.c],['plus 8 (that is, times 256)','8.000','#999'],['difference',A===null?'below 0':(A-B+8).toFixed(3),'#fff'],['back to a number',Math.abs(r),COL.g]].forEach(([a,b,k],i)=>{const y=74+i*36+(i>2?14:0);text(l,a,X,y,k);text(l,b,720,y,k,mono,'right');});
+ l.strokeStyle='#666';l.beginPath();l.moveTo(X,160);l.lineTo(724,160);l.stroke();
+ text(l,'exact',X,300,'#888');text(l,Math.abs(ex).toFixed(2),720,300,'#888',mono,'right');text(l,'On the screen',X,340,COL.dim);l.strokeStyle='#888';l.strokeRect(X,352,330,20);if(Math.abs(r)<128){l.fillStyle=COL.y;l.fillRect(X+165+r*330/256-3,354,6,16);}
+ $('#lt').textContent=Math.abs(r)<128?`The point is drawn ${Math.abs(r)} pixels ${r<0?'left':'right'} of the centre.`:'The point is outside the window.';}
+$('#x').oninput=$('#y').oninput=mul;$('#u').oninput=$('#z').oninput=lg;mul();lg();
+</script></html>

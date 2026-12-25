@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Colours that arrive early</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Colours that arrive early</h1>
+<p class="lead">The scenery moves in steps of two pixels. Its colours can only move in steps of eight. The artist hid the difference.</p>
+<h2>The problem</h2>
+<p>On the Spectrum, colour is stored for blocks of 8 by 8 pixels: one ink and one paper colour. Pixels can be moved by any amount, but a colour block cannot sit halfway. Where two colours meet, one of them must be in the wrong place most of the time.</p>
+<p>The simple way out is to use a single colour for everything that scrolls. Green Beret has cyan sky, green trucks, grey stone and red brick, and it scrolls smoothly.</p>
+<h2>The rule</h2>
+<p>The game moves all colour blocks <b>just before</b> the pixels need them. The colours of a new part run ahead by up to eight pixels, and the pixels catch up. So the new colours always fall on the <b>last tile of the old part</b>, and never the other way around.</p>
+<p>That gives the artist a simple rule: end a part with a solid black column. If ink is black in both parts, black stays black whatever the paper colour does. Look for the dark post at the end of a wall or a container.</p>
+<div class="lab"><b>Scroll the first stage</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="x" min="0" max="1680" step="2" value="560"></label></div>
+<div class="row"><label>Colours <select id="k"><option value="early">early, as in the game</option><option value="late">late</option></select></label><label><input type="checkbox" id="b" checked> Mark wrong pixels</label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real scenery, decoded by this page. Pink pixels have a colour that belongs to the neighbour. The bars count them along the whole stage at this moment of the step.</p></div>
+<h2>How well it works</h2>
+<p>The four stages have 355 places where the colour changes between two neighbouring tiles. I calculated which pixels turn out wrong when the colours are six pixels ahead. At <b>194</b> of the 355 there is no wrong pixel at all.</p>
+<p>In the first stage an average screen has 15 wrong pixels, out of more than 14,000 in the scrolling part. If the same colours came six pixels late instead, it would be 237. So the drawings really are made for this direction. It also helps that you can never walk back: the screen only scrolls one way.</p>
+<h2>Moving the colours</h2>
+<p>Every fourth update the game copies eight rows of colour bytes one place to the left, 27 bytes per row, and adds one new byte from the script on the right. This happens at the top of a TV picture, before the beam reaches the first row.</p>
+<footer>Colour move <code>$AAFF</code>, row list <code>$B7F2</code>, new colours at <code>$5B27</code>. The lead was checked against the running game: 0, 2, 4 or 6 pixels right after each repaint, in 120 samples.</footer>
+<script src="js/scenery.js"></script>
+</main>
+<script>
+const c=$('#c').getContext('2d'),C=wholeStage(),Z=3,V=28;
+const px=(k,r,x,y)=>row(k,r,y)>>(7-x)&1,cc=(a,b)=>{const v=b?a&7:a>>3&7;return v?v|a&64:0;};
+// wrong pixels at each column border for lag d
+function err(i,d,late){let e=0;const k=C[i],p=C[i-1];if(!p||!k)return 0;for(let r=0;r<8;r++)if(k.a[r]!==p.a[r])for(let y=0;y<8;y++)for(let x=0;x<d;x++){const t=late?k:p,q=late?x:7-x,b=px(t,r,q,y);if(cc(k.a[r],b)!==cc(p.a[r],b))e++;}return e;}
+function draw(){const s=+$('#x').value,late=$('#k').value==='late',mark=$('#b').checked;c.fillStyle='#15171c';c.fillRect(0,0,760,330);
+ // attribute position: early = rounded up, late = rounded down
+ const o=s%8,ac=late?Math.floor(s/8):Math.ceil(s/8),lead=ac*8-s,X=44;c.save();c.beginPath();c.rect(X,16,V*8*Z,64*Z);c.clip();let wrong=0;
+ for(let i=0;i<=V;i++){const n=Math.floor(s/8)+i,k=C[n];if(!k)continue;const x=i*8-o;for(let r=0;r<8;r++){for(const [a,b] of[[0,o],[o,8]]){if(b<=a)continue;const cell=Math.floor((x+a)/8),q=C[ac+cell]||k,at=q.a[r];if(x+b<=0||x+a>=V*8)continue;tile(c,k,r,X+x*Z,16+r*8*Z,Z,at,a,b);
+   if(at!==k.a[r])for(let y=0;y<8;y++)for(let j=a;j<b;j++){const v=px(k,r,j,y);if(cc(at,v)!==cc(k.a[r],v)){wrong++;if(mark){c.fillStyle='#ff2bd6';c.fillRect(X+(x+j)*Z,16+(r*8+y)*Z,Z,Z);}}}}}}
+ c.restore();const d=Math.abs(lead);c.fillStyle='#1b1d24';c.fillRect(44,228,672,72);if(d)for(let i=1;i<C.length;i++){const e=err(i,d,late);if(e){c.fillStyle=late?COL.r:COL.g;c.fillRect(44+i*2.8,300-Math.min(72,e*.35),2.8,Math.min(72,e*.35));}}
+ c.strokeStyle='#fff';c.strokeRect(44+s/8*2.8,228,V*2.8,72);text(c,'wrong pixels at each column of the stage',44,320,'#999','13px system-ui,sans-serif');
+ $('#t').textContent=`Colours are ${d} pixels ${d?(late?'late':'early'):'off: exactly in place'}. Wrong pixels on screen: ${wrong}.`;}
+for(const i of['#k','#b'])$(i).onchange=draw;$('#x').oninput=()=>{pl.pause();draw();};let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a<90)return;a=0;$('#x').value=(+$('#x').value+2)%1680;draw();});draw();
+</script></html>

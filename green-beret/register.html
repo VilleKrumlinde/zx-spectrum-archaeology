@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A flag in the refresh register</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>A flag in the refresh register</h1>
+<p class="lead">The Z80 has a register meant for memory chips. This game keeps its two most important yes-or-no answers there.</p>
+<h2>What R is for</h2>
+<p>Dynamic memory forgets its contents unless it is read all the time. The Z80 helps by counting through addresses in a register called <b>R</b>. It goes up with every instruction. Programs normally leave it alone, or use it as a poor source of random numbers.</p>
+<p>But only the lower seven bits count. The top bit, bit 7, stays as the program set it. That makes it a safe place for one yes or no.</p>
+<h2>First use: has the TV picture ended?</h2>
+<p>The interrupt runs once per TV picture. In this game it does almost nothing: it puts <code>$FF</code> into R. The main program makes sound, one speaker click after another, and must stop the moment the interrupt has come. So the sound loop keeps asking:</p>
+<pre><code>AADA  LD A,R           <i>; bit 7 also sets the "minus" flag</i>
+AADC  RET M            <i>; minus: the picture ended, stop</i>
+AADD  DJNZ $AADA       <i>; else keep the pause before the next click</i></code></pre>
+<p>The check changes no memory and needs no comparison. <code>LD A,R</code> is 2 bytes and 9 cycles. Loading a flag from memory and testing it would take 4 bytes and 17 cycles.</p>
+<div class="lab"><b>Sound until the picture ends</b>
+<canvas id="c" width="760" height="300" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Pitch <input type="range" id="h" min="1" max="8" value="4"></label><label>Game work <input type="range" id="g" min="5" max="80" value="40"></label></div>
+<p class="cap">The seven yellow bits count, the red one waits. The wave is the speaker. It is cut off by the interrupt, wherever it happens to be. The counting is much slower here than in the game.</p></div>
+<h2 id="sound">Sound in the time that is left</h2>
+<p>Most of this loop's time would otherwise be spent waiting. The game waits twice per update, and both times it plays the current effect. In my run the two slots together covered <b>35 percent</b> of all time. An effect is just a list of 5 to 12 bytes. Each slot plays one byte: even numbers are tones, odd ones are noise.</p>
+<p>There are eight effects, numbered 1 to 8, and the number is also the priority. A new effect only replaces one with the same or a lower number.</p>
+<h2>Second use: did the screen move?</h2>
+<p>Once the interrupt has come, the flag has done its job. So the game puts another answer into the same bit: <b>did the scenery move in this update?</b> Enemies, shots, mines and floors all need to know, because they must shift along with it. Each asks with the same two instructions.</p>
+<p>I found 23 places that read R. Five are in the sound loops, and the other 18 ask about scrolling. None of them use it for random numbers.</p>
+<h2>What could go wrong</h2>
+<p>If the game logic ever ran past the end of a TV picture, the interrupt would set the bit, and everything would think the screen had moved. I compared the bit with the real answer at the end of the logic in 3,553 updates. It was right every time.</p>
+<footer>Interrupt <code>$A2F6</code>. Sound loops <code>$AA9B</code> to <code>$AAFE</code>, effect list <code>$5BDF</code>. The scroll flag is loaded into R at <code>$A384</code> and <code>$A3C9</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=300;let t=0,R=0,ph=0,lev=0,wave=[],stop=false;
+function step(){const work=+$('#g').value/100*N,per=2+(9-+$('#h').value)*2;if(t===0){R=0;wave=[];lev=0;ph=0;}
+ R=R&128|(R+1&127);if(t<work)wave.push(-1);else{if(++ph>=per){ph=0;lev^=1;}wave.push(lev);}t++;if(t>=N){R=255;t=0;stop=true;}}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,300);text(c,'Register R',20,30,COL.dim);
+ for(let b=7;b>=0;b--){const v=R>>b&1,x=20+(7-b)*46;c.fillStyle=v?(b===7?COL.r:COL.y):'#262932';c.fillRect(x,42,42,42);text(c,String(v),x+21,70,v?'#000':'#888','20px ui-monospace,monospace','center');text(c,String(b),x+21,100,'#888','12px system-ui,sans-serif','center');}
+ text(c,R&128?'minus: stop!':'plus: go on',410,70,R&128?COL.r:COL.g,'20px system-ui,sans-serif');
+ const x0=20,w=720,y=240;text(c,'game work',x0,140,COL.c,'13px system-ui,sans-serif');text(c,'interrupt',x0+w,140,COL.r,'13px system-ui,sans-serif','right');
+ c.fillStyle=COL.r;c.fillRect(x0+w-2,150,2,110);let i=0;for(;i<wave.length&&wave[i]<0;i++);c.fillStyle='rgba(34,184,207,.35)';c.fillRect(x0,160,i/N*w,80);
+ c.strokeStyle=COL.y;c.lineWidth=2;c.beginPath();for(let k=i;k<wave.length;k++){const px=x0+k/N*w,py=wave[k]?165:y-5;k===i?c.moveTo(px,py):c.lineTo(px,py);c.lineTo(px+w/N,py);}c.stroke();c.lineWidth=1;text(c,'one TV picture',x0,284,'#888','13px system-ui,sans-serif');}
+let hold=0;player($('#p'),dt=>{if(stop){hold+=dt;if(hold<700)return;hold=0;stop=false;}for(let k=0;k<Math.max(1,dt/16);k++)if(!stop)step();draw();});$('#h').oninput=$('#g').oninput=()=>{t=0;stop=false;step();draw();};for(let k=0;k<200;k++)step();draw();
+</script></html>

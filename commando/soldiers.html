@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Soldiers</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Soldiers without masks, blinks or stains</h1>
+<p class="lead">Up to ten enemies run around on a screen that is always visible. There is no hidden copy to prepare the picture in.</p>
+<h2>Erase and draw in one stroke</h2>
+<p>To move a figure, you remove it from its old place and draw it in the new one. If you do one after the other, there is a moment with no figure at all. The TV often catches that moment, and the figure flickers.</p>
+<p>Commando reads the old picture and the new picture at the same time. For each byte on the screen it removes the old pixels, adds the new ones, and writes the result once. Every byte goes straight from the old state to the new one.</p>
+<div class="lab"><b>One step to the right, in slow motion</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Bytes written <input type="range" id="s" min="0" max="120" value="40"></label></div>
+<p class="cap" id="t"></p></div>
+<pre><code>99FD  LD A,(DE)        <i>; the screen</i>
+99FE  CPL
+99FF  OR C             <i>; C = old picture</i>
+9A00  CPL              <i>; result: screen AND NOT old</i>
+9A01  OR (HL)          <i>; add the new picture</i>
+9A02  LD (DE),A        <i>; one write</i></code></pre>
+<p>The old picture is popped from the stack, the new one is read through <code>HL</code>. Lines where only one of them exists are handled by two simpler loops above and below. If the figure crosses into the next byte, another version of the loop is used, with the two pictures shifted by one byte.</p>
+<p>I logged 34,994 moves. In 93 percent, no screen byte was written more than once. The rest were figures cut off by the edge of the playfield, which are erased and drawn separately.</p>
+<p>There is no outline mask, so the background shows through gaps in a figure. And a figure erases scenery under it. Both are accepted: the ground is plain, and the <a href="scroll.html#refresh">scenery is redrawn</a> on the next update anyway.</p>
+<h2 id="seats">Explosions in the empty seats</h2>
+<p>A screen byte holds eight pixels, and shifting a picture inside it is slow. So every figure is stored four times, each two pixels further to the right. Four copies of 60 bytes fill one 256-byte page neatly, and the page number is the picture number.</p>
+<div class="lab"><b>Two pages from memory</b>
+<canvas id="q" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p2"></button></div>
+<p class="cap">Top: a soldier walking right. Bottom: the grenade thrower. The marked place is the one in use.</p></div>
+<p>Look closely at the walking soldier. The four copies are not just shifted: his legs are in a different position in each. Going sideways, he always steps through the four places in order. So moving him also animates him, with no animation code. (Ghosts 'n Goblins, a year later, builds <a href="../ghosts-n-goblins/walk.html">Arthur's walk</a> on this.)</p>
+<p>The lower page is stranger. The thrower was drawn for the first place only. An enemy who wants to throw waits until he is at such a position. The other three places would be wasted, so they hold the three stages of an explosion. An explosion always starts at the edge of a screen byte, so it needs no shifted copies, and "place 1, 2, 3" becomes "early, middle, late".</p>
+<p>I checked this over 32,000 TV frames: 5,071 drawings of a thrower, all in the first place, and 1,948 of an explosion, all in the other three.</p>
+<h2 id="colour">Colour with an owner</h2>
+<p>Each 8 by 8 cell of the screen has one paper colour and one ink colour. If a red figure sets the ink of every cell it touches, the palm behind it turns red too.</p>
+<p>The empty ground is yellow paper with <b>blue</b> ink. You can't see the blue, because the ground has no pixels. It means: this cell belongs to nobody. A figure may change a cell's ink only if it is blue, and turns it back to blue when it leaves. Cells with any other ink belong to the scenery and are left alone.</p>
+<div class="lab"><b>Walk past a palm</b>
+<canvas id="k" width="760" height="300" style="width:100%"></canvas>
+<div class="row"><label>Position <input type="range" id="x" min="0" max="64" value="26"></label><label><input type="checkbox" id="o" checked> Respect the owner</label></div>
+<p class="cap" id="kt"></p></div>
+<p>The best part is that ordinary enemies <b>are</b> blue. Their colour is already there, so they skip the colour code completely. Of 88,256 figures drawn in my runs, only 13,880 needed it: you, in black, a few special soldiers, and explosions. In all 19,205 colour changes made for figures, one side was always the free blue.</p>
+<footer>Figure painter <code>$9922</code>, both in place <code>$99FB</code>, one byte left or right <code>$9A95</code>/<code>$9B10</code>, old only <code>$9E98</code>, new only <code>$9EDF</code>. Pictures <code>$A000</code> to <code>$BFFF</code>. Colour check <code>$8122</code>.</footer>
+</main>
+<script>
+const walk=unb64(CM.walk),boom=unb64(CM.boom),slot=(a,k)=>a.slice(k*60,k*60+60),px=(a,x,y)=>a[y*3+(x>>3)]>>(7-(x&7))&1;
+const leaves=unb64(CM.obj.leaves.g),trunk=unb64(CM.obj.trunk.g);
+const c=$('#c').getContext('2d'),A=slot(walk,0),B=slot(walk,1);
+// order in which the game visits the bytes: left to right, then right to left
+const ord=[];for(let y=0;y<20;y++)for(let i=0;i<3;i++)ord.push(y*3+(y&1?2-i:i));
+function draw(){const n=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,330);const two=A.slice(),one=A.slice();
+ for(let i=0;i<n;i++){if(i<60){two[ord[i]]=0;one[ord[i]]=B[ord[i]];}else two[ord[i-60]]=B[ord[i-60]];}
+ let m2=0,m1=0;[[two,30,'Erase, then draw'],[one,410,'Old and new together']].forEach(([d,x0,t],k)=>{text(c,t,x0,26,COL.dim);
+  for(let y=0;y<20;y++)for(let x=0;x<24;x++){c.fillStyle=px(d,x,y)?(px(B,x,y)&&!px(A,x,y)?COL.y:'#eee'):'#22252d';c.fillRect(x0+x*13,46+y*13,12,12);}
+  const i=n-1,j=k?i:i%60;if(i>=0&&(k===0||i<60)){const o=ord[j];c.strokeStyle=COL.r;c.lineWidth=3;c.strokeRect(x0+o%3*104,46+(o/3|0)*13,103,12);}});
+ let sum=0;for(let b=0;b<60;b++)if(two[b]===0&&(A[b]||B[b]))sum++;
+ $('#t').textContent=`Left: ${sum} of 60 bytes are blank right now. Right: ${Math.min(n,60)} of 60 done, none blank on the way.`;}
+$('#s').oninput=()=>{pl.pause();draw();};let tt=0;const pl=player($('#p'),dt=>{tt+=dt;if(tt<60)return;tt=0;$('#s').value=(+$('#s').value+1)%121;draw();},false);draw();
+const q=$('#q').getContext('2d');let pos=0,ph=0;
+function pages(){q.fillStyle='#15171c';q.fillRect(0,0,760,330);const sp=(a,k,x,y,s,col)=>{q.fillStyle=col;for(let j=0;j<20;j++)for(let i=0;i<24;i++)if(px(slot(a,k),i,j))q.fillRect(x+i*s,y+j*s,s,s);};
+ for(let k=0;k<4;k++){const w=k===pos%4,b=ph<4?0:1+(ph-4>>1);text(q,'place '+k,20+k*110,18,COL.dim,'13px system-ui,sans-serif');q.strokeStyle=w?COL.y:'#333';q.lineWidth=2;q.strokeRect(14+k*110,26,104,130);sp(walk,k,20+k*110,46,4,w?'#fff':'#888');
+  const u=k===b;q.strokeStyle=u?COL.y:'#333';q.strokeRect(14+k*110,178,104,130);sp(boom,k,20+k*110,198,4,u?'#fff':'#888');}
+ q.fillStyle='#cdcd00';q.fillRect(480,26,264,130);q.fillRect(480,178,264,130);const X=pos*2;sp(walk,pos%4,480+(X>>3)*24,60,3,'#0000cd');sp(boom,ph<4?0:1+(ph-4>>1),580,210,3,ph<4?'#0000cd':'#fff');}
+let t2=0;player($('#p2'),dt=>{t2+=dt;if(t2<140)return;t2=0;pos=(pos+1)%32;ph=(ph+1)%10;pages();});pages();
+const k=$('#k').getContext('2d');
+function pal(){const X=+$('#x').value,own=$('#o').checked,ink=Array(14*4).fill(1);const cells=(x,y,w,h,f)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(x+i<14)f(y+j,x+i);};
+ cells(6,0,3,2,(r,q)=>ink[r*14+q]=4);cells(7,2,1,2,(r,q)=>ink[r*14+q]=4);const cx=X>>3;let ch=0;cells(cx,1,3,3,(r,q)=>{if(!own||ink[r*14+q]===1){ink[r*14+q]=2;ch++;}});
+ const cc={1:'#0000cd',2:'#cd0000',4:'#00a000'},s=6;k.fillStyle='#15171c';k.fillRect(0,0,760,300);k.fillStyle='#cdcd00';k.fillRect(20,14,14*8*s,32*s);
+ for(let y=0;y<32;y++)for(let x=0;x<112;x++){let on=0;if(x>=48&&x<72&&y<16)on|=leaves[y*3+(x-48>>3)]>>(7-(x&7))&1;if(x>=56&&x<64&&y>=14&&y<32)on|=trunk[Math.min(23,y-10)]>>(7-(x&7))&1;const sx=x-cx*8,sy=y-11;if(sx>=0&&sx<24&&sy>=0&&sy<20)on|=px(slot(walk,(X&7)>>1),sx,sy);if(on){k.fillStyle=cc[ink[(y>>3)*14+(x>>3)]];k.fillRect(20+x*s,14+y*s,s,s);}}
+ for(let r=0;r<4;r++)for(let q=0;q<14;q++){k.strokeStyle='rgba(0,0,0,.18)';k.lineWidth=1;k.strokeRect(20+q*48,14+r*48,48,48);const v=ink[r*14+q];k.fillStyle=v===1?'#333a55':cc[v];k.fillRect(20+q*48,222+r*17,46,15);}
+ text(k,'ink per cell',757,282,COL.dim,'12px system-ui,sans-serif','right');$('#kt').textContent=own?'Ink per cell is shown below. The figure took '+ch+' free cells. Where it crosses the palm, the palm keeps its colour and the figure turns green.':'The figure takes every cell it touches, and the palm changes colour.';}
+$('#x').oninput=$('#o').onchange=pal;pal();
+</script></html>

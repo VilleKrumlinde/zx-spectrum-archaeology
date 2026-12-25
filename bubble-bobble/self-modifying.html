@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A program that keeps rewriting itself | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>A program that keeps rewriting itself</h1>
+<p class="lead">Self-modifying code was common in the 1980s. Here it is a whole toolkit, and it saves both time and memory.</p>
+<h2>1. The instruction is the variable</h2>
+<p>Reading a variable from memory takes 13 T-states (<code>LD A,(nn)</code>). Reading a constant takes 7 (<code>LD A,n</code>). So the game stores the variable <em>as</em> the constant. The sprite eraser does this with its edge masks, writing eight of them into the loop before it starts.</p>
+<h2>2. Run once per tick, in three instructions</h2>
+<p>The main loop spins freely, but some jobs should run only when the clock has moved. The comparison remembers the last tick inside itself:</p>
+<pre><code>$9E53  LD A,(tick)
+       CP last_seen        <i>; operand holds the previous tick</i>
+       LD ($9E57),A        <i>; remember this one (flags survive)</i>
+       RET Z               <i>; same tick as before: nothing to do</i></code></pre>
+<h2>3. One byte, two drawing routines</h2>
+<figure class="lab" data-demo="patch"><figcaption class="cap">The item drawing loop at $A306. Replacing <code>OR (HL)</code> with <code>NOP</code> makes it overwrite the background instead of merging with it.</figcaption></figure>
+<h2>4. Doors that open and close</h2>
+<p>A <code>NOP</code> is left at a strategic place in a routine. Writing <code>RET</code> (<code>$C9</code>) over it makes the routine stop there. The sprite routine has one between erasing and drawing, at <code>$A5D9</code>. With the door open it moves a sprite. With it shut, the same routine only erases.</p>
+<h2>5. Three monsters, one brain</h2>
+<p>The same trick creates enemy personalities. The basic walker at <code>$B028</code> includes a hop at platform edges. Other enemy types patch those hops out, call the walker, and patch them back:</p>
+<pre><code>$AFF6  LD A,$C9            <i>; RET</i>
+       LD ($B20D),A        <i>; no hopping right</i>
+       LD ($B25D),A        <i>; no hopping left</i>
+       CALL walker
+       XOR A               <i>; NOP</i>
+       LD ($B20D),A        <i>; restore for the next enemy</i>
+       LD ($B25D),A</code></pre>
+<h2>6. Code written, used and thrown away</h2>
+<p>Before scrolling in a new level, the game writes 32 <code>LDI</code> instructions and a <code>RET</code> to <code>$9603</code>. Copying one 32 byte row this way takes 539 T-states including the call, against 667 for <code>LDIR</code>. Once the level is on screen, that memory is cleared and becomes the table of items on the floor.</p>
+<nav class="next" aria-label="Previous and next"><a href="frame-split.html">← Half and half</a><a href="level-packing.html">Tiny levels →</a></nav>
+<footer><strong>How we know.</strong> We recorded every executed instruction and every memory write over 1,200 frames of level 1. In that run 75 bytes inside 65 executed instructions were written to, and 8 of those instructions had the opcode itself replaced.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

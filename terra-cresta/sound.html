@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound in whatever time is left</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Sound in whatever time is left</h1>
+<p class="lead">The Spectrum has no sound chip. A tone exists only while the program flips a switch at the right moments.</p>
+<h2>Playing while you wait</h2>
+<p>An update of this game takes two TV pictures, about 140,000 processor cycles. Usually the work is done earlier, and the game has to wait for the next picture. It fills this wait with sound.</p>
+<p>The amount of free time is different every time. So the sound loop can't have a fixed length. It must stop at once when the next picture begins, or the game will slow down.</p>
+<div class="lab"><b>One second of play, 25 updates</b>
+<canvas id="c" width="760" height="260" style="width:100%"></canvas>
+<div class="row"><label>Work per update <input type="range" id="s" min="50" max="105" value="73"></label></div>
+<p id="t"></p>
+<p class="cap">Blue: game work. Yellow: sound. I measured 73 percent work on average. The other bars vary by chance, as they do in the game.</p></div>
+<h2>A flag inside the refresh counter</h2>
+<p>How does the loop know that a new picture has started? The interrupt could set a variable. But then the loop would have to load it and test it at each step, and that takes registers and time.</p>
+<p>The Z80 has a register called R. It counts by itself, so that the memory chips can be refreshed. But only seven of its eight bits count. <b>The top bit stays as you left it.</b> And reading R also sets the processor's "minus" flag from that very bit.</p>
+<pre><code>A8DB  PUSH AF          <i>; the whole interrupt routine</i>
+A8DC  LD A,$FF
+A8DE  LD R,A           <i>; raise the flag</i>
+A8E0  POP AF
+A8E1  RETI
+...
+A90E  LD A,R           <i>; is it up?</i>
+A910  RET M            <i>; yes: stop the sound here</i>
+A911  DJNZ $A90E       <i>; no: keep waiting for the next flip</i></code></pre>
+<p>The test is also the delay that makes the tone. So checking the time costs nothing. If the flag is already up when the game arrives, it skips the sound and starts the next update at once.</p>
+<p>In 6,022 updates the sound part ran 5,977 times. It had 27 percent of all time. The effects are therefore chopped 25 times a second, which gives them a rough buzz. The noise for explosions uses the same loop, with a random number put into its delay.</p>
+<h2 id="music">Notes that end from the outside</h2>
+<p>The tunes before a game and between lives work the other way round. Nothing moves, so the music may use all the time. Two tones play together from one loop. It has two counters, and each flips the speaker when it runs out.</p>
+<p>This loop has <b>no exit</b>. There is no test for the end of the note anywhere in it. A test would take time in every round, and make high notes less accurate. Instead the interrupt counts down the note's length, 50 times a second. At zero, it does this:</p>
+<pre><code>81E7  DEC L            <i>; one TV picture less</i>
+81E8  JR NZ,$81EB
+81EA  POP AF           <i>; time up: drop the address in the loop</i>
+81EB  POP AF
+81EC  EI
+81ED  RETI             <i>; return to whoever called the loop</i></code></pre>
+<p>Normally an interrupt goes back to where the program was interrupted. That address lies on the stack. With one extra <code>POP</code> it is gone, and the next address below is the one the loop would have returned to if it could.</p>
+<p>Drums go one step further. When a drum beat is due, the interrupt returns into one of four noise loops, which are endless too. It also redirects the interrupt vector. The <b>next</b> interrupt lands in a routine that drops the noise loop, restores all registers and continues the melody. So a drum beat lasts exactly one TV picture.</p>
+<h2>Music under the landscape</h2>
+<p>The music player and the tunes take 1,800 bytes, and they run at the same address as the landscape buffer. During play they are parked in a low area of memory that the Spectrum's own BASIC would use. For a tune, a short loop swaps the two areas byte by byte, plays, and swaps them back. This way the picture survives the music, and the music survives the game.</p>
+<footer>Interrupt during play <code>$A8DA</code>, sound loop <code>$A90A</code> and <code>$A91F</code>. Tone loop <code>$8197</code>, music interrupt <code>$81CD</code>, drums <code>$81EF</code>, <code>$822C</code> and <code>$823A</code>, swapping <code>$B34B</code> between <code>$8000</code> and <code>$5B00</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),J=[];for(let i=0,r=7;i<25;i++){r=r*37%101;J.push((r-50)/50*9);}
+function draw(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,260);text(c,'next picture',8,34,COL.dim,'13px system-ui,sans-serif');let tot=0,skip=0;
+ J.forEach((j,i)=>{const w=Math.max(20,s+j),x=30+i*28.6,h=190,b=230;const over=w>=100,p=Math.min(w,100)/100*h;tot+=over?0:100-w;skip+=over;
+  c.fillStyle=COL.c;c.fillRect(x,b-p,22,p);if(!over){c.fillStyle=COL.y;c.fillRect(x,b-h,22,h-p);}else{c.fillStyle=COL.r;c.fillRect(x,b-h-6,22,6);}});
+ c.strokeStyle='#eee';c.setLineDash&&c.setLineDash([5,5]);c.beginPath();c.moveTo(20,40);c.lineTo(745,40);c.stroke();c.setLineDash&&c.setLineDash([]);text(c,'time',30,250,COL.dim,'13px system-ui,sans-serif');
+ $('#t').textContent=`Sound gets ${Math.round(tot/25)} percent of the time.`+(skip?` ${skip} updates are late (red) and stay silent.`:' No update is late.');}
+$('#s').oninput=draw;draw();
+</script></html>

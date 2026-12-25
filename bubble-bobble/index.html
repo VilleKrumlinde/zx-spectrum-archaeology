@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubble Bobble, excavated</title>
+<meta name="description" content="The cleverest programming techniques in the ZX Spectrum version of Bubble Bobble, found by reading and running its machine code.">
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>How do you fit an arcade game into 48K?</h1>
+<p class="lead">In 1987, Mike Follin of Software Creations brought Bubble Bobble to the ZX Spectrum, a computer with a 3.5 MHz processor, no sprites, no scrolling and no way to see where the TV beam is. We took the finished program apart to learn how.</p>
+<figure class="lab" data-demo="world" data-hero data-level="9"><figcaption class="cap">Level 9, rebuilt from the game's own data. The bubbles follow air currents stored in the level. Click one to pop it.</figcaption></figure>
+<h2>The ten cleverest techniques</h2>
+<p>Ranked by how much they achieve for how little. Each links to a closer look with something to play with.</p>
+<ol class="top">
+<li><h2>One byte that runs the world</h2><p>Each character cell has one byte holding wall, air current and bubble number. That byte drives platform collisions, bubble drift, bubble riding and chain pops, with no search through a list of objects.</p><p class="more"><a href="world-map.html">Pop some bubbles</a></p></li>
+<li><h2>Dodging a TV beam it cannot see</h2><p>The Spectrum cannot tell a program where the TV beam is. The game keeps a running guess, adding a fixed cost for each drawing job, and postpones any sprite the beam is about to cross.</p><p class="more"><a href="beam.html">Replay recorded frames</a></p></li>
+<li><h2>Animation for free</h2><p>Smooth movement needs several shifted copies of every sprite. The artists drew a different walking pose in each copy, so the walk cycle costs no memory and no code.</p><p class="more"><a href="walk-cycle.html">Walk the characters</a></p></li>
+<li><h2>Half the game on every other frame</h2><p>Sprites and bubbles together cost more than one TV frame. The game draws sprites on odd frames and bubbles on even ones, so each group runs at a steady 25 updates per second.</p><p class="more"><a href="frame-split.html">See the time budget</a></p></li>
+<li><h2>A program that keeps rewriting itself</h2><p>Variables live inside instructions, routines grow and lose exits, and one changed byte turns a transparent drawing routine into an opaque one. We counted 65 instructions being rewritten during 24 seconds of play.</p><p class="more"><a href="self-modifying.html">Patch the code yourself</a></p></li>
+<li><h2>Eighty levels in six kilobytes</h2><p>A platform layout is one bit per cell, and 51 of the 81 are mirrored so only half is stored. Air currents are a handful of rectangles, and 16 levels simply borrow another level's currents.</p><p class="more"><a href="level-packing.html">Unpack a level</a></p></li>
+<li><h2>Fire is a colour, water is a colour</h2><p>Fire and water are not in any list of dangerous objects. The game looks at the colour of the cells a character is standing on: bright red ink burns enemies, and cyan paper sweeps them away.</p><p class="more"><a href="colour-collision.html">Release some water</a></p></li>
+<li><h2>Drawing as few bytes as possible</h2><p>Sprites are read with the stack pointer, erasers sweep in a zig-zag, and bubbles carry a blank border that wipes away their own trail so they rarely need erasing.</p><p class="more"><a href="drawing.html">Race the two copy orders</a></p></li>
+<li><h2>Clipping by drawing into ROM</h2><p>Sprites enter from above the screen and fall off the bottom, but the drawing code never checks. Its row table points off-screen rows at the ROM, where writes do nothing.</p><p class="more"><a href="rom-clipping.html">Slide a sprite off the screen</a></p></li>
+<li><h2>A jump is 32 numbers</h2><p>There is no gravity. A jump is a list of 32 vertical steps, the second half of the list is what makes platforms solid, and the same numbers shape the jump sound.</p><p class="more"><a href="jump-table.html">Step through a jump</a></p></li>
+</ol>
+<h2>Smaller finds</h2>
+<dl>
+<dt>Stars that twinkle by colour</dt><dd>The title screen plots its stars once. After that it only changes random colour cells. A star given black ink disappears without its pixels being touched.</dd><dt>Two bytes per item</dt><dd>Position, type and age of an item on the floor are packed into two bytes. Items sit on a coarse grid, so the spare low bits hold the rest.</dd><dt>Work as a sound effect</dt><dd>The pop is made by moving the speaker, adding up the score, and moving it back. The arithmetic is the delay.</dd><dt>Scores that never divide</dt><dd>Scores are stored in decimal, one digit per half byte, and added with the processor's <code>DAA</code> instruction. Printing needs no conversion.</dd>
+</dl>
+<h2>A crack in the pottery</h2>
+<p>One image of the first enemy, facing right, has a stray black line across it. The culprit is a single zero byte at <code>$5C60</code>. That address is also where the Spectrum's ROM keeps the top half of a system variable called X-PTR, which its routines regularly reset to zero. Most likely the ROM ran once more after the graphics had loaded and chipped the sprite. We cannot tell from this copy whether the original tape had the same flaw. You can see it in image 2 of the enemy in the <a href="walk-cycle.html">walk cycle demo</a>.</p>
+<h2>What carries over</h2>
+<p>The same idea keeps returning: <strong>make one thing do several jobs</strong>. One byte is wall, wind and bubble. One set of images is both movement and animation. One table is both a jump and a sound. The program is fast mostly because it has arranged not to have the work in the first place.</p>
+<footer><strong>Sources.</strong> The starting point was the article <a href="https://www.emix8.org/bbdisasm/">ZX Spectrum Bubble Bobble: graphics routines</a>, which covers the sprite routines, the beam estimate and bubble blending. The rest comes from our own disassembly and from running the game in a purpose-built emulator. The tools are in the <code>tools</code> folder next to this page, and <code>METHOD.md</code> explains how to use them. Bubble Bobble belongs to its rights holders. The short data excerpts here are for commentary, and the game itself is not included.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

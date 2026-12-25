@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scenery written as a program</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Scenery written as a program</h1>
+<p class="lead">A stage is not a picture and not a grid. It is two small programs that run side by side.</p>
+<h2>One column at a time</h2>
+<p>The scrolling part is eight tiles high. Each time it has moved by one tile, a new column is needed on the right. The game asks two scripts for four tiles each: one for the upper half, one for the lower half.</p>
+<p>A byte of 32 or more is a tile. A smaller byte is a command. There are twelve of them, and together they form a little language, with loops and subroutines that can be placed inside each other.</p>
+<div class="scroll"><table><tr><th>Byte</th><th>Meaning</th><th>Byte</th><th>Meaning</th></tr>
+<tr><td>0</td><td>end of the stage</td><td>6</td><td>fill the rest with blank tiles</td></tr>
+<tr><td>1</td><td>set the colours of four rows</td><td>7, 8</td><td>repeat a part n times</td></tr>
+<tr><td>2</td><td>colour of the current row</td><td>9</td><td>fill the rest with one tile</td></tr>
+<tr><td>3, 5</td><td>run a piece used elsewhere</td><td>10</td><td>swap to the other tile set</td></tr>
+<tr><td>4</td><td>return from a piece</td><td>11</td><td>one colour for all four rows</td></tr></table></div>
+<p>After four tiles the script simply <b>stops where it is</b>, even in the middle of a loop. Its position, its loop counters and its return addresses are kept until the next column. Programmers call this a coroutine. Because the two halves run on their own, a short pattern below can repeat under a long one above.</p>
+<div class="lab"><b>Run the first stage</b>
+<canvas id="c" width="760" height="470" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="o">One column</button><button id="r">Start again</button><label>Speed <input type="range" id="s" min="1" max="20" value="5"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">This page runs the game's own script bytes. The lists show the latest commands of each script, indented by how deep they are nested.</p></div>
+<h2>How small is it?</h2>
+<div class="scroll"><table><tr><th></th><th>Columns</th></tr><tr><td>Missile base</td><td>240</td></tr><tr><td>Harbour</td><td>390</td></tr><tr><td>Bridge</td><td>364</td></tr><tr><td>Prison camp</td><td>499</td></tr></table></div>
+<p>Together that is 1,493 columns, or 11,944 tiles, each with a colour. All scripts and shared pieces take 2,082 bytes. Stored plainly, with one byte for a tile and one for its colour, it would be 23,888 bytes. The four stages share 43 pieces, which are called 350 times.</p>
+<p>I wrote a second decoder and compared it with the game's own routine. All 1,493 columns match, tiles and colours. Between the scripts there are only two short gaps, and they hold the brick wall with the captives that is shown between stages.</p>
+<h2 id="accident">A lucky ending</h2>
+<p>The script for the harbour has a mistake. It ends with "return" instead of "end of the stage", although nothing was called. So the game takes a return address from an empty list. What it finds there is a leftover pointer to an old loop counter. The counter is zero, and zero means "end of the stage". The stage ends correctly, by accident. I watched it happen in the emulator.</p>
+<footer>Reader <code>$66D6</code>, commands <code>$6824</code>, pieces <code>$683C</code>, start addresses <code>$6D87</code>. Same idea, other data: the text printer at <code>$63DA</code>, see the <a href="notes.html#text">field notes</a>.</footer>
+<script src="js/scenery.js"></script>
+</main>
+<script>
+const c=$('#c').getContext('2d');let S,go=true;
+function list(s,x,name,col){text(c,name,x,246,col);s.log.forEach(([d,t],i)=>text(c,t,x+Math.min(d,5)*16,270+i*21,i===s.log.length-1?'#fff':'#999','14px ui-monospace,monospace'));}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,470);const z=3,n=S.cols.length,f=Math.max(0,n-30);S.cols.slice(f).forEach((k,i)=>{for(let r=0;r<8;r++)tile(c,k,r,20+i*24,16+r*24,z,k.a[r]);});
+ c.strokeStyle='#555';c.strokeRect(20,16,720,192);c.strokeStyle=COL.y;c.lineWidth=2;const e=20+Math.min(n,30)*24;if(n){c.strokeRect(e-24,16,24,96);c.strokeStyle=COL.c;c.strokeRect(e-24,112,24,96);}c.lineWidth=1;
+ list(S.up,20,'Script for the upper half',COL.y);list(S.low,400,'Script for the lower half',COL.c);const u=S.up.read.size+S.low.read.size;
+ $('#t').textContent=`${n} of 240 columns, ${n*8} tiles. Different script bytes read so far: ${u}.`;}
+function one(){if(go)go=S.next();draw();}
+function reset(){S=new Scenery();go=true;for(let i=0;i<12;i++)S.next();draw();}
+reset();let a=0;const pl=player($('#p'),dt=>{a+=dt*+$('#s').value/1000;if(a>=1){a%=1;one();}});$('#o').onclick=()=>{pl.pause();one();};$('#r').onclick=reset;$('#s').oninput=()=>{};
+</script></html>

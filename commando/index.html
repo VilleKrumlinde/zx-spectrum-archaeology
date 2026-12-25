@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commando: how it was built</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Commando: how it was built</h1>
+<p class="lead">A battlefield 90 screens long scrolls past at 25 pictures a second. The game never moves the picture, and it never draws the ground.</p>
+<p><img src="img/play.png" alt="A lone soldier in black next to a wall of blue sandbags on yellow ground, with green palm trees, a red ammunition box and an enemy in blue" width="512"></p>
+<p>ZX Spectrum, 1985. A conversion of Capcom's arcade game for Elite Systems, by Keith Burkhill and Nigel Alderton, with graphics by Rory Green and Karen Trueman. You run up the screen alone, against an army. A year later Burkhill wrote <a href="../ghosts-n-goblins/index.html">Ghosts 'n Goblins</a> for the same publisher, and a few of the ideas in that game are already here.</p>
+<h2>The top list</h2>
+<ol class="top">
+<li><h2>Scroll only the things</h2><p>The ground is plain yellow, so there is nothing to move there. Only rocks, trees and walls are redrawn, one step lower. Each one carries its own eraser, and the eraser is simply its own picture, one step higher.</p><p class="more"><a href="scroll.html">Scroll it with and without erasers</a></p></li>
+<li><h2>Graphics that heal themselves</h2><p>The fastest way to read graphics on this processor has a nasty side effect: an interrupt can destroy two bytes of the picture being read. Most games turn interrupts off. Commando lets the damage happen, then calculates the lost bytes back.</p><p class="more"><a href="repair.html">Destroy a byte and repair it</a></p></li>
+<li><h2>Erase and draw in one stroke</h2><p>A soldier's old picture is removed and the new one added in the same write. No byte is ever empty in between, so nothing blinks. And no soldier needs a separate mask to cut out its shape.</p><p class="more"><a href="soldiers.html">Compare the two ways</a></p></li>
+<li><h2>Scenery that fights back</h2><p>Once per update the game walks through the visible scenery and lists what you can bump into. The same walk lets huts, trenches and rocks send out soldiers. Obstacles and enemy bases are one piece of code.</p><p class="more"><a href="battle.html#scenery">How it works</a></p></li>
+<li><h2>Every grenade flies for the same time</h2><p>To hit a target, you would normally work out an angle. Here every throw has the same arc and lasts about 30 updates. Only the speed along the ground changes. That takes one division by 32.</p><p class="more"><a href="battle.html#grenade">Throw some</a></p></li>
+<li><h2>A flag in the memory-refresh counter</h2><p>The processor has a counter for keeping memory chips alive. It uses seven of its eight bits. The game stores a yes-or-no in the eighth: "is the screen scrolling?" No memory address is needed to ask.</p><p class="more"><a href="scroll.html#refresh">What it decides</a></p></li>
+<li><h2>The map is a timetable</h2><p>The complete route takes 1,689 bytes. It is a list of "put this here" and "wait this long". It also holds checkpoints, sound cues and orders for extra enemies, all in the same two-byte format.</p><p class="more"><a href="map.html">Run the first area</a></p></li>
+<li><h2>Colour with an owner</h2><p>The Spectrum allows two colours per 8 by 8 cell, so moving figures tend to stain the scenery. Here one ink colour means "nobody's". A figure may only recolour cells that carry it. Ordinary enemies already have that colour, and cost nothing.</p><p class="more"><a href="soldiers.html#colour">Walk past a palm</a></p></li>
+<li><h2>Don't stand still</h2><p>If the screen has not moved for two seconds, nearly every new enemy becomes one that hunts you or throws grenades. In my test it was 221 of 225. One small counter keeps the player moving.</p><p class="more"><a href="battle.html#still">The numbers</a></p></li>
+<li><h2>Explosions in the empty seats</h2><p>Every figure is stored four times, once for each position within a screen byte. The grenade thrower waits until he stands in the first position, so he needs only one. The three empty places hold the three stages of an explosion.</p><p class="more"><a href="soldiers.html#seats">See the page</a></p></li>
+</ol>
+<h2>What we can learn</h2>
+<ul><li><b>Choose a picture that makes the work small.</b> Plain ground is a design decision. It is what makes everything else affordable.</li>
+<li><b>Repairing can be cheaper than preventing.</b> The damage was predictable, so it could be undone.</li>
+<li><b>Fix one thing, and the rest gets easy.</b> With a fixed flight time, aiming becomes a division.</li></ul>
+<footer>Findings come from reading the code in a memory snapshot and running it in a small emulator. See the <a href="notes.html">field notes</a> for addresses, methods and limits. Credits from the game's own title screen and <a href="https://spectrumcomputing.co.uk/entry/1039/ZX-Spectrum/Commando">Spectrum Computing</a>.</footer>
+</main>
+</html>

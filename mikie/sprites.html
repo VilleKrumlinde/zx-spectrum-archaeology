@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Erase, draw and repair in one pass</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<script src="js/room.js"></script>
+<h1>Erase, draw and repair in one pass</h1>
+<p class="lead">Three jobs, one formula, and the figure is never gone from the screen.</p>
+<h2>Why figures flicker</h2>
+<p>The simple way to move a figure is to erase it, then draw it again two pixels further on. In between, it is gone. If the TV happens to paint that part of the screen just then, you see a flicker. One cure is to build the picture somewhere else and copy it over, but copying takes time too.</p>
+<h2>One line of logic</h2>
+<p>Mikie looks at four things at once: the <b>screen</b>, the figure's <b>old</b> picture, its <b>new</b> picture, and a hidden copy of the empty <b>room</b>. For each byte it works out:</p>
+<pre><code>screen = (screen AND NOT old) OR new OR room</code></pre>
+<p>The first part removes the old figure. The second adds the new one. The third repairs any furniture lines that were removed along with it. The result goes to the screen in a single write.</p>
+<div class="lab"><b>A walk past a table</b>
+<canvas id="c" width="760" height="440" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Progress <input type="range" id="s" min="0" max="96" value="50"></label></div>
+<div class="row"><label><input type="checkbox" id="two"> erase first, then draw</label><label><input type="checkbox" id="al" checked> line up old and new</label><button id="z">Start again</button></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real pictures of the hero, real formula. The yellow box is the byte being worked on, column by column as in the game. Untick "line up" and let it run to see what is left behind.</p></div>
+<h2>Two bytes that line it up</h2>
+<p>There is a catch. Old and new are not in the same place. If the figure moved down by two lines, the old picture must be read two lines further on. The game handles this by changing <b>two bytes of its own code</b> just before it starts:</p>
+<div class="scroll"><table><tr><th>Movement</th><th>The two bytes become</th><th>Effect</th></tr>
+<tr><td>none, or sideways</td><td><code>NOP NOP</code></td><td>nothing</td></tr>
+<tr><td>two lines down</td><td><code>INC E, INC DE</code></td><td>skip two lines of the old picture</td></tr>
+<tr><td>two lines up</td><td><code>POP BC, NOP</code></td><td>skip two lines of the new picture</td></tr></table></div>
+<p>Skipping lines is safe because the top two lines of every figure are blank. I checked all 31 full-size figures in all four positions. When I switched this fix off in the game, stray pixels piled up: over 2,000 after 20 seconds. With it, there were none.</p>
+<h2 id="walk">The shift is the animation</h2>
+<p>The Spectrum stores eight pixels in a byte, and shifting them while drawing is slow. So the game keeps four copies of each picture, moved by 0, 2, 4 and 6 pixels. That is a common trick, and it costs four times the memory.</p>
+<p>Mikie gets something back for it. For figures walking sideways, the four copies are <b>four different drawings</b>. Figures always move two pixels at a time, so walking through the positions plays the animation. With two sets, the cycle is eight steps long.</p>
+<div class="lab"><b>Eight steps, sixteen pixels</b>
+<canvas id="d" width="760" height="230" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><label><input type="checkbox" id="pl"> use plain shifted copies instead</label></div>
+<p class="cap">Above: the stored copies side by side. The blue line marks where each byte starts. Below: the same pictures walking. With plain copies the figure glides between two poses.</p></div>
+<p>When walking up or down the position inside the byte does not change, so there the four copies really are the same picture, shifted.</p>
+<h2>Fast by being written out</h2>
+<p>The routine for one square of 8 by 8 pixels has no inner loop. There are variants for "draw and erase", "erase only", "draw only" and "leave alone". If a figure crosses into a new column, only the first column needs a special variant, and the next two are always the normal one. A drawing took about 10,300 processor cycles on average, or 15% of a TV picture.</p>
+<footer>Drawing <code>$AA92</code>, cell routines <code>$A809</code> to <code>$A9AA</code>, patched bytes <code>$ABC8</code>. In 1,226 drawings I logged, no screen byte was written twice within a drawing. Overlapping figures can still briefly lose shared pixels, because each erases its own shape.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d'),Z=9,CW=6,H=36;
+// a table edge as the empty room
+const bg=(x,l)=>l===22?(x>1&&x<5?255:0):l>22&&l<34?(x===2?0x80:x===4?1:0):0;
+let scr=[],from,to,k;const pos=[];for(let i=0;i<9;i++)pos.push([8+i*2,0]);for(let i=1;i<5;i++)pos.push([24,i*2]);for(let i=1;i<9;i++)pos.push([24-i*2,8]);for(let i=3;i>=0;i--)pos.push([8,i*2]);
+const pic=(i,col,l)=>{const [x,y]=pos[i];const down=(i>8&&i<13)||i>20;return heroByte(down?2+(y>>3&1):(x>>3&1),x>>1&3,col-(x>>3),l);};
+function reset(){scr=[];for(let x=0;x<CW;x++){scr.push([]);for(let l=0;l<H+8;l++)scr[x].push(bg(x,l)|pic(0,x,l-pos[0][1]));}from=0;to=1;k=0;}
+function apply(q){const two=$('#two').checked,al=$('#al').checked,n=two?192:96,[x,y]=pos[from],[X,Y]=pos[to],x0=Math.min(x>>3,X>>3),i=two?q%96:q,col=x0+(i/32|0),l=Math.max(y,Y)+i%32;
+ // the region starts where the game starts it: at the lower of the two top lines, because the two lines above are blank
+ const o=pic(from,col,al?l-y:l-Y),w=pic(to,col,l-Y);
+ if(!two||q<96)scr[col][l]&=~o;if(!two||q>=96)scr[col][l]|=w;scr[col][l]|=bg(col,l);return[col,l,n];}
+let cur=null;function step(){const n=$('#two').checked?192:96;cur=apply(k);k++;if(k>=n){k=0;from=to;to=(to+1)%pos.length;}}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,440);const X=30,Y=40;text(c,'The screen',X,26,COL.dim);
+ for(let x=0;x<CW;x++)for(let l=0;l<42;l++){for(let b=0;b<8;b++){c.fillStyle=scr[x][l]>>(7-b)&1?(bg(x,l)>>(7-b)&1?COL.c:'#eee'):'#000';c.fillRect(X+(x*8+b)*Z,Y+l*Z,Z,Z);}}
+ if(cur){c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(X+cur[0]*8*Z,Y+cur[1]*Z,8*Z,Z);}
+ const two=$('#two').checked;text(c,'Now doing',500,70,COL.dim);text(c,two?(k<96?'1. erasing the old picture':'2. drawing the new picture'):'erase, draw and repair',500,96,two&&k<96?COL.r:COL.g,'17px system-ui,sans-serif');
+ text(c,'white: the figure',500,140,'#eee');text(c,'blue: the room',500,164,COL.c);text(c,two?'Two writes per byte.':'One write per byte.',500,208,COL.y);
+ $('#t').textContent=`move ${from+1} of ${pos.length}, byte ${k+1} of ${two?192:96}`;}
+let sp=0;reset();for(let i=0;i<50;i++)step();draw();
+$('#s').max=95;$('#s').oninput=()=>{pl.pause();$('#two').checked=false;const f=from;reset();while(from!==f)step();while(k<+$('#s').value)step();draw();};
+$('#two').onchange=()=>{const f=from;k=0;draw();};$('#al').onchange=draw;$('#z').onclick=()=>{reset();draw();};
+const pl=player($('#p'),dt=>{const n=$('#two').checked?6:3;for(let i=0;i<n;i++)step();if(!$('#two').checked)$('#s').value=k;draw();},false);
+let wx=0,wt=0;function walk(){const plain=$('#pl').checked,row=(g,sh)=>{const f=plain?0:sh;return(col,l)=>{if(!plain)return heroByte(g,sh,col,l);const v=(heroByte(g,0,0,l)<<16|heroByte(g,0,1,l)<<8|heroByte(g,0,2,l))>>(2*sh);return v>>(16-8*col)&255;};};
+ d.fillStyle='#15171c';d.fillRect(0,0,760,230);const put=(fn,x,y,z,ink)=>{d.fillStyle=ink;for(let l=0;l<32;l++)for(let q=0;q<3;q++){const v=fn(q,l);for(let b=0;b<8;b++)if(v>>(7-b)&1)d.fillRect(x+(q*8+b)*z,y+l*z,z,z);}};
+ for(let i=0;i<8;i++){const on=(wx>>1&7)===i;put(row(i>>2,i&3),14+i*94,14,3,on?COL.y:'#ccc');d.fillStyle=COL.c;d.fillRect(14+i*94,10,2,102);text(d,'+'+(i&3)*2,14+i*94+30,126,COL.dim,'13px system-ui,sans-serif');}
+ const X=wx%232;put(row(X>>3&1,X>>1&3),(X>>3)*8*3,132,3,'#eee');d.fillStyle='#444';d.fillRect(0,228,760,2);}
+$('#pl').onchange=walk;player($('#q'),dt=>{wt+=dt;if(wt<90)return;wt=0;wx+=2;walk();});walk();
+</script></html>

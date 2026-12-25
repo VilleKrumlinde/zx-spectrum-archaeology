@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The battle</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The battle: grenades, bases and impatience</h1>
+<p class="lead">Three small rules that make the war feel planned.</p>
+<h2 id="grenade">Every grenade flies for the same time</h2>
+<p>A thrown object rises, slows down, falls and lands. If it should land on the player, speed and angle must match the distance. That is a hard sum for a processor that can't multiply.</p>
+<p>The game removes the difficulty. Every grenade gets the same push upwards, so it always comes down after about 30 updates, a little over a second. What remains is to cover the distance in that time. That means a speed of <b>distance divided by 32</b>, and dividing by 32 is only a matter of shifting bits.</p>
+<div class="lab"><b>Throw a grenade</b>
+<canvas id="c" width="760" height="300" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Distance <input type="range" id="d" min="16" max="176" value="110"></label><span id="t"></span></div>
+<p class="cap">Seen from the side to show the height. In the game you look from above, and the height is simply added to the vertical position. The grenade pictures are the game's own.</p></div>
+<p>Height is calculated from the fall itself. The upward speed starts at 32 and drops by 2 on each update. An eighth of it is added to the height. Three pictures of different size are used: small below 16 pixels, medium up to 25, large above. That sells the illusion that the thing flies towards you.</p>
+<p>I followed 194 grenades. They flew for 29 or 30 updates and reached a height of 29 pixels, whatever the distance. The speed is rounded to whole pixels, so a grenade can miss by some way. That may be a kindness to the player.</p>
+<p>The direction comes from a <b>line-drawing</b> method. It moves in small steps and keeps a running error that decides when to step sideways. Aimed bullets use the same code. The heart of it returned in <a href="../ghosts-n-goblins/tricks.html#aim">Ghosts 'n Goblins</a>: I compared both programs, and the loop is the same down to the flag that says where to continue.</p>
+<h2 id="scenery">Scenery that fights back</h2>
+<p>On every update the game walks through the list of visible objects. For each it writes a small rectangle into a second list: this is where you can't walk. Everything that moves checks this short list, never the picture. On average it had eight entries, and never more than 16.</p>
+<p>Simple objects have just a width and a height. The others have a routine instead, and that routine can do more than report a rectangle. A hut has a timer in its own record. When it runs out, a soldier appears in the doorway. A rock or a trench sends out its man once. Palms offer only their trunk as an obstacle. A footbridge lists the water on both sides of it.</p>
+<p>In my runs 424 enemies came out of scenery and 374 from the general timer, which sends them in from the edges. If a spot is blocked by an obstacle, the timer doesn't search for a better one. It just tries again on the next update.</p>
+<h2 id="still">Don't stand still</h2>
+<p>A player who finds a safe corner could stay there forever. So the game counts updates since the last scroll step. At 50, about two seconds, the rules change. New arrivals are almost always of two kinds: one that turns towards you again and again, and one that keeps throwing grenades. The pause before the next arrival is also halved.</p>
+<p>To measure this I let the player stand still, once normally and once with that counter held at zero:</p>
+<div class="scroll"><table><tr><th></th><th>Enemies sent</th><th>Hunters and throwers</th></tr><tr><td>Normal game</td><td>225</td><td><b>221</b></td></tr><tr><td>Counter held at zero</td><td>224</td><td>32</td></tr></table></div>
+<p class="cap">Four runs of 3,000 TV frames each, first area. The number of enemies hardly grows, since only ten can exist at a time. Their character does.</p>
+<h2>The last stand</h2>
+<p>Each area ends at a gate. The scrolling stops, the doors open, and exactly 20 defenders come out. When the last has been sent and none is left on screen, the game takes over your joystick and walks your man through the gate. This victory walk is ordinary movement: the program just fills in the direction keys.</p>
+<footer>Grenades and aimed shots: start <code>$F4FA</code>, movement <code>$F385</code>, height <code>$F34F</code>. Obstacle list <code>$ED52</code>, check <code>$DF39</code>. Arrivals <code>$E2EA</code>, idle counter <code>$FDEE</code>. Gate counter <code>$FDFA</code>, automatic walk <code>$E527</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),ball=CM.ball.map(unb64);
+function fly(D){// the game's own sums: speed rounded to distance/32, height in 1/256 pixels
+ const sp=((D&0xE0)+(D&16?32:0))>>5,o=[];let v=-32,h=0,x=0;for(;;){v+=2;h+=v*32;x+=sp;const H=Math.floor(h/256);if(H>=0)break;o.push([x,-H]);}return{sp,o};}
+let i=0;function draw(){const D=+$('#d').value,f=fly(D),s=3.6,y0=250,x0=50;c.fillStyle='#15171c';c.fillRect(0,0,760,300);c.strokeStyle='#555';c.beginPath();c.moveTo(20,y0+14);c.lineTo(740,y0+14);c.stroke();
+ for(const [d,col] of [[48,'#3a3f4d'],[96,'#3a3f4d'],[160,'#3a3f4d'],[D,'']])if(col){fly(d).o.forEach(([x,h])=>{c.fillStyle=col;c.fillRect(x0+x*s-1,y0-h*s,3,3);});}
+ f.o.forEach(([x,h],j)=>{c.fillStyle=j<=i?COL.y:'#7a6a2a';c.fillRect(x0+x*s-2,y0-h*s-2,5,5);});c.fillStyle=COL.r;c.fillRect(x0+D*s-8,y0+10,16,8);text(c,'target',x0+D*s,y0+38,COL.r,'13px system-ui,sans-serif','center');
+ const [x,h]=f.o[Math.min(i,f.o.length-1)],k=h<16?0:h<26?1:2,b=ball[k];c.fillStyle='#fff';for(let y=0;y<10;y++)for(let q=0;q<24;q++)if(b[y*3+(q>>3)]>>(7-(q&7))&1)c.fillRect(x0+x*s+(q-10)*3,y0-h*s+(y-5)*3,3,3);
+ text(c,'update '+(Math.min(i,f.o.length-1)+1)+' of '+f.o.length+', height '+h,20,26,COL.dim);$('#t').textContent=`${f.sp} pixels per update, ${f.o.length} updates`;}
+$('#d').oninput=draw;let t=0;player($('#p'),dt=>{t+=dt;if(t<40)return;t=0;i=(i+1)%42;draw();});draw();
+</script></html>

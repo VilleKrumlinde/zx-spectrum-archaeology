@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flying Shark: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="steps">Drawing steps as a list</h2>
+<p>Each kind of sprite is drawn by a list of bytes such as <code>22 12 28</code>. Each one is the low half of an address in a table of routines at <code>$A000</code>. The loop that runs them has no call and no jump:</p>
+<pre><code>AFB8  LD L,(IX+0)      <i>; next step</i>
+AFBB  INC IX
+AFBD  LD H,$A0
+AFBF  LD SP,HL         <i>; the stack is now the table</i>
+AFC0  RET              <i>; "return" to the routine</i></code></pre>
+<p>The game patches the middle byte before it starts. Two of its bits select the version for no flip, left-right, up-down, or both.</p>
+<h2>Objects in a chain</h2>
+<p>Planes, shots and explosions are 29-byte records linked in a chain. Each record starts with the address of the next. The game walks the chain with the stack pointer as well: <code>LD SP,IY</code>, <code>POP IY</code> moves to the next object in 24 cycles. Unused records are kept in a second chain, so creating or removing an object means changing a few addresses.</p>
+<h2 id="sound">Noise from a passing loop</h2>
+<p>Two loops walk through the chain on every update: one moves the objects (<code>$BDAE</code>), one draws them (<code>$AC95</code>). Both flip the speaker bit at each step and combine it with an on/off value. That value comes from a pattern that is shifted by one bit on every TV picture. So the rhythm is controlled by the pattern, and the tone depends on how long each object takes.</p>
+<h2>Everything happens in the interrupt</h2>
+<p>The main program does almost nothing. The whole update runs inside the interrupt routine at <code>$A0C4</code>. That is how it starts at the same moment relative to the beam each time. An update lasts longer than one TV picture, so interrupts stay off meanwhile, and the next one that gets through starts the next update.</p>
+<h2>Random numbers</h2>
+<p>A 32-bit shift register at <code>$9C2E</code> is stepped once per update and wherever chance is needed (<code>$B7FE</code>). It mixes several bits at once, so a call gives a fresh byte and not just one new bit.</p>
+<h2 id="damage">The damaged snapshot</h2>
+<p>From <code>$C003</code> to about <code>$C188</code>, the memory contains the same few bytes again and again. The word <code>load</code> stands in the middle of it. Nothing there makes sense as code, yet the table of enemy types points into it. As soon as such an enemy appeared, the game crashed in my emulator.</p>
+<p>To continue, I redirected the ten affected entries to the simplest working one. So I can't say how those enemies behave, and my measurements were made with fewer types than in a real game. The engine and the drawing code are outside the damaged area.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran the game with random joystick moves and logged which code ran and what it wrote. The strips were checked with my own decoder: all 57 use exactly the number of bytes stored in front of them.</p>
+<h2>Limits</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real timings are somewhat longer.</li>
+<li>All measurements are from the first part of the first level.</li>
+<li>The snapshot contains code for the larger 128K machine, which I didn't study.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

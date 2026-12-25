@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commando: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2>Type your name with a gun</h2>
+<p>If you reach the high score table, there is no cursor. Your soldier stands below the alphabet with a ring as a sight. You walk left and right, move the ring up and down, and <b>shoot</b> the letters. A letter that is hit disappears for a moment and comes back. The game already had a man, a gun and a joystick, so it used them.</p>
+<p><img src="img/name.png" alt="The high score screen: an alphabet in four rows, a soldier below it, and a round sight over the letter E" width="268"></p>
+<h2>One button, two weapons</h2>
+<p>A joystick then had one button, but the soldier has a rifle and grenades. The keyboard has a separate grenade key. With the joystick, a tap fires the rifle. If the button stays down for 15 updates, about 0.6 seconds, he throws a grenade. The counter shares a byte with the fire flags.</p>
+<h2>Where an update goes</h2>
+<p>The game aims for 25 updates a second, one for every two TV pictures. In my runs 90 percent of 11,177 updates managed that and 10 percent took three pictures. Averages over all eight areas, in processor cycles:</p>
+<div class="scroll"><table><tr><th>Work</th><th>Cycles</th><th>Share</th></tr>
+<tr><td>Scenery</td><td>48,700</td><td>33%</td></tr><tr><td>Figures</td><td>40,200</td><td>27%</td></tr><tr><td>Main loop, mostly waiting</td><td>20,400</td><td>14%</td></tr><tr><td>Movement, collisions, arrivals</td><td>11,900</td><td>8%</td></tr><tr><td>Shots and grenades</td><td>8,400</td><td>6%</td></tr><tr><td>Repair and check bytes</td><td>6,200</td><td>4%</td></tr><tr><td>Enemy decisions</td><td>5,900</td><td>4%</td></tr><tr><td>Sound</td><td>3,500</td><td>2%</td></tr><tr><td>Obstacle list</td><td>3,000</td><td>2%</td></tr></table></div>
+<h2>Sound in the interrupt</h2>
+<p>Seven sounds share the speaker. Each has one byte that counts down. Every second interrupt plays a short burst for the most important one that is active, and the remaining count sets its pitch. For noise, the game looks at the refresh counter again: its low bits are close to random at any given moment. Its top bit, the scroll flag, is not disturbed.</p>
+<h2>Vehicles that shift themselves</h2>
+<p>Soldiers are stored in four shifted copies. The lorry and the motorcycle are too big for that. The game copies the picture to a work area and shifts it there by one or two pixels on each update. When the vehicle reaches the next screen byte, it fetches a fresh copy. So a large moving object needs only one stored picture.</p>
+<h2 id="shared">What came back in Ghosts 'n Goblins</h2>
+<p>I compared both snapshots byte by byte and routine by routine. These are in both:</p>
+<ul><li>The <a href="../ghosts-n-goblins/tricks.html#rng">random number generator</a>, including the addition that works as an exclusive or.</li>
+<li>The table of screen addresses, one entry for every second line. All 256 bytes are equal.</li>
+<li>The core of the line-drawing method for aimed shots.</li>
+<li>Reading figures with the stack, in zigzag order.</li></ul>
+<p>The big ideas differ. Ghosts 'n Goblins repaints its background and times it against the TV beam. I found neither the self-repair nor the scenery erasers there.</p>
+<h2>Leftovers</h2>
+<ul><li>At <code>$7A63</code> there is part of a second copy of the start-up code. The interrupt address in it is 50 bytes off. It looks like a piece of an earlier build that was never overwritten.</li>
+<li>Between <code>$E0BF</code> and <code>$E0FF</code> lie fragments of older versions of the routine just before them. I never saw them run.</li>
+<li>The option to read a Kempston joystick uses port 8, not the usual 31. Simple interfaces answer to both. My emulator didn't, so I changed that one byte.</li></ul>
+<h2>Memory map</h2>
+<div class="scroll"><table><tr><th>Address</th><th>Contents</th></tr>
+<tr><td><code>$5B11</code></td><td>Ten enemies of 20 bytes, then the player at <code>$5BDA</code></td></tr>
+<tr><td><code>$6400</code></td><td>Sound, menu, score, name entry, text, interrupt, keys</td></tr>
+<tr><td><code>$8000</code></td><td>Scenery painters</td></tr>
+<tr><td><code>$9236</code></td><td>The route</td></tr>
+<tr><td><code>$98D0</code></td><td>Figure painter</td></tr>
+<tr><td><code>$A000</code></td><td>32 pages of figures, four positions each</td></tr>
+<tr><td><code>$C000</code></td><td>Scenery pictures</td></tr>
+<tr><td><code>$DC80</code></td><td>Main loop, movement, enemies, obstacle list, shots</td></tr>
+<tr><td><code>$F73C</code></td><td>Shots, grenades, explosions</td></tr>
+<tr><td><code>$F900</code></td><td>Obstacle list</td></tr>
+<tr><td><code>$FA00</code></td><td>Check bytes for <code>$8000</code> to <code>$EFFF</code></td></tr>
+<tr><td><code>$FD80</code></td><td>Variables</td></tr>
+<tr><td><code>$FE00</code></td><td>Screen addresses, one per two lines</td></tr>
+<tr><td><code>$FF00</code></td><td>Visible scenery, 8 bytes each, as two linked lists</td></tr></table></div>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran the game with a simple autopilot: walk up, fire, and sidestep when stuck. It logged which code ran and what it wrote. Then I tested each reading, mostly by switching a trick off or by comparing both ways on the same scene.</p>
+<h2>Limits</h2>
+<ul><li>The autopilot could not die, so it stood in places where a player would have lost a life.</li>
+<li>To reach later areas I moved the map pointer at the start of a game. All eight areas were run, each for about a minute.</li>
+<li>The emulator ignores the slowdown from shared video memory. Real timings are somewhat longer.</li>
+<li>I did not work out every enemy type. There are 16 behaviours. I am sure of the hunter and the grenade thrower, and have only sketches of the others.</li>
+<li>The names for objects and enemies are mine.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Credits: <a href="https://spectrumcomputing.co.uk/entry/1039/ZX-Spectrum/Commando">Spectrum Computing</a>.</footer>
+</main>
+</html>

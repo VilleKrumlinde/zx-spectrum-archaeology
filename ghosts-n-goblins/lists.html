@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One ring of objects</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script>
+<main>
+<h1>One ring of objects</h1>
+<p class="lead">Memory allocator, free list, sorter and drawing order: one circular list, one-byte pointers, and a single boundary marker.</p>
+
+<h2>Sixteen slots on one page</h2>
+<p>Every moving thing (Arthur, zombies, lances, score pop-ups) is a 16-byte record. All of them sit in the 256 bytes from <code>$DF00</code>. That means a pointer to an object needs only its low byte, and following a link is one instruction: <code>LD L,(HL)</code>.</p>
+<div class="lab"><b>The ring at work</b><p class="cap">A simulation of the data structure. Slots never move. Only the arrows change.</p>
+<div class="cols"><canvas id="a" width="420" height="380" style="width:100%"></canvas><canvas id="b" width="420" height="380" style="width:100%"></canvas></div>
+<div class="row"><button id="play"></button><button id="add">Spawn</button><button id="del">Remove one</button></div>
+<div id="s" class="mono"></div></div>
+
+<h2>Used and free are the same list</h2>
+<p>All slots are linked in one ring. A variable at <code>$BF99</code> marks where the living objects end and the free slots begin.</p>
+<ul><li><b>Spawn:</b> move the marker one link forward. The next slot is now alive.</li><li><b>Remove:</b> unhook the slot and hook it back in just past the marker.</li></ul>
+<p>There is no searching for a free slot, and no "in use" flag to test.</p>
+
+<h2>Sorting that is almost free</h2>
+<p>The <a href="beam.html">painter</a> needs objects from top to bottom. The game keeps the ring sorted with an insertion sort, which re-links slots instead of moving records. Insertion sort is slow on shuffled data and superb on data that is almost in order. Objects move a few pixels per step, so the order hardly ever changes.</p>
+<p>Measured over 1,408 loops of play: <strong>0.31 re-links per loop</strong>, with 7 objects alive on average. The whole sort takes about 600 T-states, under half a percent of a loop.</p>
+<p>The same order serves the game logic too. One walk down the list runs every object's behaviour, through a jump table indexed by its type (<code>$83DE</code>).</p>
+
+<h2>A comparison that rewrites itself</h2>
+<p>The sorter constantly compares against the end of the list. Reading that from memory each time is slow and ties up a register. So the end is written into the compare instruction itself, once per sort:</p>
+<pre><code>8BF7  LD HL,(BF99)
+8BFA  LD A,(HL)        <i>; first free slot</i>
+8BFB  LD (8C0A),A      <i>; ...patched into the CP below</i>
+      ...
+8C09  CP $22           <i>; this $22 is a variable</i>
+8C0B  JR Z,done</code></pre>
+<footer>Code: spawn <code>$9D56</code>, remove <code>$9D2B</code>, sort <code>$8BF7</code>, set-up <code>$6B2E</code>.</footer>
+</main>
+<script>
+const N=16,O=[...Array(N)].map((_,i)=>({y:0,v:0,x:0,h:i*22.5}));let ring=[...Array(N).keys()],live=6,moves=0,loops=0,recent=0,acc=0;
+const init=o=>{o.y=Math.random()*80;o.v=(Math.random()-.5)*1.6;o.x=.1+Math.random()*.8;};for(let i=0;i<live;i++)init(O[ring[i]]);
+function sort(){let n=0;for(let i=1;i<live;i++){let j=i;const s=ring[i];while(j>0&&O[ring[j-1]].y>O[s].y)j--;if(j<i){ring.splice(i,1);ring.splice(j,0,s);n++;}}return n;}
+const a=$('#a').getContext('2d'),b=$('#b').getContext('2d'),col=i=>`hsl(${O[i].h} 65% 58%)`;
+function draw(){a.fillStyle='#0d0e12';a.fillRect(0,0,420,380);const P=i=>{const t=i/N*Math.PI*2-Math.PI/2;return[210+150*Math.cos(t),190+150*Math.sin(t)];};
+  for(let i=0;i<N;i++){const[x0,y0]=P(ring[i]),[x1,y1]=P(ring[(i+1)%N]),d=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/d,w=(y1-y0)/d,on=i<live-1;a.strokeStyle=on?'#ffd43b':'#4b5160';a.lineWidth=on?2.5:1;const ax=x1-u*20,ay=y1-w*20;a.beginPath();a.moveTo(x0+u*18,y0+w*18);a.lineTo(ax,ay);a.stroke();a.beginPath();a.moveTo(ax,ay);a.lineTo(ax-u*8-w*4,ay-w*8+u*4);a.lineTo(ax-u*8+w*4,ay-w*8-u*4);a.fillStyle=a.strokeStyle;a.fill();}
+  ring.forEach((s,i)=>{const[x,y]=P(s);a.beginPath();a.arc(x,y,17,0,7);a.fillStyle=i<live?col(s):'#2a2d36';a.fill();a.fillStyle=i<live?'#000':'#888';a.font='13px ui-monospace,monospace';a.textAlign='center';a.fillText(hex(s*16+2),x,y+5);if(i===live-1){a.strokeStyle='#fff';a.lineWidth=3;a.stroke();}});
+  a.fillStyle='#999';a.font='13px system-ui';a.fillText('white ring: end of the living',210,195);
+  b.fillStyle='#0d0e12';b.fillRect(0,0,420,380);b.textAlign='center';b.font='13px system-ui';for(let i=0;i<live;i++){const s=ring[i],o=O[s],x=o.x*380+20,y=o.y*4+10;b.fillStyle=col(s);b.fillRect(x-14,y,28,36);b.fillStyle='#000';b.fillText(i+1,x,y+22);}
+  $('#s').textContent=`${live} alive, ${N-live} free   re-links this step: ${recent}   average: ${(loops?moves/loops:0).toFixed(2)}`;}
+$('#add').onclick=()=>{if(live<N){init(O[ring[live]]);live++;sort();draw();}};
+$('#del').onclick=()=>{if(live>1){const i=Math.random()*live|0,[s]=ring.splice(i,1);live--;ring.splice(live,0,s);draw();}};
+const pl=player($('#play'),dt=>{acc+=dt;if(acc<60)return;acc=0;for(let i=0;i<live;i++){const o=O[ring[i]];o.y+=o.v;if(o.y<0||o.y>80){o.v*=-1;o.y=Math.max(0,Math.min(80,o.y));}}recent=sort();moves+=recent;loops++;draw();});sort();draw();
+</script></html>

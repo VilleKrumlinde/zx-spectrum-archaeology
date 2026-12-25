@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Graphics that heal themselves</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Graphics that heal themselves</h1>
+<p class="lead">Fifty times a second something breaks into the drawing and may leave two wrong bytes behind. The game puts them right with arithmetic.</p>
+<h2>Fast but dangerous</h2>
+<p>The <b>stack</b> is a piece of memory where the processor keeps notes, such as where to return after a routine. Reading from it with <code>POP</code> is the fastest way to fetch two bytes. So many games point the stack at their graphics and pop the picture out.</p>
+<p>The trouble is the <b>interrupt</b>. Fifty times a second the processor drops everything to run a small routine that reads the keys and keeps time. It first writes a note on the stack: "come back here". If the stack is pointing at graphics, those two bytes land in the graphics.</p>
+<p>The usual cure is to switch interrupts off while drawing. That is what <a href="../ghosts-n-goblins/stack.html">Ghosts 'n Goblins</a> does. Commando leaves them on.</p>
+<h2>What happens if you do nothing</h2>
+<p>I switched off the repair and played for half a minute.</p>
+<p><img src="img/no-repair.png" alt="A game scene in which trenches are full of gaps and enemy soldiers have missing parts, with stray specks on the ground" width="512"></p>
+<p class="cap">After 30 seconds without repair, in the sixth area. The trenches are in pieces and soldiers have horizontal gaps.</p>
+<p>Depending on the area, between 74 and 469 bytes of graphics were ruined by then. With the repair, I never found more than the two bytes being fixed at that moment.</p>
+<h2>One check byte for 112</h2>
+<p>The trick is <b>exclusive or</b>, written XOR. Combine any set of numbers with XOR and keep the result. If one of the numbers is lost, combine the others with the result, and the lost one comes back. Some disk systems protect data against a broken drive in the same way.</p>
+<div class="lab"><b>Lose a byte</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><label>Byte <input type="range" id="b" min="1" max="8" value="4"></label><button id="hit">Interrupt!</button><button id="fix">Repair</button></div>
+<p class="cap" id="t"></p></div>
+<p>The demo uses eight real bytes, one from each of eight soldier pictures. The game does this for all memory from <code>$8000</code> to <code>$EFFF</code>. It sees that memory as 112 pages of 256 bytes. When it starts, it calculates one check byte for each of the 256 positions in a page. So 256 check bytes protect 28 kilobytes.</p>
+<p>The interrupt routine first replaces the two overwritten bytes with zero. Then it runs down two columns:</p>
+<pre><code>7416  LD L,E           <i>; the column of the lost byte</i>
+7417  LD H,$80         <i>; start at the first page</i>
+7419  XOR A
+741A  XOR (HL)         <i>; combine 112 bytes, written out</i>
+741B  INC H            <i>; with no loop</i>
+...
+74FA  LD H,$FA         <i>; and the check byte</i>
+74FC  XOR (HL)
+74FD  LD (DE),A        <i>; the lost byte is back</i></code></pre>
+<p>A repair takes about 2,600 cycles, less than 4 percent of the time between two interrupts. It is needed less than one time in three: in my runs, 9,440 of 31,992 interrupts struck while graphics were being read.</p>
+<h2>The price</h2>
+<p>The check bytes are only right as long as nothing in those 28 kilobytes ever changes. So the main program and its graphics may not hold a single variable, and may not rewrite itself. I logged every write there and found none except the interrupt's own. All the variables live above <code>$F700</code> or below <code>$8000</code>.</p>
+<p>There is a second, smaller copy of the idea. The list of obstacles changes on every update, but it is also read with <code>POP</code>. For that page the game keeps two check bytes, one for even and one for odd addresses, and renews them each time the list is built.</p>
+<footer>Interrupt <code>$7357</code>, repair <code>$7405</code> to <code>$74FE</code>, check bytes <code>$FA00</code>, made by <code>$79FB</code>. Obstacle list <code>$F900</code>, its check <code>$7511</code>. Figures from eight runs of 4,000 TV frames, one per area. You can repeat the experiment with <code>tools/repair.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),good=[...unb64(CM.col)];let d=[...good],lost=-1,state='ok';
+function draw(){const b=+$('#b').value-1;c.fillStyle='#15171c';c.fillRect(0,0,760,400);const s=26;
+ const row=(v,y,col,lab)=>{text(c,lab,190,y+19,COL.dim,'14px system-ui,sans-serif','right');for(let i=0;i<8;i++){const on=v>>(7-i)&1;c.fillStyle=on?col:'#2a2d36';c.fillRect(210+i*s,y,s-3,s-3);}text(c,hex(v),440,y+18,'#ccc','16px ui-monospace,monospace');};
+ d.forEach((v,i)=>{if(i===b){c.fillStyle='#262932';c.fillRect(70,12+i*31-3,430,30);}row(v,12+i*31,i===lost?COL.r:'#ddd','page '+(i+1));});
+ row(CM.par,272,COL.y,'check byte');let x=CM.par;d.forEach((v,i)=>{if(i!==b)x^=v;});row(x,330,COL.g,'XOR of the others');
+ text(c,'without the selected byte,',520,340,COL.dim,'13px system-ui,sans-serif');text(c,'with the check byte',520,358,COL.dim,'13px system-ui,sans-serif');
+ $('#t').textContent=state==='hit'?'Byte '+(lost+1)+' is gone. The bottom row still knows what it was. Select it and press Repair.':state==='fixed'?'Repaired: '+hex(d[b])+', as before.':'All bytes are intact. The bottom row always equals the selected byte.';}
+$('#b').oninput=draw;$('#hit').onclick=()=>{d=[...good];lost=+$('#b').value-1;d[lost]=0;state='hit';draw();};
+$('#fix').onclick=()=>{if(lost<0)return;$('#b').value=lost+1;let x=CM.par;d.forEach((v,i)=>{if(i!==lost)x^=v;});d[lost]=x;lost=-1;state='fixed';draw();};draw();
+</script></html>

@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terra Cresta: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2>A formation that pushes its leader</h2>
+<p>Your ship can carry up to four extra parts. When you press the formation key, they spread out around it. The places are stored as distances from the ship, with a list for each number of parts.</p>
+<p>Near the edge of the playfield, some parts would end up outside. The game places them one by one. As soon as one doesn't fit, it works out how far it sticks out, moves the <b>base point</b> by that much, and starts again from the first part. The whole formation slides inwards and keeps its shape (<code>$B041</code> to <code>$B0CA</code>).</p>
+<h2>Parts change what a key does</h2>
+<p>In formation, each part has its own weapon. A table for each number of parts lists five small routines (<code>$8D22</code>). When you fire, the game goes through ship and parts and calls the routine for each one.</p>
+<h2>Text inside the code</h2>
+<p>Printed text stands directly behind the call that prints it. The print routine takes its own return address as the start of the text, and returns behind the end marker (<code>$A5C1</code>). Codes below 32 are commands: set the position or colour, draw double height, repeat a character, start a loop, call another text. The whole score panel is one such text.</p>
+<h2>Score without numbers</h2>
+<p>The score is never a number. It is a row of six printable digits. Adding points changes one digit, and if it goes past 9, the next one on the left goes up by one (<code>$A88F</code>). Printing needs no conversion, and comparing with the high score is a plain text comparison. The panel redraws one digit per update, in turn.</p>
+<h2>A boss made of enemies</h2>
+<p>The large enemy craft is four or more ordinary enemies that are placed side by side every time (<code>$AC02</code>). They share one number for their strength. It leaves when the sea comes up, and the game checks this by looking at the colour of the plain ground tile.</p>
+<h2>Hangars from a second set of tiles</h2>
+<p>The numbered buildings that hold the extra parts are not in the map. When one is due, the routine that paints a row of tiles runs a second time over the finished row, with the address of another tile set written into its code (<code>$B2A6</code>).</p>
+<h2>An interrupt address borrowed from the ROM</h2>
+<p>As in <a href="../head-over-heels/notes.html#irq">Head over Heels</a>, the interrupt lands on the last byte of memory. A jump instruction starts there, and its second half is the first byte of the ROM. It leads back to <code>$FFF4</code>. The few bytes between are not wasted: they hold a table of eight single-bit values.</p>
+<h2>A hidden message in the high scores</h2>
+<p>The default names are HEO, ELD, WII, STN, OED, NAU, ERR, DTE, GIL and ECL. Read them downwards, first letters first, and you get Hewson, Edge, Elite, Artic, Odin and Durell. All were British software houses of the time.</p>
+<h2>Relatives</h2>
+<p><a href="../mikie/index.html">Mikie</a> for the Spectrum carries the same programmer's credit. I compared the two programs byte by byte. 27 pieces of 14 bytes or more are identical, 536 bytes in all. They include the routine that finds the next screen line, the text loop, the random numbers, the key tables and the high-score entry. I found no identical piece of the scrolling or music code.</p>
+<h2>A black screen</h2>
+<p>After losing a life the screen goes black for a moment and the panel is drawn again. A tune plays, and the flight starts again at the beginning of the current pass over the map. That is normal and not a fault in the snapshot.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. A small emulator ran the game with random joystick moves, and logged which code ran and when. To see the whole journey, I switched off the damage to the player. One full lap takes about 73,000 TV pictures, or 25 minutes. The extra parts were given to the ship by changing memory, because random play rarely collects them.</p>
+<p>The script <code>tools/map.py</code> decodes the map and compares it with what the game builds. <code>tools/timing.py</code> measures the copy, with and without the pause.</p>
+<h2>Limits</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real timings are longer, and the exact share of torn pictures will differ.</li>
+<li>Sound was studied from the code and its timing. I didn't listen to it.</li>
+<li>I read the special weapons and the boss layouts only briefly.</li>
+<li>There is also a release for the larger 128K machine. I didn't look at it.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A map that winds like a snake</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A map that winds like a snake</h1>
+<p class="lead">The landscape is 9 tiles wide and 751 rows long. It is stored in under 2.7 kilobytes.</p>
+<h2>Strips</h2>
+<p>The route is a list of strip numbers. There are 57 strips, each a few rows tall, 355 rows in all. A strip can appear many times, and it can be reused shifted sideways, with whatever falls off one edge coming back at the other. The complete route uses 129 strips and 19 shifts, in 149 bytes.</p>
+<h2>Half a byte per tile</h2>
+<p>There are many kinds of tile, so a number needs a full byte. But tiles that appear together are often close to each other in the list. So each strip is stored as short runs. A run begins with two full bytes: how many tiles, and a starting number. After that, each tile needs only half a byte: how far it is from the start.</p>
+<div class="lab"><b>Unpack a real strip</b>
+<div class="row"><label>Strip <select id="r"></select></label><button id="p"></button><input type="range" id="s" min="0" value="0" aria-label="Tiles unpacked"></div>
+<canvas id="c" width="720" height="640" style="width:100%"></canvas>
+<p id="t"></p><p class="cap">Unpacked in your browser from the original bytes, using the game's tiles. The line shows the order. Colours mark the runs.</p></div>
+<h2>Why a snake?</h2>
+<p>If every row were read from left to right, the jump from the right edge back to the left would often land in a different kind of landscape, and a new run would have to start. Turning around at the edge means that neighbours in the data are always neighbours on the map.</p>
+<p>Each strip also chooses whether the snake runs along rows or columns, whichever packs better. A river flowing down the screen suits columns. In the end 41 strips use columns and 16 use rows.</p>
+<h2>Four levels, one route</h2>
+<p>The levels don't have separate maps. All four starting points lie in the same list, each further along than the last, and all of them run to the same end. The later levels are the last 572, 341 and 180 rows.</p>
+<h2>From big tiles to small ones</h2>
+<p>Each map tile is 16 by 16 pixels, made of four small ones. Their numbers are stored in four separate tables, one per corner, each 256 bytes and starting on a round address. The tile number is the low half of the address in all four, so finding the next corner is a single <code>INC D</code>.</p>
+<footer>Unpacking <code>$A3A0</code>, rows <code>$A445</code>, columns <code>$A46C</code>, runs <code>$A499</code>, sideways shift <code>$A40B</code>. Strips <code>$6E06</code>, route <code>$6D71</code>, corner tables <code>$7900</code>.</footer>
+</main>
+<script>
+const Q=unb64(FS.quarters),CH=unb64(FS.chars),c=$('#c').getContext('2d'),K=['#ffd43b','#22b8cf','#4ade80','#ff6b6b','#c79bf2','#fb923c'];let S;
+function decode(b){let k=2,n=0,base=0,run=-1;const nib=()=>{const v=b[k>>1],r=k%2?v&15:v>>4;k++;return r;},rows=nib(),m=nib(),o=[];
+ const tile=(r,q)=>{if(!n){base=nib()<<4|nib();n=nib()<<4|nib();run++;}n--;o.push({r,q,t:base+nib()&255,run});};
+ if(m)for(let q=0;q<9;q++)for(let i=0;i<rows;i++)tile(q%2?rows-1-i:i,q);else for(let r=0;r<rows;r++)for(let i=0;i<9;i++)tile(r,r%2?8-i:i);return{rows,m,o,len:b.length};}
+FS.strips.map(unb64).map(decode).forEach((d,i)=>$('#r').append(new Option(`${d.rows} rows by ${d.m?'columns':'rows'}, ${d.len} bytes for ${d.o.length} tiles`,i)));
+function draw(){const n=+$('#s').value,z=Math.min(80,Math.floor(600/S.rows)),X=(720-9*z)/2,P=o=>[X+o.q*z+z/2,20+o.r*z+z/2];c.fillStyle='#15171c';c.fillRect(0,0,720,640);
+ S.o.slice(0,n).forEach(o=>{for(let i=0;i<4;i++){const g=Q[i*256+o.t]*8;if(g+8<=CH.length)bits(c,CH.subarray(g,g+8),1,8,X+o.q*z+(i%2)*z/2,20+o.r*z+(i>>1)*z/2,z/16,'#8f8a55');}});
+ c.lineWidth=3;for(let i=1;i<n;i++){c.strokeStyle=K[S.o[i].run%6];c.beginPath();c.moveTo(...P(S.o[i-1]));c.lineTo(...P(S.o[i]));c.stroke();}if(n){c.fillStyle='#fff';c.beginPath();c.arc(...P(S.o[n-1]),6,0,7);c.fill();}
+ $('#t').textContent=`${n} of ${S.o.length} tiles, ${S.o[S.o.length-1].run+1} run${S.o[S.o.length-1].run?'s':''}.`;}
+function load(){S=decode(unb64(FS.strips[$('#r').value]));$('#s').max=S.o.length;$('#s').value=S.o.length;draw();}
+$('#r').onchange=load;let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<110)return;t=0;$('#s').value=+$('#s').value>=S.o.length?0:+$('#s').value+1;draw();},false);$('#s').oninput=()=>{pl.pause();draw();};load();
+</script></html>

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drawing through a stencil</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Drawing through a stencil</h1>
+<p class="lead">The hero walks behind a tree. How do you hide him without drawing the tree again?</p>
+<h2>Two answers to one problem</h2>
+<p><a href="../head-over-heels/window.html">Head over Heels</a> redraws everything in a small window, back to front. <i>Fairlight II</i> can't do that easily, because its scenery comes from slow scripts. So it keeps a finished picture of the room and changes only the hero.</p>
+<ol><li>Clear two small buffers.</li><li>For every object that overlaps the hero on screen, decide if it is in front of him. If it is, add its outline to the <b>stencil</b>.</li><li>Prepare the hero's own outline in the other buffer.</li><li>Go over the area once. Where the stencil is set, leave the screen alone. Everywhere else, put the background back and the hero on top.</li></ol>
+<div class="lab"><b>Walk behind the tree and in front of the rock</b>
+<canvas id="c" width="768" height="300" style="width:100%"></canvas>
+<div class="row"><input type="range" id="x" min="0" max="112" value="44" aria-label="Hero position"><button id="p"></button><label><input type="checkbox" id="on" checked> Use the stencil</label></div>
+<p class="cap">My own simplified shapes, combined with the game's formula for every pixel. The right side shows the stencil.</p></div>
+<h2>The same thing in the real game</h2>
+<div class="lab"><canvas id="r" width="768" height="205" style="width:100%"></canvas><p class="cap">Captured from the emulator as the hero passed behind the greenery. In the stencil, white means "something is in front here".</p></div>
+<h2>The formula</h2>
+<p>For each byte, with the stencil S and the hero's outline M (1 outside his body):</p>
+<pre><code>new    = (background AND M) OR hero
+screen = (screen AND S) OR (new AND NOT S)</code></pre>
+<p>It all happens in one pass, so nothing flickers. There is no moment when the hero is drawn over the tree and then covered again.</p>
+<h2>In front or behind?</h2>
+<p>The depth test (<code>$8C2C</code>) uses three comparisons, one for each direction. If any of them shows that the hero is on the near side, the object is behind him. Otherwise its outline goes into the stencil. In my walk of 446 drawing steps, 85 had something in front of the hero.</p>
+<p>The stencil is only ever built for the object that is moving. Everything standing still is already part of the picture.</p>
+<footer>Stencil <code>$B900</code>, hero's outline <code>$BA00</code>. Collecting outlines <code>$8B1C</code> and <code>$8C46</code>. Final pass <code>$8F04</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),W=128,H=72;let x=44,dir=1;
+const tree=(X,Y)=>((X-64)**2/400+(Y-22)**2/300<1)||(X>60&&X<68&&Y>30&&Y<60),rock=(X,Y)=>((X-98)**2/90+(Y-50)**2/36<1);
+const back=(X,Y)=>tree(X,Y)?((X*3+Y*5)%7<3?1:0):rock(X,Y)?((X+Y)%2):Y>44?((X+Y*2)%4===0?1:0):(Y%8===0||(X+(Y>>3)*6)%12===0)&&Y<40?1:0;
+const body=(X,Y)=>((X-8)**2+(Y-6)**2<26)||(X>3&&X<13&&Y>=10&&Y<32&&Math.abs(X-8)<3+Y/10);
+const ink=(X,Y)=>((X-8)**2+(Y-6)**2<26&&!((X-8)**2+(Y-6)**2<15))||(Y>=10&&Math.abs(X-8)>=2+Y/10)||Y===11||Y===20||(Y>20&&X===8);
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,768,300);const s=4;
+ for(let Y=0;Y<H;Y++)for(let X=0;X<W;X++){const hx=X-x,hy=Y-28,in_=hx>=0&&hx<17&&hy>=0&&hy<32,S=$('#on').checked&&tree(X,Y)&&in_,M=!(in_&&body(hx,hy));let v=back(X,Y);if(!S&&!M)v=ink(hx,hy)?0:1;c.fillStyle=!M&&!S?(v?'#ffd43b':'#3a2f00'):v?'#4ade80':'#0a2412';c.fillRect(X*s,8+Y*s,s,s);}
+ text(c,'Hero outline',540,28,COL.dim);text(c,'Stencil',670,28,COL.dim);
+ for(let Y=0;Y<34;Y++)for(let X=0;X<18;X++){c.fillStyle=body(X,Y)?'#ffd43b':'#333';c.fillRect(540+X*5,40+Y*5,5,5);c.fillStyle=$('#on').checked&&tree(X+x,Y+28)?'#fff':'#333';c.fillRect(660+X*5,40+Y*5,5,5);}}
+$('#x').oninput=e=>{pl.pause();x=+e.target.value;draw();};$('#on').onchange=draw;
+const pl=player($('#p'),dt=>{x+=dir*dt*.03;if(x>112)dir=-1;if(x<0)dir=1;x=Math.max(0,Math.min(112,x));$('#x').value=x;draw();},false);const _d=draw;draw=()=>{const k=x;x=Math.round(x);_d();x=k;};draw();
+{const q=FL2.stencil,r=$('#r').getContext('2d'),n=u=>unb64(u),s=2.2,G=(q.W*8*s+14);r.fillStyle='#15171c';r.fillRect(0,0,768,205);
+ const Y0=(191-q.sy)-q.y0,X0=((q.sx>>3)-q.x0)*8;const lay=(d,inv)=>{const o=new Uint8Array(q.W*q.H);for(let y=0;y<q.sh;y++)for(let b=0;b<q.sw;b++){const X=X0/8+b,Y=y+Y0;if(X>=0&&X<q.W&&Y>=0&&Y<q.H)o[Y*q.W+X]=inv?255-d[y*q.sw+b]:d[y*q.sw+b];}return o;};
+ [['Clean background',n(q.bg)],['Hero outline',lay(n(q.mk),1)],['Stencil',lay(n(q.st))],['Result',n(q.after)]].forEach(([t,d],i)=>{text(r,t,10+i*G,30,COL.dim);bits(r,d,q.W,q.H,10+i*G,44,s,i===1?COL.y:i===2?'#fff':COL.g);r.strokeStyle='#666';r.strokeRect(10+i*G+X0*s,44+Y0*s,q.sw*8*s,q.sh*s);});}
+</script></html>

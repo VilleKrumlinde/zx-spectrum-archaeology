@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The map is a timetable</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The map is a timetable</h1>
+<p class="lead">A tile map would list what is at each place. This one lists what happens next.</p>
+<h2>Two bytes at a time</h2>
+<p>The complete route is a list of byte pairs. The first byte says what to do, the second is a detail, usually the column. Kind zero means: wait this many scroll steps before you read on. When the screen scrolls, the game counts down. At zero it reads the next pairs until it meets another wait.</p>
+<div class="lab"><b>The first area</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Scroll step <input type="range" id="s" min="0" max="1056" value="140"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Left: the screen without soldiers. Right: the real list. The marked line is being waited for. New objects appear at the top edge.</p></div>
+<h2>Three landscapes for the price of one</h2>
+<p>All eight areas together are 534 objects and 310 waits, 1,689 bytes with the end mark. They unroll into a strip of about 16,700 pixels, or 90 screens. Stored as a plain picture it would be more than half a megabyte.</p>
+<p><img src="img/world.png" alt="Eight tall strips of yellow landscape side by side, each ending at a red gate in a blue wall, with palms, rivers, bridges, huts, trenches and black roads" width="554"></p>
+<p class="cap">All eight areas, at a quarter of their size. You start at the bottom of the first strip. I made this by letting the game's own code scroll without soldiers.</p>
+<p>This works because the ground is plain and objects don't have to fit a grid of tiles. A hut is one pair of bytes. A long trench is a left end, some middle pieces and a right end. The big bridge that you pass under in six of the areas is always the same five objects.</p>
+<h2>More than landscape</h2>
+<p>Since the list is read in order, anything that should happen at a certain point can be put in it:</p>
+<ul><li><b>Checkpoints.</b> 29 of the entries are markers that draw nothing. When you lose a life, the game walks <b>backwards</b> through the list to the last marker and starts again from there. No position needs to be saved. The eight gates are the same marker with the detail set to 1.</li>
+<li><b>Sound.</b> Six entries switch a background sound on or off.</li>
+<li><b>Extra enemies.</b> 21 entries set the side, height and rhythm of a second source of soldiers, or silence it.</li>
+<li><b>Vehicles.</b> The lorry, the motorcycle and the jeep are objects in the list like any other. They just start to move when they appear.</li></ul>
+<p>Even here one bit seems to be left over. Many first bytes have their top bit set, but the game always removes it. I found no use for it.</p>
+<p>Compare <a href="../ghosts-n-goblins/map.html">Ghosts 'n Goblins</a>, whose map is a list of small instructions too. The step from this list to that one is short.</p>
+<footer>List <code>$9236</code> to <code>$98CE</code>, reader <code>$9132</code>, table of drawing routines <code>$8012</code>, restart <code>$6C0F</code>. My decoder, <code>tools/route.py</code>, uses exactly these bytes. I tested the restart at three places, and each time it chose the nearest marker below.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),m=unb64(CM.map),im=new Image();
+const K={1:'bunker',2:'wooded cliff',3:'palm',4:'road marking',5:'diagonal road',6:'end of road',7:'rock',8:'road on the bridge',9:'bridge wall',10:'sandbags, left end',11:'sandbags, middle',12:'sandbags, right end',13:'water',14:'lower river bank',15:'box',16:'crate',17:'crate',18:'mortar',19:'mortar',20:'hut',21:'tent',22:'bridge arch',23:'road surface',24:'footbridge',25:'upper river bank',26:'lorry',27:'motorcycle',28:'jeep',29:'cliff, lower end',30:'cliff',31:'cliff, upper end',32:'prisoner and guards',33:'gate',34:'checkpoint',35:'trench, left end',36:'trench, middle',37:'trench, right end',38:'wooded cliff, side',39:'sound',40:'extra enemies'};
+const E=[];let step=0;for(let i=0;i<m.length;i+=2){const k=m[i]&127,a=m[i+1];E.push({i,k,a,step});if(k===0)step+=a+1;}
+function draw(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,420);c.fillStyle='#cdcd00';c.fillRect(14,20,512,368);
+ const bottom=2280-s*2,top=bottom-184;c.imageSmoothingEnabled=false;c.save();c.beginPath();c.rect(14,20,512,368);c.clip();if(im.width)c.drawImage(im,0,top+16,256,184,14,20,512,368);c.restore();
+ let cur=0;E.forEach((e,i)=>{if(e.step<=s)cur=i;});
+ for(let j=-10;j<=10;j++){const e=E[cur+j];if(!e)continue;const y=208-j*19;if(j===0){c.fillStyle='#4a3b12';c.fillRect(536,y-14,216,19);}
+  const col=e.k===0?'#777':j<=0?'#eee':'#888';text(c,hex(m[e.i])+' '+hex(e.a),542,y,col,'13px ui-monospace,monospace');text(c,e.k===0?'wait '+e.a:e.k===34&&e.a===1?'gate: stop':K[e.k]||'?',596,y,col,'13px system-ui,sans-serif');}
+ const e=E[cur];$('#t').textContent=`Step ${s}. ${e.i+2} of ${m.length} bytes used so far.`;}
+im.onload=draw;im.src='img/area1.png';$('#s').oninput=()=>{pl.pause();draw();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<40)return;t=0;$('#s').value=(+$('#s').value+1)%1057;draw();});draw();
+</script></html>

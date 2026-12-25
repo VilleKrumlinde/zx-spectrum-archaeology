@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire is a colour, water is a colour | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Fire is a colour, water is a colour</h1>
+<p class="lead">The Spectrum has one colour byte per 8 × 8 cell. The game uses it as a hazard map that is already on screen.</p>
+<pre><code>$9399  LD A,(HL)           <i>; colour of the cell under the character</i>
+       AND $38
+       CP  $28             <i>; cyan paper: water</i>
+       JR  Z,hit
+       LD  A,(HL)
+       AND $47
+       CP  $42             <i>; bright red ink: fire</i>
+       JR  Z,hit</code></pre>
+<p>Ordinary items can be red too, but they use the darker red. Brightness is what separates a cherry from a fire.</p>
+<figure class="lab" data-demo="water"><figcaption class="cap">The water routine ported to JavaScript, on real level layouts. Click to release a stream. The game never draws a single pixel of water.</figcaption></figure>
+<h2>A stream is a seven-cell snake</h2>
+<p>Water is a list of seven cell addresses. On each tick the front cell goes down if it can, sideways if it cannot, and turns round if both are blocked. The game colours the new front cell, restores the one that dropped off the tail, and shifts the list. That is two bytes written to the screen per tick, for something that looks like flowing water.</p>
+<p>Enemies touching a cyan cell are swept away by the colour test. A player touching one gets a "carried" flag, and from then on the player's position is copied from the second cell in the list. The ride needs no physics.</p>
+<h2>One test, two outcomes</h2>
+<p>Enemies and players share this routine. While it handles enemies, the instruction at <code>$93C4</code> is a <code>NOP</code>, so a hit falls through to the code that defeats them. For players it is patched to <code>RET</code>, and the caller decides what happens. This is the <a href="self-modifying.html">door trick</a> again.</p>
+<nav class="next" aria-label="Previous and next"><a href="level-packing.html">← Tiny levels</a><a href="drawing.html">Fast drawing →</a></nav>
+<footer><strong>How we know.</strong> Colour test <code>$9377</code>, water <code>$A15F</code> to <code>$A258</code>, falling and burning fire <code>$9F63</code> to <code>$A08D</code>. We triggered both effects by hand in the emulator. The water made exactly two colour writes per step, swept up enemies and carried the player. The fire appeared as described, but no enemy walked into it, so its effect on enemies comes from reading the code.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

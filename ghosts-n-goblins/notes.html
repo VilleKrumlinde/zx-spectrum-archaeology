@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script>
+<main>
+<h1>Field notes</h1><p class="lead">How the dig was done, what is certain, and what isn't.</p>
+<h2>Method</h2>
+<ol><li>Unpacked the snapshot into a 64K memory image (<code>tools/z80load.py</code>).</li><li>Traced the code from its jump tables with a small disassembler (<code>tools/z80dis.py</code>, <code>tools/codemap.py</code>).</li><li>Wrote an emulator with probes for profiling, timing and memory writes (<code>tools/z80emu.c</code>).</li><li>Turned each reading of the code into something measurable, then measured it.</li></ol>
+<p>Step 4 paid off. I first took the <a href="beam.html">stopwatch loop</a> for a frame-rate limiter. Patching it out left the speed unchanged, which killed that theory. Counting torn bytes gave the real answer.</p>
+<h2>Limits</h2>
+<ul><li>The emulator has no copy of the Spectrum ROM. The ROM routines the game calls (interrupt handler, keyboard scan, beeper) are imitated, and the ROM font is missing.</li><li>It ignores memory contention. T-state figures are nominal, and real machines run somewhat slower while the picture is being drawn.</li><li>Play was scripted, with invulnerability and some walls disabled to reach more of the game. Measurements come mostly from the first map.</li><li>Routine names and explanations are my interpretation. No original source code was available.</li></ul>
+<h2>Where a loop's time goes</h2>
+<p>Average per loop over 1,408 loops, out of 139,776 T-states (two TV frames):</p>
+<div class="scroll"><table><tr><th>Work</th><th>T-states</th></tr><tr><td>Painting background</td><td>56,426</td></tr><tr><td>Drawing sprites</td><td>17,001</td></tr><tr><td>Stopwatch wait</td><td>3,751</td></tr><tr><td>Rotating the animated patterns</td><td>2,384</td></tr><tr><td>Sorting objects</td><td>598</td></tr></table></div>
+<p class="cap">The rest is game logic, main-loop overhead, sound and waiting for the TV.</p>
+<h2>Memory map</h2>
+<div class="scroll"><table><tr><th>Address</th><th>Contents</th></tr>
+<tr><td><code>$5B90</code></td><td>Wall list, then weapon lists <code>$5BA3</code>/<code>$5BB0</code>, then ground list <code>$5BBD</code></td></tr>
+<tr><td><code>$5C80</code></td><td>Menu, high scores, key redefinition</td></tr>
+<tr><td><code>$6100</code></td><td>Set-up code behind a jump table, sprite preparation from <code>$664C</code></td></tr>
+<tr><td><code>$6F40</code> approx.</td><td>Compact source graphics</td></tr>
+<tr><td><code>$8000</code></td><td>Jump table, then draw (<code>$802C</code> on) and logic handler tables by object type</td></tr>
+<tr><td><code>$8CEE</code></td><td>Main loop</td></tr>
+<tr><td><code>$A000</code></td><td>Map interpreter and unrolled painters</td></tr>
+<tr><td><code>$BE00</code></td><td>Screen address table, one entry per two lines</td></tr>
+<tr><td><code>$BF00</code></td><td>Ring of visible map rows, 8 bytes each</td></tr>
+<tr><td><code>$BF72</code></td><td>Random generator state, among the game variables</td></tr>
+<tr><td><code>$C400</code></td><td>Prepared sprites (shifted and mirrored)</td></tr>
+<tr><td><code>$DE00</code></td><td>Enemies placed in the current section, 10 bytes each</td></tr>
+<tr><td><code>$DF00</code></td><td>Sixteen object slots</td></tr>
+<tr><td><code>$E000</code></td><td>Prepared background patterns, four shifts in four groups</td></tr>
+<tr><td><code>$F000</code></td><td>Maps</td></tr></table></div>
+<h2>An object slot</h2>
+<div class="scroll"><table><tr><th>Offset</th><th>Meaning</th></tr><tr><td>-2, -1</td><td>Previous and next slot</td></tr><tr><td>0</td><td>Sort key: the Y at which it may be drawn</td></tr><tr><td>1</td><td>Type, which is also the offset into both handler tables</td></tr><tr><td>2</td><td>Animation frame or direction</td></tr><tr><td>3, 4</td><td>X: shift 0 to 3, then cell</td></tr><tr><td>5</td><td>Y in 2-pixel units</td></tr><tr><td>6</td><td>X in 2-pixel units, for hit tests</td></tr><tr><td>8 to 13</td><td>Timers, flags, speed, health (use varies by type)</td></tr></table></div>
+<h2>An open question</h2>
+<p>The routine at <code>$67B9</code>, which draws the weapon icon, pushes a register pair four times. In the scene with no status bar it leaves early, after three pops. Its <code>RET</code> then uses the leftover value as an address. In my run with the starting weapon, that sent the CPU into the ROM near <code>$3800</code>. My emulator treats that as an immediate return.</p>
+<p>The game evidently survives this on real machines, so whatever the ROM holds there must return without harm. I can't confirm why without the ROM, and I can't rule out that this copy of the game was altered.</p>
+<h2>Credit</h2><p>The game was written by Keith Burkhill, published by Elite in 1986, from Capcom's arcade original. The graphics routines were first documented by <a href="https://www.emix8.org/ggdisasm/">emix8.org</a>, the starting point for this work.</p>
+</main></html>

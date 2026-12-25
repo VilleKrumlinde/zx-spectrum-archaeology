@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rooms are little programs</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<script src="js/room.js"></script>
+<h1>Rooms are little programs</h1>
+<p class="lead">A picture says what every pixel looks like. A script says how to make it.</p>
+<h2>A pen that follows orders</h2>
+<p>Everything in the game that looks like text or scenery goes through one routine. It reads bytes. A byte from 32 up means "draw this 8 by 8 tile". A smaller byte is an <b>order</b>: go to a place, change the colour, choose which way the pen moves after each tile, repeat something, or run another script and come back.</p>
+<p>That last order is what makes it powerful. A desk is a small script of its own. The classroom calls it nine times, at nine places.</p>
+<div class="lab"><b>Run the real script</b>
+<canvas id="c" width="760" height="560" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Room <select id="r"><option value="0">Classroom</option><option value="1">Locker room</option></select></label><label>Step <input type="range" id="s" min="0" max="400" value="120"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">These are the original script bytes, run by a JavaScript copy of the routine. The list shows the latest orders. Indented lines belong to a sub-script. The pupils are drawn by a separate routine and are left out.</p></div>
+<h2>What it costs</h2>
+<div class="scroll"><table><tr><th>Room</th><th>Own script</th></tr>
+<tr><td>Classroom</td><td>168 bytes</td></tr><tr><td>Hallway 1</td><td>136 bytes</td></tr><tr><td>Locker room</td><td>209 bytes</td></tr><tr><td>Hallway 2</td><td>140 bytes</td></tr><tr><td>Canteen</td><td>191 bytes</td></tr><tr><td>Gym</td><td>67 bytes</td></tr><tr><td>School yard</td><td>266 bytes</td></tr></table></div>
+<p>That is 1,177 bytes. With all the shared pieces it comes to 2,019, plus about 1,300 bytes for the tiles and letters they use. The nine stages of the game reuse the hallways.</p>
+<h2>Scripts that change other scripts</h2>
+<p>Four rooms share the same shell: walls, doors and floor in perspective. Only the colours differ. The language has no variables, so each room starts by <b>writing eight colours into the shell's script</b>. A small list says where each colour goes, and one colour can go to several places. Then the shell runs, already repainted.</p>
+<h2>Text in the middle of the code</h2>
+<p>To print something, the program calls the routine and puts the script right after the call. The routine takes its own return address, reads the script from there, and returns to the first byte behind it:</p>
+<pre><code>7352  EX (SP),HL       <i>; the return address points at the script</i>
+7353  CALL $7358       <i>; run it, HL ends up behind it</i>
+7356  EX (SP),HL       <i>; return to that place instead</i>
+7357  RET</code></pre>
+<p>It saves loading an address each time, and the text stands in the source code exactly where it is used.</p>
+<p>All drawing goes to a hidden copy of the screen first. A wipe then reveals it column by column, from the left one time and from the right the next.</p>
+<footer>Script routine <code>$7358</code>, orders <code>$7718</code>, shared objects <code>$774C</code>, room table <code>$7A26</code>. I checked my decoder against the game's memory for all nine stages. Colours and depth numbers were identical everywhere. The bitmap was identical too, except for the pupils and one picture in the yard, which are drawn by machine code.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let full=[room(0).n,room(1).n],t=0;
+function draw(){const r=+$('#r').value,max=full[r];$('#s').max=max;const n=Math.min(max,+$('#s').value),R=room(r,n);c.fillStyle='#15171c';c.fillRect(0,0,760,560);paintRoom(c,R,0,0,2);
+ if(R.last){c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(R.last[0]*16,R.last[1]*16,16,16*R.last[2]);}
+ text(c,'Latest orders',530,24,COL.dim);R.log.forEach((l,i)=>{const now=i===R.log.length-1;text(c,hex(l.a,4),530,56+i*38,'#777','12px ui-monospace,monospace');text(c,l.t,530+Math.min(3,l.d)*10,72+i*38,now?COL.y:'#ccc','13px system-ui,sans-serif');});
+ text(c,'Colour appears when an order sets it. The depth numbers are written at the same time,',10,415,COL.dim,'14px system-ui,sans-serif');text(c,'into a second map that you never see:',10,434,COL.dim,'14px system-ui,sans-serif');
+ for(let j=0;j<24;j++)for(let i=0;i<32;i++){const d=R.dp[j*32+i];c.fillStyle=d===255?'#22252d':`hsl(${200-d*9},65%,55%)`;c.fillRect(10+i*8,446+j*4.5,7,3.8);}
+ $('#t').textContent=`order ${n} of ${max}`;}
+$('#s').oninput=()=>{pl.pause();draw();};$('#r').onchange=()=>{$('#s').max=full[+$('#r').value];$('#s').value=0;draw();};
+const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;const s=$('#s');s.value=+s.value>=full[+$('#r').value]?0:+s.value+1;draw();},false);draw();
+</script></html>

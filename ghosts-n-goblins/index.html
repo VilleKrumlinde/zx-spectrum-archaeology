@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Digital archaeology: Ghosts 'n Goblins on the ZX Spectrum</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script>
+<main>
+<h1>How did they build this?</h1>
+<p class="lead">Digging through Ghosts 'n Goblins for the ZX Spectrum (1986): a scrolling arcade game in 48K, on a 3.5 MHz processor with no graphics hardware at all.</p>
+<p><img src="img/stage1-hill.png" alt="The first stage: a hill with a ladder and tombstones, above green ground" width="512"></p>
+<p>I took the program apart, wrote an emulator to watch it run, and tested each idea by measurement. These are the ten techniques I found most inventive, best first.</p>
+<ol class="top">
+<li><h2>Racing the TV beam with a stopwatch</h2><p>The game repaints the screen in full view, with no hidden buffer. It avoids flicker by starting at exactly the right moment. With no timer to rely on, each routine reports its own estimated cost, and the game waits out the difference. Without that wait, the TV catches 100 times more half-drawn graphics.</p><p class="more"><a href="beam.html">Replay a real frame</a></p></li>
+<li><h2>The renderer writes the physics</h2><p>There is no collision map. As the painter draws ground and tombstones, it jots down where they are. The physics then checks a list of a few entries instead of the world.</p><p class="more"><a href="collision.html">See the lists over the picture</a></p></li>
+<li><h2>The map is a program</h2><p>The whole world is 931 tiny instructions, 3,988 bytes. One byte in each is literally the address of the code to run. Level changes are invisible pieces of scenery.</p><p class="more"><a href="map.html">Scroll through the instructions</a></p></li>
+<li><h2>Position is the animation</h2><p>Arthur's walk frame and his position within a screen byte always change together. So twelve of the sixteen images a normal engine would store can never appear, and are never made.</p><p class="more"><a href="walk.html">Walk Arthur</a></p></li>
+<li><h2>One ring does four jobs</h2><p>All objects sit in one circular list, which acts as memory allocator, free list, drawing order and update order. Sorting it takes 0.31 steps per loop on average.</p><p class="more"><a href="lists.html">Watch the ring</a></p></li>
+<li><h2>The stack as a graphics chip</h2><p>Sprites are read with <code>POP</code> and backgrounds written with <code>PUSH</code>, nearly four times faster than the processor's own block copy. Sprite data is stored in a zigzag to match the drawing path.</p><p class="more"><a href="stack.html">Step through a sprite</a></p></li>
+<li><h2>Aimed shots by drawing a line</h2><p>Enemies fire at any angle without multiplying or dividing. The shot moves along an invisible line, using a line-drawing algorithm.</p><p class="more"><a href="tricks.html#aim">Aim one yourself</a></p></li>
+<li><h2>Colour only at the edges, clipping by darkness</h2><p>A typical loop writes over 5,000 bytes of graphics but only a couple of colour bytes. Sprites are never trimmed at the sides. They slide into columns that are black on black.</p><p class="more"><a href="stack.html">How the edges work</a></p></li>
+<li><h2>Code that rewrites itself</h2><p>Loop limits, screen addresses and jump distances are stored inside the instructions that use them, so reading them is free.</p><p class="more"><a href="tricks.html#smc">Seven examples</a></p></li>
+<li><h2>Something from nothing</h2><p>An addition that computes an exclusive-or for a perfect 31-bit random generator. A bold font made from the one in ROM. Water that ripples by rotating a single tile.</p><p class="more"><a href="tricks.html#rng">Randomness</a>, <a href="tricks.html#font">font</a>, <a href="tricks.html#water">water</a></p></li>
+</ol>
+<h2>What we can learn</h2>
+<ul><li><b>Look for things that always change together.</b> Position and animation, drawing and collision, sorting and allocation: each pair became one mechanism.</li>
+<li><b>Do work where the data already is.</b> The painter knows where the ground is, so let it say so.</li>
+<li><b>An estimate can beat a measurement.</b> A counter of rough costs replaced a timer the machine didn't have.</li>
+<li><b>Shape the data to the code.</b> Zigzag sprites, opcodes that are addresses, frames stored one byte off.</li></ul>
+<footer>Tools, limits and a memory map are in the <a href="notes.html">field notes</a>. Game by Keith Burkhill, Elite and Capcom, 1986. Graphics are shown for commentary. Starting point: <a href="https://www.emix8.org/ggdisasm/">emix8.org</a>.</footer>
+</main></html>

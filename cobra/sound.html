@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The interrupt ends the note</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>The interrupt ends the note</h1>
+<p class="lead">The Spectrum's speaker has no sound chip behind it. The processor must push it in and out by hand, and every extra instruction in that loop spoils the tone.</p>
+<h2>A loop with no exit</h2>
+<p>To play a note you toggle the speaker at a steady rate. You also have to stop at the right time. The normal way is to count, and test the counter in each round of the loop. The music in Cobra has no such test. The note loop is endless.</p>
+<p>What stops it is the interrupt, a signal that interrupts the processor 50 times per second. It counts the length of the note. As always, the processor has put the address where it was interrupted on the stack, so that it can go back. When the note is over, the interrupt routine throws that address away.</p>
+<div class="lab"><b>Step through the last moment of a note</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="b">Back</button><button id="n">Next step</button></div>
+<p id="t" style="min-height:4.5em"></p></div>
+<pre><code>8204  DEC L            <i>; count the note down</i>
+8205  JR NZ,$8208
+8207  POP AF           <i>; over: drop the way back into the loop</i>
+8208  POP AF           <i>; restore AF as usual</i>
+8209  EI
+820A  RETI             <i>; "return" to whatever is now on top</i></code></pre>
+<p>This way the loop contains nothing but sound. I ran each of the five tunes for up to 1,200 TV pictures. Every note and every rest that ended was ended by this <code>POP</code>.</p>
+<h2>Drums that never finish</h2>
+<p>Drums use the same idea in reverse. When a drum is due, the interrupt routine puts the address of the drum player on the stack before it returns. So the processor lands in the drum player and not in the note. That is an endless loop of clicks with changing pauses. It also points the next interrupt at a different routine, which drops the drum, restores the registers, and lets the note go on.</p>
+<p>So every drum lasts exactly one TV picture, 1/50 of a second. In a test of the title music, 310 drums were started and 310 were cut off this way.</p>
+<h2>Two voices from two counters</h2>
+<p>The note loop runs two counters side by side. Each one toggles the speaker when it reaches zero. Their lengths differ by one, so they slowly drift apart. That makes the sound fuller than a plain beep. The two paths through the loop are also padded with a jump that goes nowhere, so that both take the same time.</p>
+<h2 id="flag">The flag in the refresh register</h2>
+<p>During play there is no music, but there are sound effects. The game makes them in the time left over. In my run that was 39 percent. Again it has to stop when the interrupt comes, and again it does so cheaply.</p>
+<p>The processor has a register <code>R</code> that counts up by itself to keep the memory chips refreshed. Its top bit never changes by counting. Only a program can set it.</p>
+<pre><code><i>; before the noise: clear it</i>
+XOR A
+LD R,A
+<i>; the whole interrupt routine: set it</i>
+LD A,$FF
+LD R,A
+<i>; inside the noise loop</i>
+LD A,R             <i>; this instruction also sets the sign flag...</i>
+RET M              <i>; ...so if the top bit is set, stop</i></code></pre>
+<p>No memory is read and no register pair is tied up. It also explains why the interrupt routine of the game is only six instructions long. It does no work at all. It just raises a flag.</p>
+<h2 id="swap">Music in borrowed memory</h2>
+<p>The lower 16 kilobytes of the Spectrum's memory are shared with the video chip, which makes programs there run unevenly. That is bad for music. The good memory is full, though. So when a tune is needed, the game <b>swaps</b> the 2-kilobyte map with the music player, byte by byte, and swaps them back afterwards. Nothing is lost and no spare buffer is needed. The maps of the other two rounds come in by the same routine.</p>
+<footer>The music is stored at <code>$5B00</code> and runs at <code>$8000</code> (swap <code>$A936</code>). Addresses on this page are where it runs. Note loop <code>$81B4</code>, interrupt <code>$81EA</code>, drum entry <code>$820C</code>, drum exit <code>$8249</code>. Effects <code>$9F94</code>, interrupt in play <code>$A67C</code>. The reason for the swap is my reading of it, the swap itself is certain.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');const S=[
+ [['the tune player','address'],],
+ [['the tune player','address'],['the note loop','address']],
+ [['the tune player','address'],['the note loop','address'],['saved AF','data']],
+ [['the tune player','address'],['the note loop','address']],
+ [['the tune player','address']],
+ []];
+const TX=['The note loop is running. Below it on the stack waits the address of the tune player, which called it.','The interrupt strikes. The processor stores the place it was at, somewhere in the note loop.','The interrupt routine saves the register pair AF. It counts down and finds: this note is over.','First extra POP. It removes the saved AF, but only to get at what lies underneath.','The normal POP AF. This time it takes the address of the note loop. The value put into AF is rubbish, but nobody needs it.','RETI takes the next address. That is the tune player. The note has ended, and the loop never knew.'];
+const RUN=['note loop','interrupt','interrupt','interrupt','interrupt','tune player'];let i=0;
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);text(c,'Now running',60,40,COL.dim);['note loop','interrupt','tune player'].forEach((n,k)=>{const on=RUN[i]===n;c.fillStyle=on?COL.y:'#262932';c.fillRect(60,60+k*70,220,50);text(c,n,170,91+k*70,on?'#000':'#aaa','17px system-ui,sans-serif','center');});
+ text(c,'The stack (top is taken first)',400,40,COL.dim);for(let k=0;k<3;k++){const y=60+(2-k)*70,e=S[i][k];c.strokeStyle='#444';c.lineWidth=1;c.strokeRect(400,y,300,50);if(e){c.fillStyle=e[1]==='data'?'#5b4a86':'#1d4e63';c.fillRect(401,y+1,298,48);text(c,e[1]==='data'?e[0]:'back to '+e[0],550,y+31,'#fff','16px system-ui,sans-serif','center');}else text(c,'empty',550,y+31,'#555','14px system-ui,sans-serif','center');}
+ if(i)text(c,['','interrupt: push','PUSH AF','POP AF','POP AF','RETI'][i],400,300,COL.g,'17px ui-monospace,monospace');text(c,`Step ${i+1} of 6`,60,300,COL.dim);$('#t').textContent=TX[i];$('#b').disabled=i===0;$('#n').textContent=i===5?'Start again':'Next step';}
+$('#n').onclick=()=>{i=(i+1)%6;draw();};$('#b').onclick=()=>{i=Math.max(0,i-1);draw();};draw();
+</script></html>

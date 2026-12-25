@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The map is a program</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="js/common.js"></script><script src="js/data-map.js"></script>
+<main>
+<h1>The map is a program</h1>
+<p class="lead">The whole game world is 931 four-byte instructions: 3,988 bytes. The drawing engine doesn't look the map up. It <em>runs</em> it.</p>
+
+<h2>Four bytes per command</h2>
+<p>The world is stored as rows, each 16 pixels tall. A row is a list of commands that read like this: <em>"for the next 40 cells, paint brickwork, using this pattern, in this colour"</em>.</p>
+<div class="lab"><b>Scroll the first map</b>
+<p class="cap">Twelve rows decoded from the binary, drawn as their commands. The highlighted command is the one each row's cursor points at.</p>
+<canvas id="c" width="900" height="432" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><input id="x" type="range" min="0" max="400" value="0" step="0.25" aria-label="Scroll position"><span id="xl" class="mono"></span></div>
+<div class="row cap"><span><i class="sw" style="background:#15171c;border:1px solid #888"></i> empty</span><span><i class="sw" style="background:#3f9b4f"></i> solid ground</span><span><i class="sw" style="background:#8d6e3a"></i> textured fill</span><span><i class="sw" style="background:#22b8cf"></i> stamp (edge, tombstone...)</span><span><i class="sw" style="background:#e03131"></i> trigger</span></div>
+<div class="scroll"><table id="tab"></table></div></div>
+
+<h2>The second byte is a jump address</h2>
+<p>A normal interpreter would read an opcode, look it up in a table and jump. This one skips the lookup. The second byte of each command <strong>is already the low half of the address to jump to</strong>:</p>
+<pre><code>A1E9  LD L,(IY+1)      <i>; opcode: 03, 06, 09, 0C, 0F, 12, 15</i>
+A1EC  LD H,$A1         <i>; page of the table ($A0 or $A1, see below)</i>
+      ...
+A1FD  JP (HL)          <i>; go</i>
+
+A003  JP A2FB          <i>; 03 empty space</i>
+A006  JP A428          <i>; 06 fill, ground if solid</i>
+A009  JP A22B          <i>; 09 end of row</i>
+A00C  JP A48A          <i>; 0C stamp one piece of scenery</i>
+A00F  JP A40D          <i>; 0F fill, never ground</i>
+A012  JP A3F5          <i>; 12 fill, second texture type</i>
+A015  JP A46A          <i>; 15 trigger the next section</i></code></pre>
+<p>That's why opcodes count in threes: a <code>JP</code> instruction is three bytes. Forth programmers call this kind of design threaded code.</p>
+<p>There are two tables. Page <code>$A0</code> holds the fast painters. Page <code>$A1</code> holds versions that clip at the top or bottom of the screen. The game chooses by <em>rewriting the operand</em> of <code>LD H</code>, and only checks at the first two rows and the last one. Rows in between can't touch an edge.</p>
+
+<h2>Level triggers are scenery</h2>
+<p>Opcode <code>15</code> paints nothing. When it scrolls into view it changes the section number and raises a flag, so the main loop loads the next section's enemies. Its width is zero. No code anywhere has to compare your position with a list of section boundaries.</p>
+
+<h2>A cursor in every row</h2>
+<p>With compressed rows you can't jump to an arbitrary column. The game never needs to. Each visible row keeps its own bookmark: which command it is in, and how far into it. Scrolling right by one cell just adds one to the offset, and steps to the next command when the run is used up (<code>$9394</code>). Scrolling left does the reverse (<code>$93FE</code>).</p>
+<p>Climbing works too. The four bytes before each row are pointers to the rows above and below it, so the rows form a doubly linked list. When a new row scrolls in, the oldest row's record is unhooked and reused. Nothing is moved in memory. Only that new row has to be scanned from its beginning.</p>
+
+<h2>How small is it?</h2>
+<div class="scroll"><table><tr><th>Map</th><th>Rows</th><th>Commands</th><th>Bytes</th><th>One byte per 8×16 cell</th></tr>
+<tr><td>0</td><td>12</td><td>201</td><td>852</td><td>5,196</td></tr><tr><td>1</td><td>33</td><td>590</td><td>2,492</td><td>15,543</td></tr><tr><td>2</td><td>21</td><td>140</td><td>644</td><td>9,744</td></tr>
+<tr><td><b>All</b></td><td><b>66</b></td><td><b>931</b></td><td><b>3,988</b></td><td><b>30,483</b></td></tr></table></div>
+<p>The bottom row of the first map, the full length of the graveyard and forest, is five commands.</p>
+<p class="cap">Bytes include the row links. The comparison uses each map's widest row as its width.</p>
+<footer>Code: interpreter <code>$A19E</code>. Data: <code>$F028</code> to <code>$FFBB</code>. Decoder: <code>tools/mapdump.py</code>.</footer>
+</main>
+<script>
+const NAMES={0:'colour only',3:'empty',6:'fill',9:'end',12:'stamp',15:'fill (decor)',18:'fill 2',21:'trigger'};
+const c=$('#c').getContext('2d'),V=30,CW=30,RH=36;let X=0,dir=1;
+function find(cmds,x){let p=0;for(let i=0;i<cmds.length;i++){const w=cmds[i][0];if(x<p+w)return[i,p];p+=w;}return[cmds.length-1,p];}
+function draw(){c.fillStyle='#0b0c0f';c.fillRect(0,0,900,432);const out=[];
+  MAPROWS.forEach((r,ri)=>{const[ci,cp]=find(r.cmds,X);let p=0;
+    r.cmds.forEach((k,i)=>{const[w,op,arg]=k,x0=(p-X)*CW,x1=(p+w-X)*CW,y=ri*RH;p+=w;
+      if(op===21&&x0>=0&&x0<900){c.fillStyle='#e03131';c.fillRect(x0-2,y,5,RH);return;}
+      if(x1<=0||x0>=900||!w)return;
+      if(op===12){c.fillStyle='#22b8cf';c.fillRect(x0+3,y+3,CW-6,RH-6);}
+      else if(op===3||op===0||op===9){c.fillStyle='#15171c';c.fillRect(x0,y,x1-x0,RH);}
+      else{const solid=(op===6||op===18)&&!(arg&12);c.fillStyle=solid?'#3f9b4f':'#8d6e3a';c.fillRect(x0,y,x1-x0,RH);if(solid){c.fillStyle='#a6f0b0';c.fillRect(x0,y,x1-x0,4);}}
+      c.strokeStyle='#0008';c.lineWidth=1;c.strokeRect(x0+.5,y+.5,x1-x0,RH-1);
+      if(i===ci){c.strokeStyle='#ffd43b';c.lineWidth=3;c.strokeRect(Math.max(1.5,x0),y+1.5,Math.min(898,x1)-Math.max(1.5,x0),RH-3);}});
+    const k=r.cmds[ci];out.push(`<tr><td class="mono">$${r.addr}</td><td class="mono">${k.map(v=>hex(v)).join(' ')}</td><td>${NAMES[k[1]]||'?'} × ${k[0]}</td><td>${Math.floor(X)-cp} cells in</td></tr>`);});
+  $('#tab').innerHTML='<tr><th>Row</th><th>Command</th><th>Meaning</th><th>Cursor</th></tr>'+out.join('');$('#x').value=X;$('#xl').textContent='cell '+Math.floor(X);}
+$('#x').oninput=e=>{X=+e.target.value;pl.pause();draw();};
+const pl=player($('#play'),dt=>{X+=dir*dt*.008;if(X>400){X=400;dir=-1;}if(X<0){X=0;dir=1;}draw();});draw();
+</script></html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipping by drawing into ROM | Bubble Bobble, excavated</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js"></script><script src="js/pages.js"></script>
+</head>
+<body>
+<main>
+<h1>Clipping by drawing into ROM</h1>
+<p class="lead">The cheapest way to handle an edge case is to make it harmless.</p>
+<p>The screen layout is awkward, so the game finds each row's address in a table at <code>$FD00</code>, with 32 entries for 24 visible rows. The other entries, and the two rows behind the score, point into ROM.</p>
+<figure class="lab" data-demo="clip"><figcaption class="cap">The full sprite is drawn every time. The parts shown in red are written to addresses that cannot change.</figcaption></figure>
+<p>This costs the off-screen rows some wasted time, but in return the drawing code contains no edge tests. (The eraser has a single one: it skips a sprite that was entirely below the screen.) In 1,200 frames of level 1, the game made 9,187 writes to ROM.</p>
+<h2>The table with a double life</h2>
+<p>The hidden top rows point to <code>$01FF</code>, an oddly specific choice when any ROM address would do. The reason seems to be the interrupt system.</p>
+<p>On the Spectrum, a custom interrupt handler usually needs a block of 257 equal bytes, because the processor builds the handler's address from two neighbouring bytes at an unpredictable place in it. The game fills <code>$FC00</code> to <code>$FCFF</code> with <code>$FF</code>. That is only 256. The last byte needed is at <code>$FD00</code>, which is the first byte of the row table:</p>
+<pre><code>$FC00  FF FF FF ... FF     <i>; 256 bytes of $FF</i>
+$FD00  <b>FF</b> 01               <i>; row 0 -> $01FF, and byte 257</i>
+$FD02  FF 01               <i>; row 1 -> $01FF</i>
+$FD04  40 40               <i>; row 2 -> $4040, first visible row</i></code></pre>
+<p>Pointing the row at an address ending in <code>FF</code> lets one byte serve both tables.</p>
+<h2>An instruction that is half in ROM</h2>
+<p>All those <code>$FF</code> bytes send the interrupt to address <code>$FFFF</code>, the very last byte of memory. It holds <code>$18</code>, the opcode for a relative jump. The jump distance is the next byte, and the next address wraps round to <code>$0000</code>, the start of the ROM, which always contains <code>$F3</code>, or −13. The processor jumps back to <code>$FFF4</code>, where there is room for a normal <code>JP</code> to the handler. This was a known trick of the period, and here it fits neatly with the rest.</p>
+<nav class="next" aria-label="Previous and next"><a href="drawing.html">← Fast drawing</a><a href="jump-table.html">Jumps as data →</a></nav>
+<footer><strong>How we know.</strong> Row table <code>$FD00</code>, vector block <code>$FC00</code>, entry point <code>$FFF4</code>. The snapshot was even saved with the processor at <code>$FFFF</code>. That the shared byte was intentional is our inference; the bytes themselves are certain.</footer>
+</main>
+<script src="js/data.js"></script>
+<script src="js/demos.js"></script>
+</body>
+</html>

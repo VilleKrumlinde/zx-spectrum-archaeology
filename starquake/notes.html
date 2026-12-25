@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starquake: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="shuffle">A shuffle that can always be solved</h2>
+<p>The core has nine slots, and all nine parts are missing at the start. Five of the slots ask for a part drawn at random, so the shopping list differs from game to game.</p>
+<p>A table holds 18 pairs of rooms. The game goes through it in two halves of nine. In the first half it places each of the nine parts once, starting at a random point in the list. In the second half it goes through the parts again, but often swaps one for some other item. A coin toss picks one room of each pair.</p>
+<p>So each part exists at least once, and often twice. I dealt 60 games: all nine parts were always present, with 13 to 18 useful items among the 18. An access card and a key are placed separately, with four possible rooms each. All 20 items ended up in 44 different rooms.</p>
+<h2 id="codes">Door codes that are never stored</h2>
+<p>Security doors ask for three symbols. The game doesn't keep a list of codes. It calculates one from the room number, the position on the screen and two random bytes chosen at the start of the game, using a few <code>XOR</code> steps (<code>$D5FD</code>). The same door always wants the same code within one game, and usually a different one in the next. My own version of the formula gave the same codes as the game for five test cases. Across all possible start values, all 125 combinations occur.</p>
+<h2>Teleports with passwords</h2>
+<p>The 15 teleports do have a list: five letters and a room number each, seven bytes per entry (<code>$D036</code>). To travel, you type the code of the destination. So the player's notebook is the save file for this part of the game.</p>
+<h2>512 yes-or-no questions</h2>
+<p>Two maps of 64 bytes hold one bit per room. One records which rooms you have seen. It gives 250 points for each new one and the exploration figure at the end. The other records whether a room's bonus item is still there (<code>$A350</code> and <code>$A390</code>).</p>
+<h2>Items in no particular place</h2>
+<p>The 45-entry item table stores a room, but the exact spot is chosen from the places marked in the scenery when you walk in. The choice depends on the room and the game's start value, so an item doesn't jump around between visits.</p>
+<h2>Platforms that crumble</h2>
+<p>BLOB can lay up to 12 platforms at once. The game updates just one of the 12 per picture, in turn. That is enough, since they only change every 12 pictures. In 25 tests, nearly all lasted between 52 and 94 pictures, so one to two seconds. A new platform clears the bright bit of its cells, which makes it <a href="colour.html">solid</a>. When it is gone, the bit is set again.</p>
+<h2>Lights in the lift</h2>
+<p>The arrows in a lift light up one after another. When the room is drawn, each arrow is filed in one of 48 places, worked out from its position. The game then visits one place per picture and switches that arrow on, or off in the next round (<code>$DCE6</code>). The movement upwards comes from the filing order alone.</p>
+<h2>Pockets as a queue</h2>
+<p>BLOB carries four items. Picking up a fifth pushes the oldest one out, and it stays in the room where it fell. One block copy moves the whole queue (<code>$D1D5</code>).</p>
+<h2>Text inside the code</h2>
+<p>Messages stand directly after the call that prints them. The print routine takes its own return address as the start of the text, prints up to a marker, and returns to the byte after it (<code>$D3C1</code>). No text needs an address. Where a number must change, the program writes it into the message before printing.</p>
+<h2>An invisible sprite that must stay in line</h2>
+<p>To hide a sprite, the game points it at an empty picture (<code>$DF40</code>). Only the first of its four shifted copies is really empty. Right behind it begins the sprite routine itself. When BLOB disappears, the game first rounds his position down to a full byte. I take this to be the reason: otherwise he would be drawn as program code.</p>
+<h2>Leftovers</h2>
+<ul><li>Behind the table of note lengths sits a scrap of the programmer's source text, with the words <code>LD DE,MUSNOTES</code> (<code>$DAAE</code>).</li>
+<li>The painter checks a random number twice to get a better colour, but nothing changes it in between. The second check can never help (<code>$EA73</code>).</li>
+<li>The default high score table spells the title downwards: STA, TAR, ARQ, RQU and so on.</li></ul>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so I read the program from scratch. The emulator has no ROM, and the game uses four of its services: printing, multiplication, the picture counter and the interrupt. I wrote simple replacements. A script played with random keys and topped up lives and energy. For tests I moved BLOB to chosen rooms by changing memory.</p>
+<h2>Limits</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real drawing takes somewhat longer. The margins in <a href="sprites.html#beam">the race with the beam</a> are smaller on a real machine.</li>
+<li>I assumed 900 cycles for the ROM's interrupt routine.</li>
+<li>The random player saw 15 rooms in the timed run. Other rooms were visited one at a time.</li>
+<li>I read the code for the pyramid, where items are exchanged, and for the final repair of the core, but did not play them through.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>
