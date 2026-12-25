@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nebulus: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="hero">The hero who never moves</h2>
+<p>Turning the tower instead of moving the hero has a pleasant side effect. He is always drawn at the same place across the screen, so his pictures are never shifted. The enemies need four shifted copies of every drawing.</p>
+<p>The hero has 74 drawings, 7,600 bytes, the largest block of data in the game. There are two complete sets, for left and right. Many drawings are four bytes wide, but the outer two bytes are always empty and only have a mask. The mask gives him a black outline. The format leaves the empty bytes out, 6 bytes per line instead of 8.</p>
+<h2>Steps and stairs</h2>
+<p>If the hero walks into a step, he hops onto it by himself. It is a jump from a second, lower table. If he walks off an edge, the game looks at the cells below him and pushes him to the free side, so that he falls clear of the ledge.</p>
+<h2>Balls that wait for you</h2>
+<p>One kind of bouncing ball starts without a direction. Each time it lands, it checks two things: is the hero standing at the same height, and is he within a quarter of a turn? If so, it chooses his side and starts to move. I tried both sides, and it came towards the hero each time. A quarter turn away or more, it stayed where it was.</p>
+<h2>Born from an explosion</h2>
+<p>Enemies appear in a small cloud. It is the explosion of a destroyed enemy, played backwards.</p>
+<h2>A game without chance</h2>
+<p>There is a random number generator, but only sound effects use it. I played the same moves twice with different random seeds, and the enemies and the hero did exactly the same for 700 loop passes. If you know a tower, it holds no surprises.</p>
+<h2 id="music">Two voices, one unit apart</h2>
+<p>The melody uses a loop with two counters. Each flips the speaker when it runs out. The second always gets a pitch value one higher than the first. The two drift against each other, which gives a full, moving tone from a single speaker.</p>
+<p>I found the same loop, almost instruction for instruction, in <a href="../uridium/index.html">Uridium</a> and in Zynaps, two other games published by Hewson. Zynaps also has the same table of 26 pitches. I can't tell who wrote it first.</p>
+<p>If you turn the sound off, the game replaces the instruction that moves the speaker with two that cancel each other out: <code>INC HL</code> and <code>DEC HL</code>. The music still "plays", silently, and the title page keeps its timing.</p>
+<h2>Noise from the program itself</h2>
+<p>One rumbling effect reads the first 256 bytes of the game's own code and sends one bit of each to the speaker. Others read the computer's ROM in the same way. Why store noise when you are surrounded by it?</p>
+<h2>Water and stars</h2>
+<p>The sea is a pattern of 80 lines, from a few dots to solid blue. It does not move by itself, only with the view. The stars turn with the tower. Before it wipes a star, the game checks that the dot is still there, so that it doesn't damage something drawn over it.</p>
+<h2>A soft camera</h2>
+<p>The view follows the hero up and down by a quarter of the remaining distance each time. This small division makes it start fast and stop gently.</p>
+<h2>Packed, but not moved together</h2>
+<p>The bits that describe the rows need 1,138 bytes for all towers. But each tower has a fixed space of 512 bytes for them, so 2,958 bytes in between stay empty. Perhaps the space was planned for taller towers. That is a guess.</p>
+<h2>Left over</h2>
+<ul><li>The code knows ledges that slide you the other way. No tower uses them.</li>
+<li>The drawing and sound routines are reached through a list of 53 jumps at one place. 14 of them are never used by code I could trace. It looks as if the program was written in two parts that were assembled separately.</li>
+<li>Other versions of Nebulus have a bonus stage with a submarine between the towers. Here the submarine only brings the hero and picks him up. I found no code for such a stage, and Wikipedia also says that it is missing from this version.</li></ul>
+<h2>A cheat</h2>
+<p>During the game, hold <b>Caps Shift</b>, <b>N</b> and <b>E</b> together. Losing a life no longer costs anything. After that, Caps Shift and a number from 1 to 8 takes you to that tower. Space turns it off. I found this in the code, and it worked in the emulator.</p>
+<h2>How I worked</h2>
+<p>I read all the code I could reach and ran the game in a small emulator. I rewrote the tower builder twice, in Python and in JavaScript. The Python version was compared with the game in 1,465 pictures from all towers, and the JavaScript version with the Python one in 400 views. To see higher parts of the towers, I placed the hero there by changing the memory.</p>
+<h2>Limits</h2>
+<ul><li>The slowdown from shared video memory is only approximated. Where it matters, the text says so.</li>
+<li>I did not play the towers from bottom to top. Lifts, doors, shots, falling and the end of a tower were tested one at a time.</li>
+<li>The emulator has no copy of the ROM, so I have not heard the effects that read it.</li>
+<li>The snapshot was saved on the title page and asks for a different kind of interrupt than the program sets up. I started the game from its first instruction instead.</li></ul>
+<footer>The hero's drawing routine is at <code>$B636</code>, jump tables <code>$8643</code> and <code>$864F</code>, music <code>$A1BD</code>, effects <code>$A41C</code>, random numbers <code>$A86C</code>, stars <code>$B965</code>, camera <code>$AC22</code>, list of jumps <code>$A700</code>, cheat <code>$8115</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Background: <a href="https://en.wikipedia.org/wiki/Nebulus_(video_game)">Wikipedia</a>.</footer>
+</main>
+</html>

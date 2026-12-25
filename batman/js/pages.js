@@ -1,0 +1,1 @@
+siteNav([['index.html','Batman'],['engine.html','Engine'],['notes-in-bits.html','Notes in bits'],['map.html','Map'],['stone.html','Restart stone'],['powers.html','Powers'],['machines.html','Two machines'],['notes.html','Field notes']]);

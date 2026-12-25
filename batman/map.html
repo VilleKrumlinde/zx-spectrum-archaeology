@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A map without a map</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A map without a map</h1>
+<p class="lead">The cave has 151 rooms and 145 doors. Nowhere does the program say which door leads where.</p>
+<h2>The number is the place</h2>
+<p>The obvious way to connect rooms is a list: this door goes to room 17, that one to room 42. Batman has no such list. Each room has a number of three digits, written in base 16, and each digit is a coordinate in a block of 16 by 16 by 16 places.</p>
+<p>Going through a door adds or subtracts one from the first or second digit. Falling through a missing floor adds one to the last, and climbing out through the top subtracts one. Then the game searches for a room with the new number.</p>
+<div class="lab"><b>The real cave, one level at a time</b>
+<div class="row"><label>Level <input type="range" id="lv" min="0" max="8" value="4"></label><span id="ln"></span></div>
+<canvas id="c" width="800" height="560" style="width:100%"></canvas>
+<div class="row"><button id="b0">First digit -1</button><button id="b1">First digit +1</button><button id="b2">Second digit -1</button><button id="b3">Second digit +1</button><button id="b4">Up</button><button id="b5">Down</button></div>
+<p id="t"></p><p class="cap">Room numbers and doors from the game. Gaps in the squares are doors. You can also select a room by clicking on it. Level 8 is the deepest.</p></div>
+<h2>Does it fit together?</h2>
+<p>With a scheme like this, a small mistake would lead into nowhere. I decoded all rooms and checked. Every one of the 290 door sides has a room behind it, with a door in the matching wall. All 20 rooms without a floor have a room below. And everything is one connected cave.</p>
+<h2>Seeing into the next room</h2>
+<p>Because the neighbour is so easy to find, the game can do something extra. Where one of the back walls is open, it reads the recipe of the next room as well and draws its objects behind the opening. The same routine is simply called again with a different number.</p>
+<h2>How big is a room?</h2>
+<p>The rooms take 2,476 bytes together, 16.4 on average. The smallest is 7 bytes and the largest 60. They are written as recipes that can use other recipes: 14 shared ones, in 194 bytes, are called 123 times. In all they place 1,309 objects. The most efficient room here puts 30 objects into 14 bytes. Head over Heels kept this format, and <a href="../head-over-heels/rooms.html">its report has a page where you can decode rooms</a>.</p>
+<p>The recipe also holds one of eight sizes, eight colour schemes, a wall style, a style for each door and one of eight floors. One "floor" means no floor at all, and another is deadly to touch.</p>
+<h2>How I checked this</h2>
+<p>My decoder reads every room to exactly its last byte. Then I made the game itself build each of the 151 rooms, and compared the type of place, the position and the order of all objects. They were identical.</p>
+<footer>Rooms <code>$5BD0</code>, shared recipes <code>$5B00</code>, room search <code>$6D69</code>, new number after a door <code>$6603</code>, neighbours <code>$6AD2</code>. The check is in <code>tools/rooms.py</code>.</footer>
+</main>
+<script>
+const R={},s0=BAT.rooms,LEN=BAT.bytes.split(',');for(let i=0,k=0;i<s0.length;i+=5,k++)R[s0.substr(i,3)]={d:parseInt(s0.substr(i+3,2),16),len:+LEN[k]};
+const c=$('#c').getContext('2d'),W=48,H=34,X=26,Y=10;let sel='8A4';
+const D=[[4,1],[8,1],[4,-1],[8,-1]];
+const go=(id,sh,d)=>{const v=parseInt(id,16),n=((v>>sh&15)+d)&15;return hex(v&~(15<<sh)|n<<sh,3);};
+function draw(){const L=+sel[2];$('#lv').value=L;c.fillStyle='#15171c';c.fillRect(0,0,800,560);let n=0;
+ for(let a=0;a<16;a++){text(c,hex(a,1),X+a*W+W/2,Y+16*H+18,COL.dim,'12px ui-monospace,monospace','center');text(c,hex(a,1),12,Y+(15-a)*H+22,COL.dim,'12px ui-monospace,monospace','center');}
+ for(let a=0;a<16;a++)for(let b=0;b<16;b++){const id=hex(a<<8|b<<4|L,3),r=R[id],x=X+a*W,y=Y+(15-b)*H;if(!r){c.fillStyle='#1e2128';c.fillRect(x+3,y+3,W-6,H-6);continue;}n++;
+  c.fillStyle=id===sel?COL.y:r.d&16?'#0c0d10':r.d&32?'#7a2020':'#24606e';c.fillRect(x+3,y+3,W-6,H-6);c.strokeStyle='#cfd3dc';c.lineWidth=2;
+  c.fillStyle=id===sel?COL.y:'#cfd3dc';
+  const seg=(x1,y1,x2,y2,door)=>{c.beginPath();if(door){const mx=(x1+x2)/2,my=(y1+y2)/2,ux=Math.sign(x2-x1)*6,uy=Math.sign(y2-y1)*6;c.moveTo(x1,y1);c.lineTo(mx-ux,my-uy);c.moveTo(mx+ux,my+uy);c.lineTo(x2,y2);}else{c.moveTo(x1,y1);c.lineTo(x2,y2);}c.stroke();};
+  const l=x+3,q=x+W-3,t=y+3,u=y+H-3;seg(l,t,q,t,r.d&1);seg(q,t,q,u,r.d&2);seg(l,u,q,u,r.d&4);seg(l,t,l,u,r.d&8);
+  text(c,id,x+W/2,y+H/2+5,id===sel?'#111':'#eee','12px ui-monospace,monospace','center');}
+ $('#ln').textContent=`Level ${L}: ${n} rooms`;const r=R[sel];
+ if(!r){$('#t').textContent='Select a room.';}else{const ex=D.map(([s,d],k)=>r.d>>k&1?go(sel,s,d):0).filter(Boolean);if(r.d&16)ex.push(go(sel,0,1)+' (by falling)');
+  $('#t').innerHTML=`Room <b>${sel}</b>, stored in ${r.len} bytes. ${sel==='8A4'?'The game starts here. ':''}Exits calculated from the number: ${ex.join(', ')||'none sideways or down'}.${r.d&16?' It has no floor.':r.d&32?' Its floor is deadly.':''}`;}
+ [[8,-1],[8,1],[4,-1],[4,1],[0,-1],[0,1]].forEach(([s,d],i)=>{const g=go(sel,s,d);$('#b'+i).disabled=!r||!R[g]||(s?!(r.d>>D.findIndex(q=>q[0]===s&&q[1]===d)&1):d>0?!(r.d&16):!(R[g].d&16));$('#b'+i).onclick=()=>{sel=g;draw();};});}
+$('#lv').oninput=()=>{const L=$('#lv').value;sel=Object.keys(R).find(k=>k[2]===L)||sel;draw();};
+$('#c').onclick=e=>{const b=$('#c').getBoundingClientRect(),x=(e.clientX-b.left)*800/b.width,y=(e.clientY-b.top)*560/b.height,a=Math.floor((x-X)/W),q=15-Math.floor((y-Y)/H);if(a<0||a>15||q<0||q>15)return;const id=hex(a<<8|q<<4|+$('#lv').value,3);if(R[id]){sel=id;draw();}};
+draw();
+</script></html>

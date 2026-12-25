@@ -3,7 +3,7 @@
 <h1>Head over Heels: how it was built</h1>
 <p class="lead">A solid-looking 3D world of 301 rooms, in 48 kilobytes. The rooms themselves take less than five.</p>
 <p><img src="img/room.png" alt="An isometric room in cyan: a wire-mesh wall crosses a tiled floor, with a hero standing behind it" width="512"></p>
-<p>ZX Spectrum, 1987. Written by Jon Ritman, with graphics by Bernie Drummond, for Ocean. You steer two creatures, Head and Heels, through rooms of blocks, conveyors and traps drawn at an angle. Things pass behind and in front of each other correctly, everywhere, all the time. That is the hard part, and most of this list is about it.</p>
+<p>ZX Spectrum, 1987. Written by Jon Ritman, with graphics by Bernie Drummond, for Ocean. You steer two creatures, Head and Heels, through rooms of blocks, conveyors and traps drawn at an angle. Things pass behind and in front of each other correctly, everywhere, all the time. That is the hard part, and most of this list is about it. Much of the engine was written a year earlier for Batman, and that report shows <a href="../batman/engine.html">what was already there</a>.</p>
 <h2>The top list</h2>
 <ol class="top">
 <li><h2>Repaint only a small window, and never store the background</h2><p>When something moves, the game works out the small rectangle that changed and rebuilds just that in a 256-byte buffer: wall, floor, then every object that touches it. No copy of the empty room exists anywhere. It is recalculated from a 64-byte table each time.</p><p class="more"><a href="window.html">Step through a real window</a></p></li>

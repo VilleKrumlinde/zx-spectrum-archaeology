@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: the landscape is a chain</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/zy.js"></script>
+<main>
+<h1>The landscape is a chain</h1>
+<p class="lead">If every piece only knows how far it is from the one before, you can move them all by moving the first.</p>
+<p>The playfield is 32 cells wide and 18 rows tall. Each row is a chain of pieces. A piece is up to four cells of scenery side by side. It stores the number of empty cells before it, the number of its first tile, and where to find the next piece.</p>
+<div class="lab"><canvas id="c" width="768" height="640" style="width:100%" role="img" aria-label="The scrolling first stage, the chain of one row, and the 256 places for tiles"></canvas>
+<div class="row"><button id="p">Play</button><label for="s">Journey</label><input type="range" id="s" min="0" max="2040" value="150"></div>
+<div class="row"><label for="r">Row</label><input type="range" id="r" min="0" max="17" value="15"></div><div id="t"></div>
+<p class="cap">The first stage, decoded in your browser from the game's own bytes. Boxes show the chain of the marked row: grey is a gap, blue a piece. Yellow is what changed at the last whole cell. The squares below are the 256 places for tiles.</p></div>
+<h2>A list that jumps by itself</h2>
+<p>A piece also holds the address of a painting routine: one for each width from one to four. The painter points the stack pointer at the piece. Then <code>RET</code> jumps to the routine, and <code>POP</code> fetches the numbers. At the end, the last <code>POP</code> gives the next piece. <a href="../uridium/list.html">Uridium</a> had the same idea of a list that runs itself, but with one entry for every cell on the screen.</p>
+<pre><code>8797  POP HL           <i>; gap and first tile</i>
+8798  ADD A,H          <i>; step over the gap</i>
+      ...              <i>; paint three cells</i>
+87DD  POP HL           <i>; the next piece</i>
+87DE  LD SP,HL
+87DF  RET              <i>; jump to its routine</i></code></pre>
+<p>The routines paint like a farmer ploughing: the top line from left to right, the next from right to left. This works because the tiles of a piece have consecutive numbers, and line 1 of every tile is stored together, then line 2, and so on. So one step to the side on the screen is also one step in the tile memory.</p>
+<h2>Only scenery costs time</h2>
+<p>Uridium painted all its 416 cells every time. Here the average was between 0 and 169 of 576, depending on the stage. The rest is <a href="hidden.html">hidden, not erased</a>.</p>
+<p>A step of one cell took about 10,200 cycles on average, including the colours. It changed about 100 bytes in the chain, with 53 pieces in it. The three small steps in between cost almost nothing: the game picks another set of tiles by changing one number.</p>
+<h2 id="tiles">Tiles made on arrival</h2>
+<p>In between two whole cells, every cell shows the right part of one tile and the left part of the next. <a href="../uridium/scroll.html">Uridium's answer</a> was to list the 254 pairs that occur on a ship and to prepare each in four positions.</p>
+<p>That can't work here. I decoded every landscape and counted the kinds of pair. The first stage has 323, and all of them together have 865. A tile number is one byte, so there is room for 256.</p>
+<p>So Zynaps makes tiles as they are needed. When a cell comes in at the right edge, the game joins the two halves, stores all four positions and marks the place as taken. Making one took 1,850 to 3,020 cycles. The tile then serves for 32 whole steps until it leaves on the left, and its place is free again.</p>
+<p>The search for a free place goes round and round. Scenery leaves in about the order it came, so the next free place is usually close. The fullest view I found in the decoded maps needs 208 of the 256 places.</p>
+<p>The new column is not made all at once. Six rows are done after each of three updates.</p>
+<footer>Painting routines <code>$873E</code> to <code>$8819</code>, scrolling <code>$8AED</code>, new column <code>$896D</code>, free places <code>$FFE0</code>, tiles <code>$C000</code>. Cycle counts leave out the slowdown of video memory.</footer>
+</main>
+<script>
+const G=zyStage(1),c=$('#c').getContext('2d'),W=G.w,at=(y,x)=>G.g.get(y*4096+x);
+const has=(y,x)=>{const a=at(y,x),b=at(y,x+1);return a&&a[0]||b&&b[0];};
+// replay arrivals and departures, as the game does: bottom row first, next free place going round
+let st;function reset(){st={x:-32,cur:0,use:Array(256).fill(-1),rows:[...Array(18)].map(()=>[]),ch:[]};}
+function step(){const X=++st.x,R=X+31;st.ch=[];for(let y=17;y>=0;y--){const q=st.rows[y];if(q.length){const f=q[0];if(f.x<X){st.use[f.t]=-1;f.x++;f.t=f.t+1&255;f.n--;if(!f.n)q.shift();}if(y>=0)st.ch.push(y);}
+ if(R>=0&&R<W&&has(y,R)){const l=q[q.length-1];if(l&&l.x+l.n===R&&l.n<l.max){st.use[l.t+l.n&255]=y;l.n++;}else{let m=1;while(m<4&&R+m<W&&has(y,R+m))m++;let k=0;while((st.use[st.cur]>=0)&&k++<256)st.cur=st.cur+1&255;if(st.cur+m>256)st.cur=0;while(st.use[st.cur]>=0&&k++<256)st.cur=st.cur+1&255;q.push({x:R,n:1,max:m,t:st.cur});st.use[st.cur]=y;st.cur=st.cur+m&255;}}}}
+reset();
+function draw(){const s=+$('#s').value,X=s>>2,ph=s&3,row=+$('#r').value;if(X<st.x)reset();while(st.x<X)step();
+ c.fillStyle='#15171c';c.fillRect(0,0,768,640);c.fillStyle='#000';c.fillRect(0,0,768,324);c.save();c.beginPath();c.rect(0,0,768,324);c.clip();const z=2.25;
+ for(let y=0;y<18;y++)for(let x=0;x<33;x++){const a=at(y,X+x);if(a&&a[0]&&X+x<W)zyDraw(c,a,96+(x*8-ph*2)*z,y*8*z,z);}c.fillStyle='#15171c';c.fillRect(0,0,96,324);c.fillRect(96+576,0,96,324);c.restore();
+ c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(95,row*18,578,18);
+ text(c,'The chain of row '+(row+1),96,348,COL.dim,'14px system-ui,sans-serif');let px=X,o=96;const q=st.rows[row],k=18;
+ q.forEach((p,i)=>{const g=p.x-px,hot=i===0;if(g>0){c.fillStyle='#2a2d36';c.fillRect(o,358,g*k-2,30);c.strokeStyle=hot?COL.y:'#444';c.strokeRect(o,358,g*k-2,30);text(c,''+g,o+g*k/2-1,378,hot?COL.y:'#aaa','13px system-ui,sans-serif','center');o+=g*k;}
+  c.fillStyle='#155e6b';c.fillRect(o,358,p.n*k-2,30);c.strokeStyle=(hot&&g<=0)?COL.y:COL.c;c.strokeRect(o,358,p.n*k-2,30);if(p.n>1)text(c,'#'+p.t,o+p.n*k/2-1,378,'#fff','12px system-ui,sans-serif','center');o+=p.n*k;px=p.x+p.n;});if(!q.length)text(c,'empty: nothing to paint',96,378,'#888','14px system-ui,sans-serif');
+ text(c,'256 places for tiles',96,418,COL.dim,'14px system-ui,sans-serif');let n=0;for(let i=0;i<256;i++){const x=96+(i&31)*18,y=428+(i>>5)*22,u=st.use[i];if(u>=0)n++;c.fillStyle=u<0?'#23262f':u===row?COL.y:'#22b8cf';c.fillRect(x,y,16,20);}
+ const cells=n;$('#t').textContent=`${st.rows.reduce((a,q)=>a+q.length,0)} pieces, ${cells} cells to paint out of 576. Small step ${ph+1} of 4.`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;$('#s').value=(+$('#s').value+1)%2041;draw();},false);$('#s').oninput=()=>{pl.pause();draw();};$('#r').oninput=draw;draw();
+</script></html>

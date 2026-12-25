@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: black on black</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/zy.js"></script>
+<main>
+<h1>Black on black</h1>
+<p class="lead">The fastest way to clean a room is to turn off the light.</p>
+<p>The Spectrum stores dots and colours separately. There is one bit per dot, and one colour byte for each cell of 8 by 8 dots. The byte names two colours: <b>ink</b> for the dots that are on and <b>paper</b> for the rest. To wipe a cell you clear eight bytes. To hide it you change one.</p>
+<div class="lab"><canvas id="c" width="768" height="432" style="width:100%;touch-action:none" role="img" aria-label="A captured picture from the game with a ship you can move"></canvas>
+<div class="row"><label for="l">Light</label><input type="range" id="l" min="0" max="100" value="0"><button id="b">Light on</button></div>
+<div class="row"><label><input type="checkbox" id="g"> Show what the ship does in each cell</label></div>
+<div class="row"><label for="x">Ship across</label><input type="range" id="x" min="0" max="232" value="96"><label for="y">down</label><input type="range" id="y" min="0" max="120" value="50"></div>
+<div id="t"></div><p class="cap">A real picture from the first stage, with its true dots and colours. The extra ship is yours: drag it. The real game shows the rubbish only as black on black.</p></div>
+<h2>Why it works</h2>
+<p>At every update the game copies all 32 colours of each row onto the screen, straight from its map. In empty space these are zero, which means black ink on black paper. That copy does two jobs. It gives the scenery its colours, and it hides everything that flew there before.</p>
+<p>Old sprites, old stars and the ends of old scenery all stay in the picture memory. I counted cells with leftovers during play in all twelve stages. In stages with nothing but stars, about 97 of 100 black cells had something in them.</p>
+<p>The price is that the background must be black. The game is set in space, so that is no loss.</p>
+<h2 id="rule">One look, three answers</h2>
+<p>A sprite is drawn cell by cell, right after the row it stands on. Before each cell, the game reads the colour that is there now:</p>
+<div class="scroll"><table><tr><th>Colour byte</th><th>Meaning</th><th>Action</th></tr>
+<tr><td>0: all black</td><td>empty space</td><td>Set the sprite's colour and overwrite the eight bytes. Any rubbish is gone.</td></tr>
+<tr><td>1 to 7: coloured ink</td><td>scenery</td><td>Skip the cell. The sprite passes behind.</td></tr>
+<tr><td>8 or more: coloured paper</td><td>another sprite</td><td>Keep its colour and merge the two shapes.</td></tr></table></div>
+<pre><code>8613  LD A,(HL)        <i>; the colour on the screen</i>
+8614  AND $3F          <i>; ignore the brightness</i>
+8616  JP Z,$8621       <i>; 0: empty, overwrite</i>
+8619  CP 8
+861B  JP NC,$8643      <i>; paper: a sprite, merge</i>
+861E  JP $863E         <i>; ink: scenery, skip</i></code></pre>
+<p>How can it tell a sprite from scenery? Sprites are stored as negatives. Their solid dots are zeros, so they are coloured by the <b>paper</b>. Scenery uses the <b>ink</b>. The two kinds of picture mark themselves.</p>
+<p>Negatives also make merging easy. Combine two of them with AND, and a dot is solid if it was solid in either. No separate mask is needed. In 14,400 updates over all stages I counted about 495,000 cells overwritten, 32,000 skipped and 30,000 merged.</p>
+<h2>Colours that jump, dots that glide</h2>
+<p>The landscape moves 2 dots at a time, but colours can only move by a whole cell. So for three of four steps the colours stand still. What if two tiles of different colours touch? Then some dots would have the wrong colour for a moment.</p>
+<p>The answer is in the drawings. Within a row, tiles that touch nearly always have the same colour, and a change of colour comes with at least one empty cell. I decoded all the landscapes: of 18,158 touching pairs, only 41 change colour.</p>
+<footer>Colour copy <code>$86E8</code>, decision <code>$8613</code>. Skipped cells do not count as work for the <a href="pace.html">speed limit</a>.</footer>
+</main>
+<script>
+const S=unb64(ZY.scr),A=unb64(ZY.att),SH=unb64(ZY.ship),c=$('#c').getContext('2d');
+const rgb=[[0,0,0],[34,48,255],[255,48,48],[255,48,255],[48,224,48],[48,224,224],[255,224,48],[244,244,244]];
+function draw(){const s=S.slice(),a=A.slice(),X=+$('#x').value,Y=+$('#y').value,L=$('#l').value/100,cx=X>>3,cy=Y>>3,sx=X&7,sy=Y&7,mark=[];
+ for(let r=0;r<4;r++)for(let k=0;k<4;k++){const px=cx+k,py=cy+r;if(px>31||py>17)continue;const v=[];let any=0;
+  for(let l=0;l<8;l++){const q=r*8+l-sy;let b=0;if(q>=0&&q<24){const w=(SH[q*3]<<24|SH[q*3+1]<<16|SH[q*3+2]<<8)>>>0;b=(w>>>sx)>>>(24-8*k)&255;}v.push(b^255);any|=b;}
+  if(!any)continue;const i=py*32+px,o=a[i]&63,z=j=>py*256+j*32+px;
+  if(o===0){a[i]=0x70;for(let j=0;j<8;j++)s[z(j)]=v[j];mark.push([px,py,COL.g]);}else if(o>=8){for(let j=0;j<8;j++)s[z(j)]&=v[j];mark.push([px,py,COL.y]);}else mark.push([px,py,COL.r]);}
+ c.fillStyle='#000';c.fillRect(0,0,768,432);let hid=0,blk=0;
+ for(let i=0;i<576;i++){const x=i%32,y=i>>5,at=a[i],dark=(at&63)===0;const ink=rgb[at&7],pap=rgb[at>>3&7];let dirt=0;
+  const g=v=>v.map(q=>Math.round(q)).join(','),I=dark?[150*L,140*L,120*L]:ink,Q=dark?[38*L,34*L,48*L]:pap;c.fillStyle=`rgb(${g(Q)})`;c.fillRect(x*24,y*24,24,24);c.fillStyle=`rgb(${g(I)})`;
+  for(let l=0;l<8;l++){const b=s[y*256+l*32+x];dirt|=b;if(!dark||L>0)for(let k=0;k<8;k++)if(b>>(7-k)&1)c.fillRect(x*24+k*3,y*24+l*3,3,3);}
+  if(dark){blk++;hid+=dirt?1:0;}}
+ if($('#g').checked)for(const [x,y,k] of mark){c.strokeStyle=k;c.lineWidth=2;c.strokeRect(x*24+1,y*24+1,22,22);}
+ $('#t').innerHTML=`${hid} of ${blk} black cells hold hidden dots.`+($('#g').checked?' <span style="color:'+COL.g+'">Green</span>: overwrite. <span style="color:'+COL.r+'">Red</span>: skip. <span style="color:'+COL.y+'">Yellow</span>: merge.':'');$('#b').textContent=L>0?'Light off':'Light on';}
+for(const i of['#l','#x','#y'])$(i).oninput=draw;$('#g').onchange=draw;$('#b').onclick=()=>{$('#l').value=+$('#l').value>0?0:100;draw();};
+let dr=0;const mv=e=>{if(!dr)return;const r=c.canvas.getBoundingClientRect(),k=256/r.width;$('#x').value=Math.round((e.clientX-r.left)*k-14);$('#y').value=Math.round((e.clientY-r.top)*k-8);draw();};
+c.canvas.onpointerdown=e=>{dr=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dr=0;draw();
+</script></html>

@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Family matters, smaller finds, methods and what I am not sure about.</p>
+<h2 id="family">Between Uridium and Flying Shark</h2>
+<p>Dominic Robinson's name is on three games in this collection: <a href="../uridium/index.html">Uridium</a> (1986), Zynaps and <a href="../flying-shark/index.html">Flying Shark</a> (both 1987). I compared the programs byte by byte. Then I compared them as instructions, ignoring the addresses, and counted runs of at least eight that are the same.</p>
+<div class="scroll"><table><tr><th>Pair</th><th>Equal runs</th><th>Instructions</th><th>What they are</th></tr>
+<tr><td>Uridium and Zynaps</td><td>12</td><td>183</td><td>colour bars of the title page, score, random numbers, small helpers</td></tr>
+<tr><td>Zynaps and Flying Shark</td><td>32</td><td>788</td><td>text, menus, controls, sound effects, aiming, random numbers, small jobs</td></tr></table></div>
+<p>The table for mirrored bytes is the same in all three. None of the shared runs is part of a screen painter. Each game has a new one:</p>
+<div class="scroll"><table><tr><th></th><th>Uridium</th><th>Zynaps</th><th>Flying Shark</th></tr>
+<tr><td>Scrolling</td><td>all pairs of tiles made before the level</td><td>tiles made as they arrive</td><td>each tile cut while painting</td></tr>
+<tr><td>Screen list</td><td>one address per cell</td><td>chain of pieces with gaps</td><td>one address per cell</td></tr>
+<tr><td>Empty space</td><td>painted</td><td>skipped and hidden</td><td>painted</td></tr>
+<tr><td>Sprites</td><td>on borrowed tiles</td><td>straight onto the screen, row by row</td><td>on borrowed tiles</td></tr>
+<tr><td>Timing</td><td>constant</td><td>a minimum for each row</td><td>constant</td></tr>
+<tr><td>Colour of the playfield</td><td>two colours for the ship</td><td>full colour</td><td>mostly two colours</td></tr></table></div>
+<p>So Zynaps kept the habits of Uridium, such as lists that run themselves, but not its engine. Flying Shark went back to borrowed tiles, and took its toolbox from Zynaps.</p>
+<h2 id="collision">Shadows, the other way round</h2>
+<p>Collisions between objects use the <a href="../flying-shark/collision.html">shadow method</a> known from Flying Shark. Each object has one bit and leaves it on two edges of the playfield. A single AND finds every overlap. In Zynaps the enemies and their shots cast the shadows, and your ship and your shots read them. In Flying Shark the roles are swapped.</p>
+<h2>Joystick recordings</h2>
+<p>As in Uridium, flight paths are lists of durations and direction switches. Zynaps adds commands: repeat, set a direction, turn towards the player, wander at random, bounce off the scenery.</p>
+<h2>Colours as changes</h2>
+<p>In the map, a cell doesn't store its colour. It stores what is different from its left neighbour: a new ink, a new paper, black, or nothing. The true colour is worked out once, when the cell reaches the edge of the screen.</p>
+<h2>Stars at two costs</h2>
+<p>Each of the 18 rows has one star with its own speed, which gives some depth. A star is drawn only where there is no scenery. On a sprite it flips a single dot.</p>
+<h2>Hold fire to choose</h2>
+<p>If you touch a power-up normally, the panel moves on to the next weapon. If you have held the fire button for eight updates, you get the weapon that is shown. Laser and speed fade with time, unless you collect more.</p>
+<h2>An unused switch</h2>
+<p>If one certain byte is not zero, your ship can't be destroyed. I found no code that sets it. Uridium has a switch like that too. I used it for the long test flights.</p>
+<h2>Music</h2>
+<p>The title tune plays two voices on a one-bit loudspeaker, with a loop that counts down two numbers at once. Sixteen bytes of this loop are also in Uridium.</p>
+<h2>How I worked</h2>
+<p>I read the whole program, about 12 kilobytes of code, from a memory snapshot. I found no published disassembly to start from. A small emulator ran it with a robot pilot on all twelve stages. Decoders were checked against the game's own output. Tests changed one thing at a time: no waiting, forced delays, a strong or weak ship, other random seeds.</p>
+<h2>Limits</h2>
+<ul><li>Cycle counts leave out the slowdown of video memory unless I say so. In the empty second stage this matters: without the model, 107 of 750 updates touched the beam, and with it 3. The waits seem to be tuned for the real machine.</li>
+<li>The robot could not die and rarely fought well. I saw several bosses, but did not finish the game by skill.</li>
+<li>I read the code for the two-player mode, the high scores and the weapons, but tested them little.</li>
+<li>About 500 bytes in the landscape data are not reached from any stage list. I did not look at what they show.</li>
+<li>In my snapshot the first game always has the same order of stages, because the random numbers start from a fixed state. A real machine starts differently each time it loads.</li>
+<li>The emulator has no ROM, so numbers on my screenshots use a simple font of my own.</li></ul>
+<footer>Shadows <code>$90CB</code> and <code>$9150</code>, flight paths <code>$94CB</code>, colour rules <code>$8BAC</code>, stars <code>$8683</code>, unused switch <code>$FFD7</code>, music <code>$B446</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

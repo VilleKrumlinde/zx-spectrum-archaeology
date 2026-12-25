@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: enemies that measure you</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Enemies that measure you</h1>
+<p class="lead">Collecting power-ups makes your ship stronger. It also makes the enemies angrier.</p>
+<div class="lab"><div class="row"><label for="v">Speed</label><input type="range" id="v" min="2" max="5" value="2"><label for="l">Laser</label><input type="range" id="l" min="0" max="3" value="0"><label for="w">Weapon</label><select id="w"><option value="0">none</option><option value="2">weapon 2</option><option value="3">weapon 3</option><option value="4">weapon 4</option></select></div>
+<div class="row"><label for="d">Stage</label><select id="d"><option value="0">1 to 3: no extra</option><option value="3">extra 3</option><option value="10">extra 10</option><option value="15">extra 15</option><option value="20">extra 20</option></select></div>
+<canvas id="c" width="760" height="150" style="width:100%" role="img" aria-label="Bar with the chance that an enemy fires"></canvas><div id="t" aria-live="polite"></div>
+<p class="cap">Calculated with the game's own rule, for an enemy type whose own share is 7. Later stages add a fixed extra.</p></div>
+<h2>The rule</h2>
+<p>Each time the score changes, the game also adds up speed, laser and weapon. The sum has three effects:</p>
+<ul><li>It raises the chance that an enemy fires. An enemy gets a chance once in eight updates.</li>
+<li>If laser and weapon together reach 4, every enemy that can shoot also fires as it enters the screen, if a shot is free.</li>
+<li>If they reach 7, enemies use a second set of shots.</li></ul>
+<p>I let the same random pilot fly for a minute with a bare ship and with everything at the maximum. The number of waves was almost the same. The number of enemy shots was not:</p>
+<div class="scroll"><table><tr><th>Stage</th><th>Bare ship, two flights</th><th>Fully armed, two flights</th></tr><tr><td>1</td><td>4 and 5</td><td>112 and 112</td></tr><tr><td>3</td><td>8 and 7</td><td>138 and 129</td></tr><tr><td>a later one</td><td>24 and 27</td><td>80 and 82</td></tr></table></div>
+<p>Today this is called dynamic difficulty. It keeps the game hard for good players. It also gives you a chance when you have just lost a ship and all your equipment.</p>
+<h2 id="aim">Aiming without dividing</h2>
+<p>Some enemies and missiles turn towards a target. For this the game needs a direction, one of 64. The textbook way is a division and a table of angles. The processor can't divide, so the game makes do with folding and subtracting.</p>
+<div class="lab"><canvas id="a" width="760" height="420" style="width:100%;touch-action:none" role="img" aria-label="A target around a missile and the direction the game calculates"></canvas>
+<div class="row"><label for="x">Target across</label><input type="range" id="x" min="-24" max="24" value="17"><label for="y">down</label><input type="range" id="y" min="-12" max="12" value="7"></div><div id="u"></div><p class="cap">Drag inside the picture. Yellow: the game's direction. Grey: the true one.</p></div>
+<ol><li>Drop the signs of both distances, and swap them if needed, so that the first is the larger. Now the target is always in the same eighth of the circle.</li>
+<li>Multiply the smaller one by 8. Count how often the larger one can be subtracted from it. This gives 0 to 7, the direction inside that eighth.</li>
+<li>Undo the folding. Each fold was remembered as a pattern of bits, and one XOR puts the direction back into the right eighth.</li></ol>
+<p>It treats a curve as a straight line. I compared 624 positions with the exact angle. The largest error was 1.7 steps of 64, or about 10 degrees, and the average 0.7. For a missile that corrects its course all the time, that is plenty.</p>
+<p>The speed in each direction comes from a table of 64 numbers. Exactly the same table and large parts of this routine are in <a href="../flying-shark/index.html">Flying Shark</a>.</p>
+<h2>Guns that look for flat ground</h2>
+<p>The script says when a ground gun appears, but not at which height. The gun starts in the first empty space and moves down, cell by cell, until it finds a surface. It checks that all four cells below are solid. If only some are, it does not settle there. So the same command works in every landscape. In my test flights 13 of 13 guns stood on four solid cells.</p>
+<footer>Strength <code>$9B75</code>, decision to fire <code>$A0F0</code>, direction <code>$989F</code>, table <code>$8144</code>, ground guns <code>$974D</code>. The flights were 3,000 TV pictures long, with the pilot unable to die and his guns silent.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');function bar(){const v=+$('#v').value,l=+$('#l').value,w=+$('#w').value,d=+$('#d').value,p=(v+l+w)*4&0xF0,q=(p+d+7)/256;c.fillStyle='#15171c';c.fillRect(0,0,760,150);text(c,'Chance to fire, each time an enemy may',20,30,COL.dim,'14px system-ui,sans-serif');c.fillStyle='#2a2d36';c.fillRect(20,44,720,40);let x=20;[[7,COL.c,'own'],[d,COL.g,'stage'],[p,COL.r,'your strength']].forEach(([n,k,t],i)=>{const z=n/100*720;c.fillStyle=k;c.fillRect(x,44,z,40);x+=z;c.fillRect(20+i*180,112,14,14);text(c,t+': '+n,42+i*180,124,'#ddd','14px system-ui,sans-serif');});
+ $('#t').innerHTML=`<b>${(q*100).toFixed(1)} %</b> per chance. `+(l+w>=4?'Enemies also fire as they enter. ':'')+(l+w>=7?'They use the second set of shots.':'');}
+for(const i of['#v','#l'])$(i).oninput=bar;$('#w').onchange=$('#d').onchange=bar;bar();
+const a=$('#a').getContext('2d');function aim(){const dx=+$('#x').value,dy=+$('#y').value;a.fillStyle='#15171c';a.fillRect(0,0,760,420);const cx=300,cy=210,z=11;a.strokeStyle='#262932';a.lineWidth=1;for(let i=0;i<8;i++){const t=i*Math.PI/4;a.beginPath();a.moveTo(cx,cy);a.lineTo(cx+190*Math.cos(t),cy+190*Math.sin(t));a.stroke();}
+ let C=dx,B=dy,D=0,fold=[];if(B<0){B=-B;D=63;fold.push('up/down');}if(C<0){C=-C;D^=31;fold.push('left/right');}if(C<B){[B,C]=[C,B];D^=15;fold.push('swapped');}let e=0,r=B*8;if(C)while(e<7){r-=C;if(r<0)break;e++;}
+ const dir=e^D,tr=(Math.atan2(dy,dx)*32/Math.PI+64)%64,ln=(d,k,w)=>{a.strokeStyle=k;a.lineWidth=w;a.beginPath();a.moveTo(cx,cy);a.lineTo(cx+190*Math.cos(d*Math.PI/32),cy+190*Math.sin(d*Math.PI/32));a.stroke();};ln(tr,'#777',2);ln(dir,COL.y,4);a.fillStyle=COL.c;a.beginPath();a.arc(cx,cy,7,0,7);a.fill();a.fillStyle=COL.r;a.beginPath();a.arc(cx+dx*z,cy+dy*z,8,0,7);a.fill();
+ const T=(s,y,k='#ddd')=>text(a,s,585,y,k,'14px system-ui,sans-serif');T('larger: '+C,60);T('smaller x 8: '+B*8,86);T('subtracted: '+e+' times',112);T('folds: '+(fold.join(', ')||'none'),138,COL.dim);T('direction '+dir,180,COL.y);T('exact '+tr.toFixed(1),206,'#999');$('#u').textContent=C?`Direction ${dir} of 64.`:'The target is on top of the missile.';}
+$('#x').oninput=$('#y').oninput=aim;let dr=0;const mv=e=>{if(!dr)return;const r=a.canvas.getBoundingClientRect(),k=760/r.width;$('#x').value=Math.round(((e.clientX-r.left)*k-300)/11);$('#y').value=Math.round(((e.clientY-r.top)*k-210)/11);aim();};a.canvas.onpointerdown=e=>{dr=1;a.canvas.setPointerCapture(e.pointerId);mv(e);};a.canvas.onpointermove=mv;a.canvas.onpointerup=()=>dr=0;aim();
+</script></html>

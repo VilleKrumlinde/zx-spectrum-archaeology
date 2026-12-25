@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Silence takes as long as sound</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Silence takes as long as sound</h1>
+<p class="lead">There is no hidden second screen in Nebulus. The tower is painted over the old one in full view, and the hero is wiped out each time.</p>
+<h2>Three TV pictures for one step</h2>
+<p>A Spectrum sends 50 pictures a second to the TV. A beam sweeps down the screen for each. Nebulus makes a new image for every third one, almost 17 a second, and I measured exactly three each time while the hero walked.</p>
+<p>The first thing that changes on screen is the tower. It covers the hero. He is drawn again at the very end. If the beam passes in between, the viewer sees a tower without a hero.</p>
+<h2>A pause with a purpose</h2>
+<p>After the signal that a TV picture has begun, the game plays a slice of sound. A Spectrum has to move its speaker by hand, so a sound keeps the processor busy for some 20,000 cycles. When there is no sound to play, the game counts down from 875. That takes 21,000 cycles.</p>
+<pre><code>A50E  LD HL,875        <i>; nothing to play</i>
+A511  DEC HL           <i>; so waste the same time</i>
+A512  LD A,H
+A513  OR L
+A514  JP NZ,$A511
+A517  RET</code></pre>
+<p>In that time, the beam reaches line 24, the top of the tower. Only then does the painter start. It is slower than the beam and never catches up. By the time the beam comes round again, tower, enemies and hero are all in place.</p>
+<div class="lab"><b>Move the start</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><label>Pause, in cycles <input type="range" id="s" min="0" max="60000" step="100" value="21200"></label><button id="g">The game's pause</button><button id="z">No pause</button></div>
+<p class="cap" id="t"></p>
+<p class="cap">Time runs to the right, the screen from top to bottom. A model with speeds I measured: the painter needs about 323 cycles per line, the beam 224. The hero stands on lines 84 to 103.</p></div>
+<h2>What if you take it away?</h2>
+<div class="scroll"><table><tr><th>Experiment, 600 TV pictures</th><th>Pictures with a damaged hero</th></tr><tr><td>Original</td><td>0</td></tr><tr><td>Half the pause</td><td>150</td></tr><tr><td>No pause</td><td>201</td></tr></table></div>
+<p>So a pause that seems to do nothing gives a steady picture. It also means that sound never slows the game down, because its time is always paid for.</p>
+<p>It is not perfect. Sound effects differ a little in length. In a longer test I found four pictures out of 467 where a few bytes near the top of the tower were from the wrong moment. You would never see it.</p>
+<footer>Main loop <code>$8240</code>, sound slot <code>$A41C</code>, silent loop <code>$A50E</code>, tower <code>$B0A2</code>, hero <code>$B636</code>. Measured with an approximation of the slowdown that the video chip causes. The hero walked on a ledge that I had extended all the way round.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,X0=60,W=680,TM=100000,Y0=30,H=350,px=t=>X0+t/TM*W,py=l=>Y0+l/192*H;
+function draw(){const S=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,420);c.fillStyle='#22252e';c.fillRect(X0,py(24),W,py(184)-py(24));c.fillStyle='#303542';c.fillRect(X0,py(84),W,py(104)-py(84));text(c,'hero',8,py(97),'#aaa','13px system-ui,sans-serif');
+ c.lineWidth=4;c.strokeStyle='#eee';for(let k=0;k<2;k++){c.beginPath();c.moveTo(px(14336+k*F),py(0));c.lineTo(px(Math.min(TM,14336+192*224+k*F)),py(Math.min(192,(TM-14336-k*F)/224)));c.stroke();}
+ c.strokeStyle='#666';c.lineWidth=1;c.beginPath();c.moveTo(px(F),Y0);c.lineTo(px(F),Y0+H);c.stroke();
+ c.strokeStyle=COL.y;c.lineWidth=4;c.beginPath();c.moveTo(px(S),py(24));c.lineTo(px(Math.min(TM,S+160*323)),py(24+Math.min(160,(TM-S)/323)));c.stroke();
+ const h0=S+53000,h1=S+56700;c.strokeStyle=COL.c;c.lineWidth=5;if(h0<TM){c.beginPath();c.moveTo(px(h0),py(84));c.lineTo(px(Math.min(TM,h1)),py(104));c.stroke();}
+ let bad=0;for(let l=84;l<104;l++)for(let k=0;k<2;k++){const b=14336+224*l+k*F,wipe=S+323*(l-24),back=h0+(l-84)*185;if(b>wipe&&b<back){bad++;c.fillStyle=COL.r;c.beginPath();c.arc(px(b),py(l+.5),5,0,7);c.fill();}}
+ text(c,'TV beam',px(24000),py(28)-12,'#eee','14px system-ui,sans-serif');text(c,'tower painted, hero wiped',px(S)+8,py(184)+20>400?396:py(184)+18,COL.y,'14px system-ui,sans-serif');if(h0<TM)text(c,'hero drawn',Math.min(px(h0)+6,670),py(80),COL.c,'14px system-ui,sans-serif');text(c,'next TV picture',px(F)+6,20,'#999','13px system-ui,sans-serif');
+ $('#t').innerHTML=bad?`<span class="bad">The beam meets ${bad} lines where the hero is missing.</span>`:'<span class="good">The beam never meets a missing hero.</span>';}
+$('#s').oninput=draw;$('#g').onclick=()=>{$('#s').value=21200;draw();};$('#z').onclick=()=>{$('#s').value=0;draw();};draw();
+</script></html>

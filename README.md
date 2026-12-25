@@ -92,11 +92,23 @@ A giant spaceship races past at any speed for the same price, because every shif
 
 A chequered floor with no squares in it, monsters that a program shrinks to every size, and a cheat code that fools the game's own guard.
 
-### 15. [Batman: The Movie](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman-the-movie/) (ZX Spectrum 128K, 1989)
+### 15. [Batman](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman/) (ZX Spectrum, 1986)
 
-[![Batman hangs from a thin rope under a steel walkway in a cyan chemical plant, with pipes, a ladder and a panel with his face below](batman-the-movie/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman-the-movie/)
+[![An isometric room in light blue: Batman stands on a tiled floor between two brick walls and two pairs of pillars](batman/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman/)
 
-Five levels from three programs that trade places in memory, with a rope that is a true pendulum and floors that edit a compressed map.
+A solid cave of 151 rooms where every door is found by arithmetic and a saved game fits in four bytes. Three quarters of the code went on to Head over Heels.
+
+### 16. [Zynaps](https://villekrumlinde.github.io/zx-spectrum-archaeology/zynaps/) (ZX Spectrum, 1987)
+
+[![A yellow fighter flies past a red rock with magenta crystals, towards white rockets, a cyan satellite and two yellow asteroids, above a blue control panel](zynaps/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/zynaps/)
+
+A full-colour landscape glides by while the screen is hardly ever cleaned: old dots are hidden as black on black. The giant enemies live in the landscape's memory.
+
+### 17. [Nebulus](https://villekrumlinde.github.io/zx-spectrum-archaeology/nebulus/) (ZX Spectrum, 1987)
+
+[![A round brick tower in white on black, with ledges sticking out on both sides, a small round creature in the middle and two floating eyes](nebulus/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/nebulus/)
+
+A stone tower that turns smoothly, made from 96 bytes of bricks. The game keeps the picture steady by making silence take as long as sound.
 
 *More games to follow.*
 
@@ -110,9 +122,9 @@ The reports are online at **[villekrumlinde.github.io/zx-spectrum-archaeology](h
 |---|---|
 | `index.html` | The list of games |
 | `style.css`, `nav.js` | Look and navigation, shared by every report |
-| `demo.js` | Drawing helpers for the demos of games 3 to 15 |
-| `tools/` | A scriptable Spectrum emulator, used for games 3 to 15. See [its README](tools/README.md) |
-| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/`, `uridium/`, `space-harrier/`, `batman-the-movie/` | One report per game |
+| `demo.js` | Drawing helpers for the demos of games 3 to 17 |
+| `tools/` | A scriptable Spectrum emulator, used for games 3 to 17. See [its README](tools/README.md) |
+| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/`, `uridium/`, `space-harrier/`, `batman/`, `zynaps/`, `nebulus/` | One report per game |
 | `tools/` in each game's folder | The analysis scripts for that game. How to run them: [Ghosts 'n Goblins](ghosts-n-goblins/README.md#tools), [Bubble Bobble](bubble-bobble/METHOD.md), [the others](tools/README.md) |
 
 Plain HTML, CSS and JavaScript, with no build step.

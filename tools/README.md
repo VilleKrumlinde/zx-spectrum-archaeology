@@ -52,7 +52,11 @@ Run them from the project folder, with your snapshot as the first argument.
 | `uridium/tools/timing.py SNAPSHOT` | Tearing with and without the wait |
 | `space-harrier/tools/verify.py SNAPSHOT` | Compares rebuilt floor, shrinking and dragon rules with the game, and tests the guard |
 | `space-harrier/tools/script.py SNAPSHOT` | Decodes the script of all 15 stages |
-| `batman-the-movie/tools/maps.py SNAPSHOT` | Decodes the maps and checks the domino rule |
-| `batman-the-movie/tools/timing.py SNAPSHOT` | Updates, music steps and tearing in each level, plus the tile cache and the program swap |
+| `batman/tools/rooms.py SNAPSHOT` | Decodes all 151 rooms and compares them with the game |
+| `batman/tools/rules.py SNAPSHOT` | Measures jumps, second chances and the pills that trade places |
+| `zynaps/tools/stages.py SNAPSHOT` | Decodes the landscapes and compares them with the game |
+| `zynaps/tools/timing.py SNAPSHOT` | Tearing with and without the speed limit |
+| `nebulus/tools/tower.py SNAPSHOT` | Decodes all eight towers |
+| `nebulus/tools/beam.py SNAPSHOT` | Damaged pictures with and without the pause |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

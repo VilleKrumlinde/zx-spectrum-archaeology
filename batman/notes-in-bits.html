@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Things that leave each other notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Things that leave each other notes</h1>
+<p class="lead">A crate is pushed by Batman, by a robot or by another crate. The code for pushing doesn't know which.</p>
+<h2>The problem</h2>
+<p>A room is full of things that touch. Batman stands on a crate, the crate stands on a conveyor belt, and a robot walks into both. If every kind of thing had to know what to do with every other kind, there would be no end to it.</p>
+<h2>A letter box for each object</h2>
+<p>Each object has a byte that works as a letter box. Four of its bits stand for the four directions. Normally all are 1, which means "no news". Whoever walks into the object clears the bit for his direction, and goes on with his own business.</p>
+<p>When it is the object's own turn, it reads the box, fills it with ones again, and tries to move the way the note says. If something is in its way, it leaves a note there in turn. That is how one crate pushes the next.</p>
+<div class="lab"><b>One row of floor, seen from the side</b>
+<canvas id="c" width="800" height="270" style="width:100%"></canvas>
+<div class="row"><button id="l">Walk left</button><button id="r">Walk right</button><button id="w">Wait</button><button id="z">Start again</button></div>
+<p id="t"></p><p class="cap">A simplified model with whole squares and only two directions. The order of events follows the game.</p></div>
+<p>I followed this in the emulator. Batman walked into a crate. The program cleared one bit in its box, and the crate did not move until its own turn came two steps later.</p>
+<h2>A conveyor belt that works once</h2>
+<p>A second byte works the other way: it holds a note for <b>whoever stands on me</b>. When an object lands, it combines the byte of the thing below with its own letter box. A crate carries things by copying its own direction there.</p>
+<p>So what does a conveyor belt do? It writes its direction into that byte on its first turn, and then cancels its own behaviour. From then on it costs nothing. The rooms contain 84 such belts. In my test each belt's routine ran exactly once.</p>
+<pre><code>7FA6  LD A,$FE         <i>; one bit cleared: my direction</i>
+7FA8  JR $7FB4
+...
+7FB4  LD (IY+$0B),A    <i>; the note for whoever stands on me</i>
+7FB7  LD (IY+$0A),$00  <i>; from now on, I have no behaviour</i>
+7FBB  RET</code></pre>
+<h2>Behaviour in a few bytes</h2>
+<p>With this in place, most characters are tiny. They share one routine for falling, listening and moving. What is left is one question: what do you do when you are blocked?</p>
+<div class="scroll"><table><tr><th>When blocked</th><th>The whole rule</th></tr>
+<tr><td>Turn back</td><td>Add 4 to the direction (there are 8)</td></tr><tr><td>Turn left or right</td><td>Add or subtract 2</td></tr><tr><td>Wander</td><td>Draw a random direction until it is a new one</td></tr><tr><td>Hunt</td><td>Compare my position with Batman's</td></tr></table></div>
+<p>Other objects vanish when touched or stood on, or sink under your weight. A switch goes through the list of objects and sets the behaviour of all of them to "none". There are 27 routines in the table.</p>
+<h2>Nobody moves twice</h2>
+<p>When an object moves, it also changes its place in the list. The list can be reordered while the game is walking through it. To be safe, each object carries a bit that says in which round it last had its turn. The game flips the meaning of this bit every round, so nothing has to be reset.</p>
+<p>Head over Heels uses the same two bytes and the same bit. They were here first.</p>
+<footer>Letter box: byte 12 of an object, written at <code>$9B97</code>, read at <code>$81E8</code>, reset at <code>$81C0</code>. Note for passengers: byte 11, read at <code>$94B3</code>. Rounds <code>$82B3</code>, bit 7 of byte 10. Table of behaviours <code>$7616</code>. Turning rules <code>$8112</code> to <code>$8155</code>, switch <code>$7F73</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=12,BELT=[8,9];let O,step,log;
+function init(){O=[{n:'Batman',x:1,k:COL.y},{n:'Crate A',x:3,k:COL.c},{n:'Crate B',x:5,k:COL.g}].map(o=>({...o,box:3}));step=0;log='Walk right to reach the crate.';draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,800,270);const s=62,x0=28,y=90;
+ for(let i=0;i<N;i++){const b=BELT.includes(i);c.fillStyle=b?'#7a4a12':'#2a2d36';c.fillRect(x0+i*s,y+58,s-3,18);if(b)text(c,'> >',x0+i*s+s/2,y+72,'#ffd9a0','14px ui-monospace,monospace','center');}
+ O.forEach((o,i)=>{const x=x0+o.x*s;c.fillStyle=o.k;c.fillRect(x+4,y,s-11,56);text(c,i?'A B'.split(' ')[i-1]:'Bat',x+s/2-2,y+34,'#111','bold 17px system-ui,sans-serif','center');});
+ O.forEach((o,i)=>{const x=40+i*250;text(c,o.n+(i?"'s letter box":' has the keys'),x,205,o.k);if(!i)return;['left','right'].forEach((d,k)=>{const v=o.box>>(1-k)&1;c.fillStyle=v?'#2a2d36':COL.r;c.fillRect(x+k*70,216,62,34);text(c,d+' '+v,x+k*70+31,238,'#fff','14px ui-monospace,monospace','center');});});
+ text(c,'conveyor belt',x0+9*s,y+98,COL.dim,'13px system-ui,sans-serif','center');$('#t').textContent=`Step ${step}. ${log}`;}
+function move(o,d,out){const nx=o.x+d;if(nx<0||nx>=N){out.push(o.n+' meets the wall.');return;}const h=O.find(p=>p!==o&&p.x===nx);
+ if(h){if(h===O[0])out.push(o.n+' is stopped by Batman.');else{h.box&=d<0?1:2;out.push(`${o.n} bumps into ${h.n} and clears its "${d<0?'left':'right'}" bit.`);}}else{o.x=nx;out.push(o.n+' moves.');}}
+function turn(k){step++;const out=[];O.slice(1).forEach(o=>{let v=o.box;o.box=3;if(BELT.includes(o.x)){v&=2;}const d=(v&1?0:1)-(v&2?0:1);if(d)move(o,d,out);});if(k)move(O[0],k,out);log=out.join(' ')||'Nothing happens.';draw();}
+$('#l').onclick=()=>turn(-1);$('#r').onclick=()=>turn(1);$('#w').onclick=()=>turn(0);$('#z').onclick=init;init();
+</script></html>

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The shape of a collision is a picture</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/tower.js"></script>
+<main>
+<h1>The shape of a collision is a picture</h1>
+<p class="lead">On a turning tower, screen positions are of little use for collisions. The game measures in steps around the tower, and then looks at a picture.</p>
+<h2>Tower coordinates</h2>
+<p>Everything in the game has an angle from 0 to 127 and a height. The screen position is worked out only for drawing. For a collision, the game subtracts the two angles and the two heights. The angle wraps around by itself, with <code>AND 127</code>.</p>
+<h2>All answers in 15 bytes</h2>
+<p>Two boxes would now be easy to compare. But the enemies are round, and boxes would touch at corners where there is nothing. The usual answer is to square and add the distances. The Z80 processor has no multiplication.</p>
+<p>So the answers are stored. The difference in height picks one of 15 bytes. The difference in angle picks a bit in it. If the bit is set, they touch.</p>
+<div class="lab"><b>Move the second enemy</b>
+<canvas id="c" width="760" height="400" style="width:100%;touch-action:none;cursor:move"></canvas>
+<div class="row"><label>Angle <input type="range" id="x" min="-6" max="6" value="2"></label><label>Height <input type="range" id="y" min="-10" max="10" value="5"></label><label>First thing is <select id="k"><option value="hit">an enemy</option><option value="shot">a shot</option><option value="hero">the hero</option></select></label></div>
+<p class="cap" id="t"></p><p class="cap">Left: the two things, seen from the front. One step of angle is drawn three pixels wide, about what it is in the middle of the screen. Right: the game's picture. The marked dot is the one it reads.</p></div>
+<p>There is a second picture for shots. A shot is smaller, so the shape is smaller too. For the hero, the game skips the picture and treats the whole field as a hit. That is a box after all, 8 steps by 15.</p>
+<pre><code>962C  LD A,L
+962D  SUB $5B          <i>; who is asking?</i>
+962F  CP 5
+9631  JR Z,$9645       <i>; the hero: always a hit</i>
+963F  INC B
+9640  RRA              <i>; push bits out until</i>
+9641  DJNZ $9640       <i>; the right one is reached</i>
+9643  JR NC,$9648      <i>; empty dot: no hit</i></code></pre>
+<h2>What happens then</h2>
+<ul><li>Enemies that meet each other turn round.</li><li>A shot destroys only the bouncing balls. The rolling white ball stops for 75 updates, about four and a half seconds. The others don't care.</li><li>The hero is not killed. He is knocked off his ledge and falls to the next one below. Only water, or the clock, takes a life.</li></ul>
+<p>The last rule fits the tower well. A mistake costs height, and you see at once how much.</p>
+<footer>Test <code>$95BD</code>, pictures <code>$959F</code> and <code>$95AE</code>. Enemies <code>$90DA</code>. The effects of shots were tested with one enemy of each kind.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');
+function draw(){const dx=+$('#x').value,dy=+$('#y').value,k=$('#k').value;c.fillStyle='#15171c';c.fillRect(0,0,760,400);const S=8,cx=200,cy=200;
+ const B=k==='hero'?new Uint8Array(15).fill(255):T[k],inside=dx>=-4&&dx<4&&dy>=-7&&dy<=7,bit=dx+3&7,hit=inside&&(B[dy+7]>>bit&1);
+ c.globalAlpha=.85;const disc=(x,y,rx,ry,f)=>{c.fillStyle=f;c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill();};
+ disc(cx,cy,(k==='shot'?4:8)*S*.75,(k==='shot'?4:8)*S*.75,COL.y);disc(cx+dx*3*S*.75,cy-dy*2*S*.75,8*S*.75,8*S*.75,hit?COL.r:COL.c);c.globalAlpha=1;
+ const X=470,Y=60,Z=20;text(c,'difference in angle',X,40,COL.dim);for(let r=0;r<15;r++)for(let b=0;b<8;b++){c.fillStyle=B[14-r]>>b&1?'#d6d3cb':'#30343f';c.fillRect(X+b*Z,Y+r*Z,Z-2,Z-2);}
+ if(inside){c.strokeStyle=hit?COL.r:COL.c;c.lineWidth=4;c.strokeRect(X+bit*Z-2,Y+(7-dy)*Z-2,Z+2,Z+2);}text(c,'height',X+8*Z+12,Y+150,COL.dim);
+ $('#t').innerHTML=(inside?`Byte ${dy+7}, bit ${bit}: `:'Outside the picture, no lookup needed: ')+(hit?'<b class="bad">hit</b>':'<b class="good">no hit</b>');}
+$('#x').oninput=$('#y').oninput=draw;$('#k').onchange=draw;let dr=0;const mv=e=>{if(!dr)return;const r=c.canvas.getBoundingClientRect(),q=760/r.width;$('#x').value=Math.max(-6,Math.min(6,Math.round(((e.clientX-r.left)*q-200)/18)));$('#y').value=Math.max(-10,Math.min(10,Math.round((200-(e.clientY-r.top)*q)/12)));draw();};
+c.canvas.onpointerdown=e=>{dr=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dr=0;draw();
+</script></html>

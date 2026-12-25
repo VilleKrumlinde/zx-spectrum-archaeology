@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The engine, and who inherited it</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The engine, and who inherited it</h1>
+<p class="lead">Head over Heels is famous for its solid world. Most of the machinery behind it was finished a year earlier, for Batman.</p>
+<h2>A picture made fresh every time</h2>
+<p>When Batman moves, his old picture must go and the new one must appear, and anything in front of him must stay in front. The game finds the rectangle that covers both positions and builds it again in a small buffer:</p>
+<ol><li>Calculate the wall and the floor for this rectangle. There is no stored copy of the empty room.</li><li>Go through the objects from back to front. Draw those that touch it.</li><li>Copy the finished rectangle to the screen.</li></ol>
+<div class="lab"><b>A real window: Batman walks past a heavy ball</b>
+<canvas id="c" width="800" height="250" style="width:100%"></canvas>
+<div class="row"><button id="prev">Back</button><button id="next">Next step</button><span id="t"></span></div>
+<p class="cap">The buffer as read from the emulator after each step. Yellow dots changed in this step.</p></div>
+<p>Notice that Batman takes two steps. Tall things are two boxes standing on each other, so the engine only needs to know small sizes.</p>
+<p>I let every room run for 160 TV frames. A window had 18 objects to consider on average and drew fewer than four of them. The game aims at one step every four frames, or 12.5 steps per second. In 145 of the 151 rooms the average step fits in that time. The other six are crowded, and there the game slows down.</p>
+<h2 id="lists">Five lists instead of one</h2>
+<p>Objects are kept in order from back to front. For two boxes, the game ignores the directions in which they overlap and compares the rest. The report on Head over Heels has <a href="../head-over-heels/sorting.html">a page where you can move a box around</a>. The rule is the same here.</p>
+<p>One thing would break it. Through an open door you can see part of the next room, and an object standing in the doorway is outside this room's box. So the game keeps five lists and draws them in a fixed order:</p>
+<div class="scroll"><table><tr><th>Drawn</th><th>List</th></tr><tr><td>1 and 2</td><td>What can be seen of the neighbouring rooms, one list for each back wall</td></tr><tr><td>3</td><td>Things standing in a doorway of a back wall. Everything in the room is in front of them</td></tr><tr><td>4</td><td>The room itself, kept in order with the box rule</td></tr><tr><td>5</td><td>Things standing in a front doorway. They are in front of everything</td></tr></table></div>
+<p>Objects are compared only within a list, so the difficult cases never meet.</p>
+<h2>What Head over Heels took over</h2>
+<p>I put the instructions of both programs side by side and ignored the addresses, which change when code is moved. Of the 11,000 bytes of code I could reach in Batman, 8,306 appear in Head over Heels in the same order. That is 76%.</p>
+<div class="scroll"><table><tr><th>Part of Batman</th><th>Bytes</th><th>Also in Head over Heels</th></tr><tr><td>Mixing sprites into the window</td><td>217</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:160px;max-width:60%"></span> 100%</td></tr><tr><td>Window and background</td><td>1,414</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:157px;max-width:60%"></span> 98%</td></tr><tr><td>Room reader</td><td>746</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:157px;max-width:60%"></span> 98%</td></tr><tr><td>Copy to the screen</td><td>368</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:155px;max-width:60%"></span> 97%</td></tr><tr><td>Sorting</td><td>600</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:152px;max-width:60%"></span> 95%</td></tr><tr><td>Falling and landing</td><td>655</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:144px;max-width:60%"></span> 90%</td></tr><tr><td>Fetching and mirroring sprites</td><td>419</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:144px;max-width:60%"></span> 90%</td></tr><tr><td>Collision</td><td>959</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:122px;max-width:60%"></span> 76%</td></tr><tr><td>Object behaviour</td><td>261</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:115px;max-width:60%"></span> 72%</td></tr><tr><td>Colours and keys</td><td>430</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:115px;max-width:60%"></span> 72%</td></tr><tr><td>Moving the hero</td><td>1,198</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:82px;max-width:60%"></span> 51%</td></tr><tr><td>Pick-ups and saves</td><td>473</td><td><span style="display:inline-block;height:10px;background:var(--c1);width:19px;max-width:60%"></span> 12%</td></tr></table></div>
+<p>The pattern is clear. The parts that draw a solid world hardly changed. The parts that make the rules of the game were rewritten, because now there were two heroes. The graphics are different: I found none of Batman's sprites in the later game.</p>
+<h2>What was already here, and what came later</h2>
+<div class="scroll"><table><tr><th>Idea</th><th>Batman, 1986</th><th>Head over Heels, 1987</th></tr>
+<tr><td><a href="../head-over-heels/window.html">Repainting a window without a stored background</a></td><td>Yes</td><td>The same code</td></tr>
+<tr><td><a href="../head-over-heels/sorting.html">Sorting boxes</a></td><td>Yes</td><td>The same code</td></tr>
+<tr><td><a href="../head-over-heels/shifting.html">Shifting by four dots with a decimal instruction</a></td><td>Yes</td><td>The same code</td></tr>
+<tr><td><a href="../head-over-heels/shifting.html#mirror">Mirroring the stored picture</a></td><td>Yes</td><td>The same code</td></tr>
+<tr><td><a href="../head-over-heels/rooms.html">Rooms as nested recipes</a></td><td>151 rooms</td><td>301 rooms, the same format</td></tr>
+<tr><td>Position of one pick-up</td><td>7 bytes</td><td>4 bytes</td></tr>
+<tr><td>A saved game</td><td>4 bytes</td><td>18 bytes, now with every pick-up</td></tr>
+<tr><td>Sound for the 128K</td><td>18 instructions are corrected</td><td>One routine that takes the number of the sound</td></tr>
+<tr><td>Two heroes who can join</td><td>No</td><td>Yes</td></tr>
+<tr><td><a href="../head-over-heels/notes.html#dissolve">The dissolve between rooms</a></td><td>No</td><td>Yes</td></tr></table></div>
+<footer>Window <code>$8D35</code>, background <code>$883D</code>, object walk <code>$8D9D</code>, copy <code>$82EA</code>, sorting <code>$9A67</code> and <code>$996C</code>, lists <code>$986D</code>, choice of doorway list <code>$9941</code>. Compared with longest matching sequences of at least four instructions; 1,308 of 1,327 addresses in the matching code are translated consistently.</footer>
+</main>
+<script>
+const S=BAT.steps.map(unb64),W=4,H=S[0].length/6,c=$('#c').getContext('2d');let i=0;
+const names=['Wall and floor, calculated','A piece of scenery behind','The ball','Batman, lower half','Batman, upper half. The window is copied to the screen'];
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,800,250);
+ S.forEach((b,k)=>{const x=14+k*157,s=4.5;text(c,k?'+ '+['','scenery','ball','legs','head'][k]:'background',x,34,k===i?COL.y:COL.dim);
+  if(k>i){c.strokeStyle='#444';c.strokeRect(x+.5,50.5,W*8*s,H*s);return;}
+  bits(c,b,6,H,x,50,s,k===i?'#eee':'#999','#000',W);
+  if(k===i&&k){c.fillStyle=COL.y;for(let r=0;r<H;r++)for(let q=0;q<W;q++){const d=b[r*6+q]^S[k-1][r*6+q];for(let j=0;j<8;j++)if(d>>(7-j)&1){c.globalAlpha=b[r*6+q]>>(7-j)&1?1:.35;c.fillRect(x+(q*8+j)*s,50+r*s,s,s);}}c.globalAlpha=1;}});
+ text(c,`${W*8} x ${H} dots`,14,205,COL.dim,'14px ui-monospace,monospace');
+ $('#t').textContent=`Step ${i+1} of ${S.length}: ${names[i]}.`;$('#prev').disabled=!i;$('#next').textContent=i===S.length-1?'Start again':'Next step';}
+$('#next').onclick=()=>{i=(i+1)%S.length;draw();};$('#prev').onclick=()=>{if(i)i--;draw();};draw();
+</script></html>

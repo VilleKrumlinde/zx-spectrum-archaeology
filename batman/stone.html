@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four bytes remember your game</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Four bytes remember your game</h1>
+<p class="lead">Losing all lives in room 90 of 151 would be cruel. So there are restart stones, and each one saves the game.</p>
+<h2>What do you really need to know?</h2>
+<p>A saved game could easily be hundreds of bytes: every object, every pick-up, Batman's position. This one is four. That works because the program asks what can be found again without storing it.</p>
+<div class="lab"><b>Pack a save</b>
+<div class="row"><label>Restart stone in room <select id="r"></select></label><label>Lives <input type="range" id="l" min="0" max="20" value="6"></label></div>
+<div class="row" id="a"></div><div class="row" id="p"></div>
+<canvas id="c" width="800" height="150" style="width:100%"></canvas><p id="t"></p>
+<p class="cap">The five real stones and the real layout. The names of the powers follow the order of the bits.</p></div>
+<ul><li><b>Where am I?</b> Not saved. There is one stone in the room, and its place is in the list of pick-ups. After a restart the game looks it up there.</li>
+<li><b>Which room?</b> Three digits of four bits, so there are four bits left over in the first two bytes.</li>
+<li><b>Which powers?</b> Four of them, exactly the four free bits.</li>
+<li><b>Which parts have I taken?</b> Seven bits. From these and the powers, the game works out again which pick-ups must be missing from their rooms.</li></ul>
+<h2>Checked in the running game</h2>
+<p>I let Batman touch the stone in room 484 with 6 lives, boots, thruster and one Batcraft part. The program wrote <code>45 48 06 02</code>. Then I took another part, set the lives to zero and used the restart. The room, the lives and the powers were back, and the extra part lay in its room again.</p>
+<h2>A pile of saves</h2>
+<p>There are five stones and room for five saves, 20 bytes in all. They lie on a pile. A restart takes the top one away, so each stone helps once. When it is used up, the one before it is still there.</p>
+<h2>What gets lost</h2>
+<p>Pills that you swallowed after the save don't come back. The game doesn't store them, so it can't put them back. Head over Heels closed this gap: it stores one bit for every pick-up, and a save there takes 18 bytes.</p>
+<footer>Save <code>$7AF3</code>, restore <code>$7B10</code>, pile <code>$7BE2</code>, its height <code>$7BE1</code>. The pick-up list at <code>$78C1</code> has 41 entries of 7 bytes. In the first byte of each, the lowest bit means "taken".</footer>
+</main>
+<script>
+const ST=['484','333','A84','7E6','8A3'],PW=['Thruster','Belt','Boots','Bag'];ST.forEach(s=>$('#r').append(new Option(s,s)));
+const E={},mk=(p,n,l,on)=>{const e=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=on;E[n]=i;i.onchange=draw;e.append(i,' '+l);p.append(e);};
+PW.forEach((n,i)=>mk($('#a'),'a'+i,n,i===0||i===2));for(let i=0;i<7;i++)mk($('#p'),'p'+i,'Part '+(i+1),i===1);
+const c=$('#c').getContext('2d');
+function draw(){const id=$('#r').value,L=+$('#l').value,ab=PW.reduce((t,_,i)=>t|(E['a'+i].checked?1<<i:0),0),pt=[0,1,2,3,4,5,6].reduce((t,i)=>t|(E['p'+i].checked?1<<i:0),0);
+ const B=[parseInt(id[2],16)<<4|ab,parseInt(id.slice(0,2),16),Math.floor(L/10)<<4|L%10,pt],N=[['room, last digit','powers'],['room, first digits'],['lives, one digit per half'],['Batcraft parts']],K=[[COL.c,COL.y],[COL.c],[COL.g],[COL.r]];
+ c.fillStyle='#15171c';c.fillRect(0,0,800,150);B.forEach((v,k)=>{const x=20+k*195;text(c,hex(v),x+88,36,'#eee','bold 24px ui-monospace,monospace','center');for(let j=0;j<8;j++){const o=v>>(7-j)&1,col=K[k][K[k].length>1&&j>3?1:0];c.globalAlpha=o?1:.25;c.fillStyle=col;c.fillRect(x+j*22,52,20,30);c.globalAlpha=1;text(c,o,x+j*22+10,72,o?'#111':'#ddd','14px ui-monospace,monospace','center');}N[k].forEach((n,q)=>text(c,n,x+(q?92:0),q?124:104,K[k][q],'13px system-ui,sans-serif'));});
+ $('#t').textContent=`The whole save: ${B.map(v=>hex(v)).join(' ')}. That is 32 bits.`;}
+$('#r').onchange=draw;$('#l').oninput=draw;draw();
+</script></html>

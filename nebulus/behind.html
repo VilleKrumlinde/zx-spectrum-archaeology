@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who is in front?</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/tower.js"></script>
+<main>
+<h1>Who is in front?</h1>
+<p class="lead">Enemies fly around the tower. They can be behind it, behind a ledge, or behind each other.</p>
+<h2>Sorting with six questions</h2>
+<p>Up to four enemies are drawn, the furthest first. Sorting usually means swapping things around until they are in order. Four things have only 24 possible orders, and Nebulus uses that.</p>
+<p>It compares every pair once: 1 with 2, 1 with 3, and so on. That gives six answers, yes or no. Each answer is a bit. Together they form a number from 0 to 63, and a table of 64 bytes holds the result. One byte has room for the places of all four enemies, two bits each.</p>
+<div class="lab"><b>Sort four enemies</b>
+<canvas id="c" width="760" height="360" style="width:100%"></canvas>
+<div class="cols"><label>1 <input type="range" id="d0" min="0" max="64" value="20"></label><label>2 <input type="range" id="d1" min="0" max="64" value="50"></label><label>3 <input type="range" id="d2" min="0" max="64" value="35"></label><label>4 <input type="range" id="d3" min="0" max="64" value="60"></label></div>
+<p class="cap" id="t"></p><p class="cap">The sliders move each enemy closer to you. The table is the game's own.</p></div>
+<p>Of the 64 entries, 40 are never needed and contain zero. They stand for impossible answers, such as "1 is behind 2, 2 is behind 3, but 3 is behind 1". I checked all 24 real orders, and the table is right for each.</p>
+<pre><code>903B  LD A,(IX+$1E)    <i>; distance of enemy 1</i>
+903E  CP (IX+$1F)      <i>; closer than enemy 2?</i>
+9041  RL B             <i>; collect the answer as a bit</i>
+9043  CP (IX+$20)      <i>; closer than enemy 3?</i>
+9046  RL B</code></pre>
+<h2 id="holes">Cutting holes</h2>
+<p>The tower and its ledges are painted in one go, and enemies come afterwards. An enemy at the side of the tower may be half hidden by the wall, or by a ledge that is closer to you. It is too late to paint it earlier.</p>
+<p>So the game prepares a copy of the enemy. It walks through the map around it and asks which ledges are closer. For each, it punches a hole into the copy. The edge of the tower does the same. What is left can be painted on top of everything, and it looks as if it were behind.</p>
+<p><img src="img/behind.png" alt="Two views of the same moment. On the left a tower with doors and ledges. On the right the same tower with three floating eyes visible through the wall" width="640"></p>
+<p class="cap">The same moment twice. Left: the original. Right: I switched this step off. The three eyes are on the far side of the tower, and now they shine through.</p>
+<p>If an enemy is completely behind the wall, or closer than everything else, the game notices early and saves the work.</p>
+<footer>Sorting <code>$9035</code>, table <code>$908E</code>. Hiding <code>$8CC2</code>, with the copies at <code>$BC80</code>. In 600 test views, switching the step off changed 149.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),K=['#ffd43b','#22b8cf','#4ade80','#ff6b6b'];
+function draw(){const d=[0,1,2,3].map(i=>+$('#d'+i).value),Q=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];let n=0;c.fillStyle='#15171c';c.fillRect(0,0,760,360);
+ text(c,'Is it further away?',20,30,COL.dim);Q.forEach(([i,j],k)=>{const y=d[i]<d[j]?0:1;n=n*2+y;text(c,`${i+1} than ${j+1}`,20,62+k*30,'#eee');text(c,y?'no':'yes',110,62+k*30,y?'#999':COL.y);text(c,y,170,62+k*30,COL.c,'18px ui-monospace,monospace');});
+ const v=T.sort[n];text(c,'entry '+n,20,262,COL.c,'18px ui-monospace,monospace');text(c,'table: '+[6,4,2,0].map(s=>(v>>s&3).toString(2).padStart(2,'0')).join(' '),20,292,COL.y,'18px ui-monospace,monospace');text(c,'place 3 is drawn first',20,318,COL.dim,'13px system-ui,sans-serif');
+ const pl=[6,4,2,0].map(s=>v>>s&3),ord=[];for(let p=3;p>=0;p--)pl.forEach((q,i)=>{if(q===p)ord.push(i);});
+ ord.forEach(i=>{const r=34+d[i]*.7,x=400+i*75,y=180+(i&1?22:-22);c.fillStyle=K[i];c.beginPath();c.arc(x,y,r,0,7);c.fill();c.lineWidth=4;c.strokeStyle='#15171c';c.stroke();text(c,i+1,x,y+8,'#000','bold 24px system-ui,sans-serif','center');});
+ $('#t').textContent='Drawing order: '+ord.map(i=>i+1).join(', ')+'.';}
+for(let i=0;i<4;i++)$('#d'+i).oninput=draw;draw();
+</script></html>

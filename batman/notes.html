@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="dice">Dice hidden in the rules</h2>
+<p><b>A second chance.</b> When you die with no lives left, the game draws a random number from 0 to 3. If it is not zero, the game is over. If it is zero, the words "Dogs life" appear with a small picture, and you continue in the same room, with zero lives. I let Batman die 200 times this way with different random numbers. He was saved 43 times. As long as you are lucky, it can happen again and again.</p>
+<p><b>Pills with a secret.</b> There are five kinds of pill: speed, lives, high jumps, protection, and one that sets the three bonuses to zero. All use the same picture. At the start of every new game, a pill for a life and a bad pill in two different rooms may trade places. In 40 new games they did so 17 times. A player who has learned where the good ones are can still be wrong.</p>
+<h2 id="foot">An impatient foot</h2>
+<p>If Batman faces you and you press nothing for 48 steps, about four seconds, he taps his foot 24 times, waits again, and starts over. The game doesn't use a second picture. It changes three bytes in the stored one, with <code>XOR</code>: a dot that is marked flips. Doing the same again restores the picture.</p>
+<div class="lab"><b>Four dots</b><canvas id="c" width="800" height="330" style="width:100%"></canvas><div class="row"><button id="p"></button><span id="t"></span></div><p class="cap">Left: the stored picture. Right: the three bytes that are flipped, enlarged.</p></div>
+<p>There is one complication. The engine mirrors pictures in place, so the stored foot may be on the other side. The game therefore has the three bytes twice, normal and mirrored, and checks the mirror flag first. Head over Heels uses the same idea with a longer list of bytes.</p>
+<h2>A score that can't overflow</h2>
+<p>The score is calculated only at the end: 16 for each room you have seen, 400 for each power or Batcraft part, 100 for each good pill, and 900 for winning. I gave the routine a perfect game. The answer was 9,916, just inside the four digits.</p>
+<h2>A counter bigger than its cave</h2>
+<p>The game keeps one bit for every room visited. For 151 rooms, 19 bytes are enough. It clears and counts 160 bytes, enough for 1,280 rooms.</p>
+<h2>Keys by the handful</h2>
+<p>Seven actions, eight rows of keys: the table holds one byte for each pair. So an action can have as many keys as you like. By default, five keys in the bottom row jump, and the whole left half of it carries. The space key does both at once, so with boots and bag Batman jumps and slides the object he carries under his feet.</p>
+<h2>Text made of text</h2>
+<p>Messages can contain other messages. A code above 127 means "print message number so-and-so here", and the letters of that message can contain such codes again. The menu line "Select the keys" is three such numbers and the letter S. Other codes set the position, the colour and double height.</p>
+<h2>Colours</h2>
+<p>A room has one colour, and a frame of other colours at its front edges and in the row of symbols. There are eight schemes of six bytes for this, chosen by three bits in the room. Because everything in the room has the same colour, objects can pass in front of each other without colour clashes.</p>
+<h2>Memory</h2>
+<div class="scroll"><table><tr><th>Address</th><th>What</th></tr>
+<tr><td><code>$5B00</code></td><td>Shared recipes (194 bytes) and rooms (2,476 bytes)</td></tr><tr><td><code>$6580</code></td><td>Program, tables and texts</td></tr><tr><td><code>$A000</code></td><td>Window buffer, table for mirroring, column table, objects</td></tr><tr><td><code>$B2D0</code></td><td>Doorways and pillars</td></tr><tr><td><code>$C530</code></td><td>Sprites in three sizes, with masks</td></tr><tr><td><code>$FA60</code></td><td>Floors, then the character set</td></tr><tr><td>Bank 1</td><td>Sound player and sound data for the 128K</td></tr></table></div>
+<p>The program never selects the other extra banks. In this snapshot they are empty, apart from a few hundred bytes in bank 7.</p>
+<h2>Leftovers</h2>
+<ul><li>Two of the 68 object types are not used in any room.</li><li>The game copies the finished window without asking where the TV beam is, so a picture can tear now and then.</li><li>The installer leaves the unused part of the loudspeaker code in memory.</li></ul>
+<h2>How I worked</h2>
+<p>The snapshot was taken while its BASIC loader was still running, just before the last command. The tools therefore start the program themselves at address 65327, the one in the loader. The code was read from scratch, with a listing of Head over Heels next to it. The tools folder has a script that decodes and checks all rooms, and one that measures jumps, second chances and pills.</p>
+<h2>Limits</h2>
+<ul><li>The emulator has no ROM and ignores the slowdown from shared video memory. On a real machine the crowded rooms are slower than I say.</li><li>I put Batman into rooms directly instead of playing the game through. I read the winning condition in the code but did not reach it by playing.</li><li>To test saves, jumps and pills I set values in memory. Batman was given protection for the screenshot on the first page.</li><li>The comparison with Head over Heels covers code I could reach by following jumps. Short matches of ordinary instructions may be chance.</li><li>The names of the four powers are matched to their bits by what each bit does.</li></ul>
+<footer>Second chance <code>$9013</code>. Pills <code>$7AC5</code>, swap <code>$7A63</code>. Foot <code>$9151</code> and <code>$67B3</code>. Score <code>$7CEA</code>, rooms visited <code>$7C01</code>. Keys <code>$84CB</code>, table <code>$681A</code>. Texts <code>$7187</code>, printing <code>$9F03</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),B=unb64(BAT.foot).slice(0,96),G=B.slice();BAT.tap.forEach((v,i)=>G[85+3*i]^=v);let on=0,t=0;
+function draw(){const D=on?G:B;c.fillStyle='#15171c';c.fillRect(0,0,800,330);bits(c,D,3,32,30,20,9);
+ text(c,'Three bytes, before and after',330,50,COL.dim);for(let i=0;i<3;i++)for(let j=0;j<8;j++){const x=330+j*30,y=70+i*40,v=D[85+3*i]>>(7-j)&1,f=BAT.tap[i]>>(7-j)&1;c.fillStyle=v?'#eee':'#000';c.fillRect(x,y,28,28);if(f){c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect(x+1.5,y+1.5,25,25);}}
+ BAT.tap.forEach((v,i)=>text(c,'XOR '+hex(v),590,90+i*40,COL.y,'15px ui-monospace,monospace'));text(c,'Yellow frames: the four dots that flip',330,220,COL.y,'14px system-ui,sans-serif');c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(30+8*9,20+28*9,8*9,3*9);
+ $('#t').textContent=on?'Flipped.':'As stored.';}
+player($('#p'),dt=>{t+=dt;if(t<160)return;t=0;on^=1;draw();});draw();
+</script></html>

@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: everything has two jobs</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/zy.js"></script>
+<main>
+<h1>Everything has two jobs</h1>
+<p class="lead">The machine has 48 kilobytes. Zynaps gets more out of them by letting things take turns.</p>
+<h2>The boss moves into the landscape</h2>
+<p><img src="img/boss.png" alt="A large red armoured craft flies behind yellow and cyan towers, with the player's small yellow ship on the left" width="512"></p>
+<div class="lab"><div class="row"><label for="w">Moment</label><select id="w"><option value="0">Title page</option><option value="1">Flying through a stage</option><option value="2">Fighting a big boss</option></select></div>
+<canvas id="c" width="760" height="230" style="width:100%" role="img" aria-label="Three memory areas and what they hold"></canvas><div id="t"></div></div>
+<p>While you fly, 8 kilobytes hold the tiles of the <a href="chain.html#tiles">scenery on view</a>. The big enemies fill a box 7 cells wide and 9 tall, margins included. To move smoothly, each gets 8 shifted copies, together 4 kilobytes. There is no free space of that size.</p>
+<p>So the stage script stops the scrolling and gives the command to forget the landscape. Every row now has an empty chain, and the painter skips it. But nothing erases what is on the screen. The towers you see are the leftovers of the last painting. Their tiles are no longer needed, and the boss is built on top of them.</p>
+<p>I checked this in a fight. In 100 TV pictures the game wrote 31,285 bytes into the upper part of the playfield. Not one landed in a cell with scenery. The boss still flies behind the towers, because it <a href="hidden.html#rule">looks at the colours</a>, and those are still in place.</p>
+<p>Six of the twelve stages have such a giant. In all six, the same command comes first.</p>
+<h2>The panel sleeps among the aliens</h2>
+<p>The control panel at the bottom takes 2,208 bytes. On the title page it is not visible, but it has to be kept somewhere. While you play, that place is needed for alien sprites.</p>
+<p>So they swap. When play starts, the panel is copied to the screen and the aliens take its place. During play, the only copy of the panel is the one you are looking at. When the round ends, it is copied back from the screen.</p>
+<h2 id="order">Aliens made to order</h2>
+<p>A normal alien is 16 by 16 dots, or 32 bytes. For smooth movement the game wants 8 copies, each shifted one dot further, with room for the overlap: 576 bytes. There is space for four kinds at a time.</p>
+<p>When the stage script calls a wave, the game looks if that kind is already there. If not, it throws out a kind no longer in use and puts an order in a queue. Making the copies takes about 52,600 cycles, three quarters of a TV picture. That is far too much for one update. So the main program does it in small bits of spare time. In my tests an order was ready after 1 to 4 TV pictures.</p>
+<p>The main program has nothing else to do. It is a list of four jobs, sorted by importance: aliens first, then the weapon display, the score, and sound last. The sound routine keeps asking if there is a more important job, and gives up if there is.</p>
+<h2 id="loop">Four tracks on one loop</h2>
+<p>For each row the game needs the colours and the tiles, both on screen and a little ahead. That is a moving window over an endless stage. The usual solution is a ring: when you reach the end, go back to the start.</p>
+<div class="lab"><canvas id="o" width="760" height="380" style="width:100%" role="img" aria-label="A ring of 256 bytes with four coloured tracks moving round it"></canvas>
+<div class="row"><button id="p">Play</button><label for="k">Cells travelled</label><input type="range" id="k" min="0" max="256" value="20"></div><p class="cap">Solid: the part in use. Faint: old bytes waiting to be reused. White: where new scenery is written.</p></div>
+<p>Checking for the end costs time. But on this processor the lower half of an address is one byte, and it wraps from 255 to 0 by itself. A ring of 256 bytes needs no check at all.</p>
+<p>A track only needs 64 bytes, though. So the game puts four on the same ring, a quarter turn apart: colours and tiles of one row, then colours and tiles of the next. All of them move one byte for every cell travelled. They overwrite each other's old bytes all the time, but never the ones in use. Nine rings of 256 bytes serve all 18 rows.</p>
+<footer>Tiles and boss <code>$C000</code>, panel and aliens <code>$E748</code>, rings <code>$B700</code> to <code>$BFFF</code>, forgetting the landscape <code>$AEE3</code>, job list <code>$AC07</code>, order queue <code>$ACAD</code>. Job times leave out interrupts and video memory delays.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=[[['picture memory','title page','#9ca3af'],['panel storage: 2,208 bytes','the panel, asleep',COL.c],['tiles: 8,192 bytes','not in use','#374151']],[['picture memory','the game, and the only copy of the panel',COL.g],['alien sprites: 4 x 576 bytes','up to four kinds of alien',COL.y],['tiles: 8,192 bytes','tiles of the scenery on view',COL.c]],[['picture memory','the panel, and the only picture of the scenery',COL.g],['alien sprites: 4 x 576 bytes','smaller enemies',COL.y],['tiles: 8,192 bytes','boss, 8 copies: 4,032 bytes',COL.r]]];
+function mem(){const v=+$('#w').value;c.fillStyle='#15171c';c.fillRect(0,0,760,230);N[v].forEach(([a,b,k],i)=>{const y=16+i*70,w=[620,207,740*.95][i];text(c,a,16,y+10,COL.dim,'13px system-ui,sans-serif');c.fillStyle='#2a2d36';c.fillRect(16,y+18,w,32);c.fillStyle=k;c.fillRect(16,y+18,v===2&&i===2?w*4032/8192:w,32);const small=i===1;text(c,b,small?w+30:26,y+40,small?k:(k==='#374151'?'#ddd':'#111'),'14px system-ui,sans-serif');});
+ $('#t').textContent=['The panel waits in memory. Nobody needs tiles or aliens yet.','The panel has moved to the screen. Aliens use its old place.','The scenery exists only as dots on the screen. The boss has its memory.'][v];}
+$('#w').onchange=mem;mem();
+const o=$('#o').getContext('2d'),K=[['row 1 colours',COL.y],['row 1 tiles',COL.c],['row 2 colours',COL.r],['row 2 tiles',COL.g]];
+function ring(){const k=+$('#k').value,cx=230,cy=190;o.fillStyle='#15171c';o.fillRect(0,0,760,380);const an=i=>i/256*2*Math.PI-Math.PI/2;
+ for(let i=0;i<256;i++){const q=(i-k+512)%256,t=q>>6,f=q&63;o.globalAlpha=f<48?1:.22;o.fillStyle=f>=32&&f<48?'#fff':K[t][1];o.save();o.translate(cx,cy);o.rotate(an(i));o.fillRect(118,-1.6,46,3.4);o.restore();}
+ o.globalAlpha=1;text(o,'256 bytes',cx,cy-4,'#ccc','18px system-ui,sans-serif','center');text(o,k%256+' cells on',cx,cy+20,COL.dim,'14px system-ui,sans-serif','center');K.forEach(([n,l],i)=>{o.fillStyle=l;o.fillRect(470,100+i*36,20,20);text(o,n,500,116+i*36,'#ddd','15px system-ui,sans-serif');});o.fillStyle='#fff';o.fillRect(470,244,20,20);text(o,'being filled ahead',500,260,'#ddd','15px system-ui,sans-serif');}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<50)return;t=0;$('#k').value=(+$('#k').value+1)%257;ring();},true);$('#k').oninput=()=>{pl.pause();ring();};ring();
+</script></html>

@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: stages from shapes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/zy.js"></script>
+<main>
+<h1>Stages from shapes</h1>
+<p class="lead">Nine landscapes, 6,416 cells long in total. As plain maps they would need 115 kilobytes without colours. They take about 2.5.</p>
+<div class="lab"><canvas id="c" width="768" height="432" style="width:100%" role="img" aria-label="Part of the first stage, built up shape by shape"></canvas>
+<div class="row"><button id="p">Play</button><label for="n">Shapes placed</label><input type="range" id="n" min="0" max="10" value="10"></div>
+<div class="row"><label for="h">Part of the stage</label><input type="range" id="h" min="0" max="32" value="10"><label><input type="checkbox" id="m" checked> Follow the switch</label></div>
+<div id="t"></div><p class="cap">Decoded in your browser from the bytes of stage 1. Untick the box to see every shape in the description at once, including those that are switched off here.</p></div>
+<h2>Four levels of reuse</h2>
+<ol><li><b>A stage</b> is a list of half screens. It can call another list by its number, so a sequence can be used again.</li>
+<li><b>A half screen</b> is a list of shapes with their positions. It can call another half screen.</li>
+<li><b>A shape</b> is up to 8 cells wide. Each row starts with a byte that tells which of the 8 cells are used. Only those cells follow, one byte each. The rows also carry the colour.</li>
+<li><b>A tile</b> is 8 by 8 dots. All 256 of them take 2 kilobytes.</li></ol>
+<p>Each shape in a half screen has two bits that mirror it left to right or top to bottom. In the first stage, the same shapes hang from the ceiling and stand on the floor.</p>
+<h2>A switch for variety</h2>
+<p>Every shape also has four switch bits, and the stage list sets a switch. A shape appears only if one of its bits matches. In the first stage, half screen 37 shows six shapes with one setting and seven with another. All in all, 777 bytes describe a landscape 544 cells long.</p>
+<p>Colours can be indirect as well: a row can say "colour 3 of the current set". Changing the set recolours the shapes. That is how the bubbles are magenta in one stage and green in another.</p>
+<h2>A reader that takes breaks</h2>
+<p>Drawing a half screen into the map takes a while, and there is no time for that in one update. So the reader places one shape, then stops and lets the game go on. At the next chance it continues exactly there, even in the middle of nested lists.</p>
+<p>This works because the reader has its own stack. The stack remembers where every routine should return to. To pause, the game stores the reader's stack pointer and picks up its own. Programmers call this a coroutine.</p>
+<pre><code>8D69  LD ($801A),SP    <i>; remember where the reader is</i>
+8D6D  LD SP,($8018)    <i>; back to the game's own stack</i>
+8D71  RET</code></pre>
+<h2>The story is a second list</h2>
+<p>Enemies come from a separate script. Every command begins with how many cells to travel before it runs. Here is part of stage 1, translated:</p>
+<pre><code>after  7   wave 15 at height 96
+after  0   counter = 2
+after 18   wave 7 at height 56     <i>; loop starts here</i>
+after 18   wave 7 at height 48
+after 18   wave 7 at height 32
+after  0   counter = counter - 1
+after  0   if not zero, go back to the loop
+...
+after  0   checkpoint
+...
+after 31   stop scrolling
+after  1   forget the landscape</code></pre>
+<p>It is a small programming language with loops, conditions and subroutines. Twelve scripts take 1,820 bytes.</p>
+<p>The checkpoint command copies the state of the script into the player's record. If you lose a ship later, the script goes back to it. But the map has no such record. So the game travels the whole way again in fast motion, with drawing switched off, and only draws the last 64 cells. That happens behind the message that tells you to get ready.</p>
+<h2>A new order every time</h2>
+<p>The first three and the last three stages are fixed. The six in the middle are shuffled when a game begins. I ran this code with six different random seeds and got six different orders.</p>
+<footer>Stage lists <code>$72E1</code>, half screens <code>$749A</code>, shapes <code>$7783</code>, reader <code>$8D72</code>, scripts <code>$6B8D</code>, script reader <code>$AD6B</code>, shuffle <code>$AFFE</code>. My decoder agrees with the game's own routine on all 445 half screens I compared, 23,568 cells. Three more stages have an empty map: just stars.</footer>
+</main>
+<script>
+const G=zyMap(1),c=$('#c').getContext('2d');let L=[];
+function load(){L=[];const h=+$('#h').value;for(let i=0;i<2;i++){const [k,m,p]=G[h+i];zyParts(k,$('#m').checked?m:240).forEach(a=>L.push([a,p,i*16,k]));}$('#n').max=L.length;$('#n').value=L.length;draw();}
+function draw(){const n=+$('#n').value,g=new Map();c.fillStyle='#000';c.fillRect(0,0,768,432);c.strokeStyle='#333';c.lineWidth=1;c.beginPath();c.moveTo(384,0);c.lineTo(384,432);c.stroke();
+ L.slice(0,n).forEach(([a,p,x])=>zyPut(g,a,p,x));let run=0;for(const [k,v] of g){const y=k>>12,x=k&4095;if(x<32&&v[0])zyDraw(c,v,x*24,y*24,3);}
+ let s='';if(n){const [[y,x,f,k],p,x0]=L[n-1],R=zyShape(k),w=Math.max(...R.flatMap(r=>r[1].map(q=>q[0])))+1;c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect((x0+x)*24+(f&2?(8-w)*24:0),y*24,w*24,Math.min(18-y,R.length)*24);s=` Last one: shape ${k}, ${unb64(ZY.shp[k]).length} bytes, ${f&2?'mirrored left to right, ':''}${f&1?'mirrored top to bottom':'upright'}.`;}
+ const h=+$('#h').value;$('#t').textContent=`Half screens ${G[h][0]} and ${G[h+1][0]}. ${n} of ${L.length} shapes.${s}`;}
+$('#h').oninput=$('#m').onchange=load;let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<500)return;t=0;let n=+$('#n').value+1;if(n>L.length){$('#h').value=(+$('#h').value+2)%33;load();n=0;}$('#n').value=n;draw();},false);$('#n').oninput=()=>{pl.pause();draw();};load();
+</script></html>

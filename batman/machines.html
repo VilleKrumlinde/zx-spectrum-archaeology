@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One program for two machines</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>One program for two machines</h1>
+<p class="lead">In 1986 the Spectrum 128K was new: more memory and a real sound chip. Batman uses both, but there is no second version of the program.</p>
+<h2>Moving in</h2>
+<p>At the start, a small installer runs. It moves the graphics to their final place and then tests the machine. It asks for another bank of memory to be switched in and looks whether anything changed. On a 48K nothing does, and the installer simply stops. The game is ready, with its sound for the small loudspeaker.</p>
+<p>On a 128K the installer goes on. It changes the finished game in memory until it fits the bigger machine.</p>
+<div class="lab"><b>What the installer does</b>
+<canvas id="c" width="800" height="250" style="width:100%"></canvas>
+<div class="row"><button id="b">Back</button><button id="n">Next step</button><span id="s"></span></div><p id="t"></p>
+<p class="cap">The upper 48K of memory, to scale, and one extra bank. Very small changes are drawn larger so that you can see them.</p></div>
+<h2>Eighteen corrections</h2>
+<p>The program calls its sound code from 18 different places. Those calls lead to the old loudspeaker code. The installer has a list of 18 addresses, each followed by two bytes, and writes the bytes there. After that, every call leads to the new code. It is a tiny program that edits another program.</p>
+<pre><code>A496  LD HL,$A3F4      <i>; the list</i>
+A49C  LD E,(HL)        <i>; where?</i>
+A49D  INC HL
+A49E  LD D,(HL)
+A49F  INC HL
+A4A0  LDI              <i>; copy two bytes there</i>
+A4A2  LDI
+A4A4  DJNZ $A49C       <i>; 18 times</i></code></pre>
+<h2>Nothing is wasted</h2>
+<ul><li>The old loudspeaker code is dead now. The installer puts a table of 257 bytes on top of it. The interrupt needs this table on the 128K. The 48K doesn't, because <a href="../head-over-heels/notes.html#irq">it borrows one from the ROM</a>. Presumably the authors couldn't rely on that with the different ROM of the 128K.</li>
+<li>The installer itself is needed only once. So it lives where the window buffer and the list of objects will be. A few seconds into the game, 808 of its 1,236 bytes had already been overwritten.</li></ul>
+<p>I made the test fail on purpose to see the 48K version. The first room was the same picture, dot for dot, and the sound went to the loudspeaker instead of the chip.</p>
+<h2 id="shield">The byte that works as a shield</h2>
+<p>The new code has 16 sounds. Each one has to load its own address and then do the same thing. The usual way is to load and jump, 16 times. Here there are no jumps. The program falls through all the loads that follow, and still the first one counts.</p>
+<div class="lab"><b>Enter at any sound</b><div class="row"><label>Sound <input type="range" id="e" min="0" max="15" value="4"></label><span id="en"></span></div>
+<canvas id="d" width="800" height="225" style="width:100%"></canvas><p id="u"></p><p class="cap">The first and last bytes of the real chain. HL is the register that matters. IX is loaded and never used.</p></div>
+<p>The secret is the byte <code>DD</code> between them. In front of an instruction for the register HL, it means "use IX instead". If you enter behind a <code>DD</code>, you run a load of HL. If you come from above, you run the <code>DD</code> first, and the same load goes to IX. So each sound costs four bytes. The price is a little time, and that doesn't matter for starting a sound.</p>
+<p>The loudspeaker version does the same with another shield byte, <code>01</code>, which swallows the next two bytes as a number. Batman's lifts use it too.</p>
+<footer>Installer <code>$A450</code>, player for the chip from <code>$9FF0</code> to bank 1 at <code>$C000</code> (916 bytes), list <code>$A3F4</code>, chain <code>$8634</code> to <code>$8672</code>, interrupt table <code>$8500</code>. Old sound code <code>$84F1</code>. The shield <code>01</code>: <code>$858F</code> and <code>$7F88</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let i=0;const T=[
+ ['As loaded','The program lies at $5B00. The installer and the new sound code sit in the middle, where buffers will be later.',[]],
+ ['Move the graphics','21,852 bytes move up by 884, to the very end of memory. This makes room for buffers in the middle.',[[0xA838,0xFD94,COL.c]]],
+ ['Test the memory','Switch another bank into the top quarter. If nothing changes, this is a 48K, and the installer stops here.',[[0xC000,0xFFFF,COL.dim]]],
+ ['Install the player','916 bytes for the sound chip go into bank 1, which only a 128K has.',[[0x10000,0x10394,COL.g]]],
+ ['Install 16 sounds','A chain of 16 entry points is written over the old sound code. A table with the addresses of ten sounds changes too.',[[0x8634,0x86A4,COL.g]]],
+ ['Correct 18 calls','36 bytes, spread over the whole program, now lead to the new sounds.',[0x65EE,0x666A,0x66FC,0x7000,0x704F,0x709D,0x70A3,0x710E,0x7E43,0x7E5E,0x7F59,0x7F7B,0x7FC7,0x8224,0x8FAF,0x9334,0x9BF0,0x9C0F].map(a=>[a,a+2,COL.r])],
+ ['Reuse the old sound code','A table of 257 bytes for the interrupt fills the space of the loudspeaker code.',[[0x8500,0x8601,COL.y]]],
+ ['Forget the installer','The game starts. Its buffers and object list slowly overwrite the installer.',[[0x9FF0,0xA4C4,'#7e22ce']]]];
+const px=a=>a<0x10000?20+(a-0x4000)/0xC000*600:660+(a-0x10000)/0x4000*120;
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,800,250);const y=70,h=80;
+ const R=[[0x4000,0x5B00,'screen','#2a2d36'],[0x5B00,0x6580,'rooms','#26506b'],[0x6580,0x9FF0,'program','#39543f'],[0x9FF0,0xA4C4,'','#6b4a26'],[i?0xA838:0xA4C4,i?0xFD94:0xFA20,'graphics','#4a3f63']];
+ c.strokeStyle='#666';c.strokeRect(20,y,600,h);c.strokeRect(660,y,120,h);R.forEach(([a,b,n,k])=>{c.fillStyle=k;c.fillRect(px(a),y,px(b)-px(a),h);text(c,n,(px(a)+px(b))/2,y+46,'#ddd','13px system-ui,sans-serif','center');});
+ text(c,'installer',px(0xA250),y-10,'#e0a050','13px system-ui,sans-serif','center');text(c,'bank 1 (128K only)',660,y-10,COL.dim,'13px system-ui,sans-serif');
+ for(let a=0x4000;a<=0x10000;a+=0x2000){text(c,a<0x10000?'$'+hex(a,4):'',px(a),y+h+20,COL.dim,'12px ui-monospace,monospace','center');}
+ T[i][2].forEach(([a,b,k])=>{c.globalAlpha=.75;c.fillStyle=k;c.fillRect(px(a),y-4,Math.max(4,px(b)-px(a)),h+8);c.globalAlpha=1;});
+ $('#s').textContent=`Step ${i+1} of ${T.length}: ${T[i][0]}`;$('#t').textContent=T[i][1];$('#b').disabled=!i;$('#n').textContent=i===T.length-1?'Start again':'Next step';}
+$('#n').onclick=()=>{i=(i+1)%T.length;draw();};$('#b').onclick=()=>{if(i)i--;draw();};draw();
+const A=[0xC1BC,0xC38A,0xC198,0xC1BC,0xC1A9,0xC1A5,0xC1B4,0xC1B8,0xC18D,0xC1C0,0xC179,0xC17D,0xC160,0xC147,0xC12D,0xC292];
+const d=$('#d').getContext('2d');function chain(){const e=+$('#e').value;d.fillStyle='#15171c';d.fillRect(0,0,800,225);
+ A.forEach((v,k)=>{const x=14+(k%8)*98,y=k<8?20:120,on=k===e,past=k>e;d.fillStyle=on?'#3f3a12':past?'#1d2a30':'#1b1d24';d.fillRect(x,y,92,84);
+  if(k)text(d,'DD',x+6,y+26,past?COL.c:'#555','bold 15px ui-monospace,monospace');text(d,'21 '+hex(v&255)+' '+hex(v>>8),x+(k?26:14),y+26,on?COL.y:past?COL.c:'#555','13px ui-monospace,monospace');
+  text(d,on?'HL='+hex(v,4):past?'IX='+hex(v,4):'not run',x+46,y+60,on?COL.y:past?COL.c:'#555','14px ui-monospace,monospace','center');});
+ $('#en').textContent='number '+(e+1);$('#u').innerHTML=`HL keeps <b>$${hex(A[e],4)}</b>. ${15-e?`The ${15-e} load${e===14?'':'s'} after it only change${e===14?'s':''} IX.`:'This is the last one, so nothing follows.'}`;}
+$('#e').oninput=chain;chain();
+</script></html>

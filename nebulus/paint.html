@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four shades in one colour</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/tower.js"></script>
+<main>
+<h1>Four shades in one colour</h1>
+<p class="lead">The Spectrum has black and one colour per block of 8 by 8 pixels. The tower has black, two greys and white.</p>
+<h2>A small picture first</h2>
+<p>The tower is not put together on the screen. The game builds a small picture in memory: 20 rows of 18 bytes, 360 bytes in all. Each byte holds four dots with two bits each, so a dot has a brightness from 0 to 3. Every row becomes eight lines on the screen.</p>
+<p>That is one eighth of the 2,880 bytes it covers on screen. Turning the tower means building 360 bytes. That is what makes it possible to rebuild it from nothing for every picture.</p>
+<h2>Weaving</h2>
+<p>To paint a byte, the game looks up a partner byte in a table. Then it writes the two in turn, line by line. In the partner, a dot of brightness 1 swaps its pixel to the other side, and brightness 2 becomes full. The eye mixes the two.</p>
+<div class="lab"><b>Weave a byte</b>
+<canvas id="c" width="760" height="400" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position in the small picture <input type="range" id="i" min="0" max="35" value="2"></label><label>Turn <input type="range" id="a" min="0" max="7" value="0"></label></div>
+<p class="cap" id="t"></p>
+<p class="cap">Top: two rows of the small picture, enlarged. Bottom: one byte becomes eight lines. The numbers show the order in which they are written.</p></div>
+<table><tr><th>Dot</th><th>Byte</th><th>Partner</th><th>Lit pixels in a 2 by 2 block</th></tr><tr><td>0</td><td>00</td><td>00</td><td>none</td></tr><tr><td>1</td><td>01</td><td>10</td><td>2, a chequered grey</td></tr><tr><td>2</td><td>10</td><td>11</td><td>3, a bright grey</td></tr><tr><td>3</td><td>11</td><td>11</td><td>4, solid</td></tr></table>
+<p>The top line of every row is left black. That one line is the mortar between the bricks, and it costs no data.</p>
+<h2>Down one byte, up the next</h2>
+<p>On the Spectrum, the next line within a character is reached by adding 1 to the high half of the address. After eight lines you would have to go back up. The game doesn't. It paints one byte from top to bottom, steps to the right, and paints the next from bottom to top.</p>
+<pre><code>B0ED  LD C,(IX+0)      <i>; a byte of the small picture</i>
+B0F0  LD A,(BC)        <i>; its partner (B = $5B)</i>
+B0F1  LD (HL),0        <i>; mortar</i>
+B0F3  INC H
+B0F4  LD (HL),A        <i>; partner, byte, partner...</i>
+B0F5  INC H
+B0F6  LD (HL),C</code></pre>
+<p>The partner table fills one page of memory, so the byte itself is the low half of the address. No adding is needed.</p>
+<h2>Moving up and down</h2>
+<p>The view moves up and down in steps of two pixels. For that, there are four versions of the painter, one for each way to cut a row between two character lines. The place where the cut falls is built into the code, much like <a href="../flying-shark/scroll.html">Flying Shark</a>, which moves the cut while the game runs.</p>
+<footer>Painter <code>$B0A2</code>, small picture <code>$6460</code>, partner table <code>$5B00</code>, built at the start by <code>$B567</code>. A full tower took 47,258 cycles without the slowdown of the video memory, about 16 per screen byte.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),G=unpack(),SH=['#000','#777','#bbb','#fff'];let st=8;
+function draw(){const i=+$('#i').value,b=build(G,36-68-(+$('#a').value)&127,64);c.fillStyle='#15171c';c.fillRect(0,0,760,400);
+ const R=11,X=20,D=10;for(let r=0;r<2;r++)for(let x=0;x<18;x++)for(let d=0;d<4;d++){c.fillStyle=SH[b[(R+r)*18+x]>>6-2*d&3];c.fillRect(X+x*40+d*D,20+r*44,D-1,40);}
+ const r=i/18|0,x=i%18,v=b[(R+r)*18+x],w=lift(v);c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect(X+x*40-2,18+r*44,43,44);
+ const up=x&1,bin=v=>v.toString(2).padStart(8,'0').replace(/(..)(?=.)/g,'$1 ');
+ text(c,'byte',20,170,COL.dim);text(c,bin(v),20,196,COL.c,'20px ui-monospace,monospace');text(c,'partner',20,240,COL.dim);text(c,bin(w),20,266,COL.y,'20px ui-monospace,monospace');text(c,up?'painted upwards':'painted downwards',20,320,'#eee');
+ for(let l=0;l<8;l++){const n=up?7-l:l,y=140+l*30;if(n>=st)continue;const q=l===0?0:l&1?w:v;for(let k=0;k<8;k++){c.fillStyle=q>>7-k&1?(l&1?COL.y:COL.c):'#000';c.fillRect(260+k*30,y,28,28);}text(c,n+1,520,y+20,'#999');text(c,l===0?'mortar':l&1?'partner':'byte',545,y+20,l===0?'#777':l&1?COL.y:COL.c);}
+ for(let l=0;l<8;l++){const q=l===0?0:l&1?w:v;for(let k=0;k<8;k++)if(q>>7-k&1){c.fillStyle='#fff';c.fillRect(670+k*6,200+l*6,6,6);}}text(c,'result',670,190,COL.dim);
+ $('#t').textContent='Byte '+(x+1)+' of 18 in this row. Shades from left to right: '+[6,4,2,0].map(s=>v>>s&3).join(', ')+'.';}
+$('#i').oninput=$('#a').oninput=()=>{st=8;draw();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<160)return;t=0;st++;if(st>10){st=1;$('#i').value=(+$('#i').value+1)%36;}draw();},false);draw();
+</script></html>

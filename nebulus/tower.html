@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A turning tower from 96 bytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/tower.js"></script>
+<main>
+<h1>A turning tower from 96 bytes</h1>
+<p class="lead">The tower looks like a solid object. It is a strip of bricks in eight positions, and a table of sines.</p>
+<div class="lab"><b>The first tower</b>
+<canvas id="c" width="760" height="500" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Turn <input type="range" id="a" min="0" max="127" value="68"></label><label>Height <input type="range" id="h" min="0" max="140" value="24"></label></div>
+<div class="row"><label>Drawing order <select id="o"><option value="game">back, wall, front (the game)</option><option value="wall">wall first, then all ledges</option><option value="rev">front to back</option><option value="back">only the back half</option></select></label><label><input type="checkbox" id="w" checked> hero</label></div>
+<p class="cap" id="t"></p>
+<p class="cap">Left: the picture, made with the game's own tables. Right: the same moment seen from above. Yellow columns contain something in the visible rows, and the grey circle is the wall.</p></div>
+<h2>Why eight positions are enough</h2>
+<p>A full turn has 128 steps. The wall has 16 bricks around it, so one brick is 8 steps wide. Turn by 8 steps and the next brick stands exactly where the last one stood. The wall looks the same.</p>
+<p>So the game only needs steps 0 to 7. For each it keeps one row of bricks as seen from the front, already drawn with perspective: wide in the middle, narrow at the edges. That is 12 bytes per position, 96 in all.</p>
+<p>Every second row is shifted by half a brick. That is 4 steps, so it is found in the same table, four positions further on. Two table lookups give two rows, and the game copies them down the whole tower.</p>
+<h2>Ledges on a circle</h2>
+<p>Ledges, lifts and doors do not repeat. They are placed one by one, and a table of 128 entries gives their position. I compared it with a sine curve: all 102 visible entries equal 30 + 30 &times; sine, rounded. The circle of ledges has a radius of 60 pixels, and the wall one of 48. That is why ledges stick out at the sides, and why you can see a few of those behind the tower.</p>
+<p>There is one shortcut. A ledge should look narrower near the edge, but it is always 24 pixels wide. Only the distance between ledges shrinks. A door is a hole in the wall itself, so there the width is right: a second table gives it for each angle.</p>
+<h2 id="order">The order does the hiding</h2>
+<p>The 16 columns are always visited in the same order. The first four go round the back on one side, the next four on the other. Then comes the wall, and then the eight columns at the front, each side working towards the middle. What is painted later covers what was there before.</p>
+<pre><code>ADB8  LD A,B           <i>; how many columns are done?</i>
+ADB9  CP 8
+ADBB  JP NZ,$ADC5      <i>; not half way yet</i>
+ADC0  CALL $AB97       <i>; half way: put the wall in front</i></code></pre>
+<p>Choose "wall first" above to see what this saves. Ledges from the far side appear on the front. In 3,576 of the 3,584 views I tried, the picture was wrong.</p>
+<p>The game checks 16 columns in 20 rows, 320 cells, for every picture. That sounds wasteful, but most cells are empty and are skipped quickly. The whole tower took about 40,000 processor cycles to put together, a fifth of the time for one picture.</p>
+<footer>Builder <code>$AD82</code>, wall <code>$AB97</code>, column order <code>$AD62</code>. Bricks <code>$6400</code>, positions <code>$6200</code> and <code>$6280</code>, doors <code>$6300</code>. My own version of this routine matched the game byte for byte in 1,465 of 1,465 pictures from all eight towers.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),G=unpack(),ORD={game:GAME,wall:['wall',...GAME.filter(x=>x!=='wall')],rev:GAME.slice().reverse(),back:GAME.slice(0,8)};
+function draw(){const a=+$('#a').value,h=+$('#h').value,dir=36-a&127;c.fillStyle='#15171c';c.fillRect(0,0,760,500);
+ const p=expand(build(G,dir,h,ORD[$('#o').value]));if($('#w').checked){const f=a&7;hero(p,T.heroR,f,56,60);}
+ show(c,p,20,10,3);
+ const cx=610,cy=230,R=100;text(c,'From above',cx,60,COL.dim,'15px system-ui,sans-serif','center');c.fillStyle='#4b5563';c.beginPath();c.arc(cx,cy,R*.8,0,7);c.fill();
+ for(let k=0;k<16;k++){let any=0;for(let r=0;r<20;r++)if(G[k][(h>>2)+r]&128)any=1;const t=(((k*8+dir)+4&127)-36)*Math.PI/64,x=cx+Math.sin(t)*R,y=cy+Math.cos(t)*R;c.fillStyle=any?COL.y:'#333';c.beginPath();c.arc(x,y,12,0,7);c.fill();text(c,k,x,y+4,any?'#000':'#888','12px system-ui,sans-serif','center');}
+ text(c,'you',cx,cy+R+50,COL.c,'14px system-ui,sans-serif','center');text(c,'front',cx,cy+R+34,'#777','13px system-ui,sans-serif','center');
+ text(c,'Brick position '+(dir&7)+' of 0 to 7',cx,430,COL.c,'15px system-ui,sans-serif','center');
+ $('#t').textContent=`Step ${a} of 128. The wall uses brick rows ${dir&7} and ${(dir&7)+4&7}. Lowest visible map row: ${h>>2}.`;}
+for(const q of['#a','#h'])$(q).oninput=()=>{pl.pause();draw();};$('#o').onchange=$('#w').onchange=draw;let t=0;
+const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;$('#a').value=+$('#a').value+1&127;draw();});draw();
+</script></html>

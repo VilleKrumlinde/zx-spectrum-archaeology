@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four powers, four questions</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Four powers, four questions</h1>
+<p class="lead">At the start Batman can't even jump. He has to find his equipment first, and every piece changes one line of the rules.</p>
+<h2>Where the questions are asked</h2>
+<p>The powers are four bits in one byte. The movement code tests each bit in one or two places:</p>
+<div class="scroll"><table><tr><th>Power</th><th>Question in the code</th><th>With it</th><th>Without it</th></tr>
+<tr><td>Boots</td><td>The jump key is pressed. May he?</td><td>Rises for 4 steps</td><td>Nothing happens</td></tr>
+<tr><td>Belt</td><td>He is falling. How far this step?</td><td>1 unit</td><td>2 units</td></tr>
+<tr><td>Thruster</td><td>He is in the air. Do the direction keys count?</td><td>Yes</td><td>No. He drifts on while rising and falls straight down</td></tr>
+<tr><td>Bag</td><td>The carry key is pressed. May he?</td><td>Picks up or puts down one object</td><td>Nothing happens</td></tr></table></div>
+<div class="lab"><b>Dress Batman and jump</b>
+<div class="row" id="k"></div>
+<div class="row"><button id="g">Jump</button><button id="p"></button><span id="t"></span></div>
+<canvas id="c" width="800" height="300" style="width:100%"></canvas>
+<p class="cap">The side view is mine. The rules and numbers are the game's. The direction key is held down all the time. Each dot is one step, about 1/12 of a second.</p></div>
+<h2>Small rules, big differences</h2>
+<p>I measured these jumps in the running game, always with the direction key held down. The model above gives the same numbers.</p>
+<div class="scroll"><table><tr><th>Equipment</th><th>Height</th><th>Steps in the air</th><th>Distance</th></tr>
+<tr><td>Boots</td><td>8</td><td>8</td><td>4</td></tr><tr><td>Boots, belt</td><td>8</td><td>12</td><td>4</td></tr><tr><td>Boots, thruster</td><td>8</td><td>8</td><td>8</td></tr><tr><td>Boots, belt, thruster</td><td>8</td><td>12</td><td>12</td></tr><tr><td>Boots and jump pill</td><td>16</td><td>16</td><td>8</td></tr><tr><td>Everything</td><td>16</td><td>24</td><td>24</td></tr></table></div>
+<p>A floor tile is 8 units wide and a block is 6 units high. With boots alone Batman climbs one block. With a pill he climbs two. The belt alone does nothing for distance. Together with the thruster it adds half as much again. Designers of rooms can use these steps as locks.</p>
+<h2>Why a jump is so simple</h2>
+<p>There is no gravity formula and no table with a curve. Rising is a counter: 4 steps, or 8 with a pill. Falling is a fixed speed. That is enough, because the angle of view hides the shape of the path. It also keeps heights at even, predictable values, which matters in a world of blocks.</p>
+<h2>Pills count steps, not seconds</h2>
+<p>A pill adds 99 to a counter for speed or for protection, or 10 to the counter for high jumps. With speed, Batman moves twice in each step, and the counter goes down by one every second step. In 20 steps I measured 38 units instead of 19.</p>
+<footer>Powers <code>$8EFD</code>, bits 0 to 3: thruster, belt, boots, bag. Jump key <code>$925C</code>, falling <code>$9177</code> to <code>$91C2</code>, rising <code>$9046</code>, carrying <code>$92A1</code>. Rise counter <code>$8F0A</code>. Measured with <code>tools/rules.py</code>.</footer>
+</main>
+<script>
+const E={};[['boots','Boots',1],['belt','Belt',0],['thr','Thruster',0],['pill','Jump pill',0]].forEach(([n,l,on])=>{const e=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=!!on;E[n]=i;i.onchange=go;e.append(i,' '+l);$('#k').append(e);});
+const c=$('#c').getContext('2d'),U=17,X=70,Y=262;let path=[],old=[],n=0,t=0;
+function sim(){const p=[[0,0]];if(!E.boots.checked)return p;let x=0,h=0,up=E.pill.checked?8:4;while(up--){h+=2;x++;p.push([x,h]);}while(h>0){h-=E.belt.checked?1:2;if(E.thr.checked)x++;p.push([x,h]);}return p;}
+function dots(p,k,col,r){c.fillStyle=col;for(let i=0;i<k;i++){c.beginPath();c.arc(X+p[i][0]*U,Y-p[i][1]*U*.8,r,0,7);c.fill();}}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,800,300);for(let i=0;i<5;i++){c.fillStyle=i%2?'#2a2d36':'#343844';c.fillRect(X-4*U+i*8*U,Y+2,8*U-2,10);}
+ for(const q of[6,12]){c.strokeStyle='#555';c.setLineDash([4,5]);c.beginPath();c.moveTo(X-20,Y-q*U*.8);c.lineTo(780,Y-q*U*.8);c.stroke();c.setLineDash([]);text(c,q/6+(q>6?' blocks':' block')+' high',700,Y-q*U*.8-6,COL.dim,'13px system-ui,sans-serif');}
+ text(c,'floor tiles',X-4*U+4,Y+30,COL.dim,'13px system-ui,sans-serif');dots(old,old.length,'#666',4);dots(path,n,COL.y,5);if(n){const q=path[n-1];c.fillStyle=COL.c;c.fillRect(X+q[0]*U-9,Y-q[1]*U*.8-26,18,26);}
+ const e=path[path.length-1];$('#t').textContent=path.length<2?'No boots, no jump.':`Height ${Math.max(...path.map(q=>q[1]))}, ${path.length-1} steps in the air, distance ${e[0]}.`;}
+function go(){old=path;path=sim();n=path.length;t=0;draw();}
+const pl=player($('#p'),dt=>{t+=dt;if(t<80)return;t=0;if(n<path.length+8)n++;else n=1;const k=n;n=Math.min(n,path.length);draw();n=k;});
+$('#g').onclick=()=>{n=1;t=0;draw();};go();old=[];draw();
+</script></html>

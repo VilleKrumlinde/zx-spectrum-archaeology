@@ -1,0 +1,1 @@
+siteNav([['index.html','Zynaps'],['hidden.html','Black on black'],['chain.html','The chain'],['pace.html','Speed limit'],['memory.html','Shared memory'],['stages.html','Stages'],['enemies.html','Enemies'],['notes.html','Field notes']]);

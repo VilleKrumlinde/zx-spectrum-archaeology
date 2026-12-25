@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zynaps: a speed limit for the painter</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/zy.js"></script>
+<main>
+<h1>A speed limit for the painter</h1>
+<p class="lead">In Zynaps, painting too fast is as bad as painting too slowly.</p>
+<p>The TV draws 50 pictures per second from top to bottom. If the painter crosses its path, you see the top of one picture and the bottom of another: it tears. <a href="../uridium/time.html">Uridium</a> avoided this by always painting the same number of cells, so its speed never changed. Zynaps skips empty space, so its speed changes all the time.</p>
+<p>The painter starts just behind the beam. The beam needs 1,792 processor cycles for a row of cells. A busy row takes the painter longer, so it falls behind, which is safe. An empty row takes only about 1,230. A few of those, and it runs into the beam.</p>
+<div class="lab"><canvas id="c" width="760" height="420" style="width:100%" role="img" aria-label="Diagram of the beam and the painter moving down the screen over time"></canvas>
+<div class="row"><label><input type="checkbox" id="l" checked> Speed limit</label><label for="s">Start after</label><input type="range" id="s" min="12000" max="60000" step="100" value="18900"><button id="b">The game's choice</button></div>
+<div id="t" class="big" aria-live="polite"></div><p class="cap">Two real updates from the second stage, which has no scenery. Row times are measured with an approximate model of the slower video memory. Move the start and see how much room there is on each side.</p></div>
+<h2>Credit for hard work</h2>
+<p>Every cell of scenery and every piece of a sprite counts as one unit of work. A row must bring at least four. If it has fewer, the painter waits a little for each missing unit. If it has more, the surplus goes into an account, and a later row can live on it.</p>
+<pre><code>86B0  EX AF,AF'        <i>; A = credit + work of this row</i>
+86B1  SUB 4            <i>; pay for the row</i>
+86B3  JP NC,$86BD      <i>; enough: keep the rest</i>
+86B6  LD B,10          <i>; too little: wait...</i>
+86B8  DJNZ $86B8
+86BA  INC A            <i>; ...for each missing unit</i>
+86BB  JR NZ,$86B6</code></pre>
+<p>With the wait, an empty row takes about 1,740 cycles, just a little less than the beam needs. In the empty second stage, 3 of 750 updates still touched the beam, by a hair. When I removed the wait, it was 588 of 760.</p>
+<p>The same system leaves the first stage alone. The two bars of scenery at the top bring in so much credit that the wait never came into play in 749 updates. None of them tore.</p>
+<h2>And a fixed start</h2>
+<p>The painter must also start at the right moment. Before it, the game has other work, which varies. Loops fill up the time: one for each row without scenery, one after the new column, one for each object that isn't there. Without the main one, 436 of 749 updates tore in the first stage.</p>
+<p>Everything is done by the interrupt, a signal that comes with every TV picture. An update takes longer than one picture and always less than two, so the game runs at exactly 25 updates per second. In all twelve stages I saw no exception.</p>
+<h2>A safety net that rewrites itself</h2>
+<p>What if an update took too long after all? The last job in it is to make the new tiles. For part of this job, interrupts are switched on, so the next update can start in the middle of it. That update then knows it is an extra one, and does not make tiles itself. Instead it changes the unfinished job: it replaces the two instructions that end it, <code>DI</code> and <code>RET</code>, with "do nothing". When the old job gets its turn again, it runs straight on into the next part.</p>
+<p>In 7,200 normal updates this never happened. When I made the game slow on purpose, it happened 35 times, and the picture kept its rhythm: 296 of 298 updates still took two TV pictures.</p>
+<h2 id="sound">Sounds from three loops</h2>
+<p>Explosions are played while all this goes on. Three loops touch the loudspeaker each time they go round: painting a row, preparing a sprite and moving an object. That is 18, 16 and 15 clicks per update. Each loop has its own rhythm, a pattern of 16 bits. <a href="../flying-shark/notes.html">Flying Shark</a> uses the same idea. Other sounds and the score run in the time that is left, between 19 and 29 percent of the whole.</p>
+<footer>Painter <code>$85CA</code>, interrupt routine <code>$A9ED</code>, waits <code>$86B6</code>, <code>$8C0D</code>, <code>$AA7C</code> and <code>$94A5</code>, self-changing jobs <code>$AAEA</code>. Start times were 18,250 to 24,400 cycles into the TV picture in stage 1.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,X=t=>50+t/(2*F)*690,Y=r=>44+r*17;
+function draw(){const s=+$('#s').value,R=$('#l').checked?ZY.pace:ZY.fast,T=[s];R.forEach(v=>T.push(T[T.length-1]+v));c.fillStyle='#15171c';c.fillRect(0,0,760,420);
+ c.strokeStyle='#444';c.lineWidth=1;c.strokeRect(50,44,690,306);text(c,'top',18,56,COL.dim,'13px system-ui,sans-serif');text(c,'end',18,348,COL.dim,'13px system-ui,sans-serif');let torn=false;
+ for(let f=0;f<2;f++){const b=r=>f*F+14336+(8+8*r)*224;c.strokeStyle=COL.c;c.lineWidth=4;c.beginPath();c.moveTo(X(b(0)),Y(0));c.lineTo(X(b(18)),Y(18));c.stroke();text(c,'beam, picture '+(f+1),X(b(18))+8,Y(18)-6,COL.c,'14px system-ui,sans-serif');
+  const k=[];for(let r=0;r<18;r++)k.push(T[r+1]<=b(r)?1:T[r]>=b(r+1)?0:2);k.forEach((v,r)=>{if(v===2||(r&&v!==k[r-1])){torn=true;c.fillStyle=COL.r;c.beginPath();c.arc(X(b(r+.5)),Y(r+.5),6,0,7);c.fill();}});}
+ c.strokeStyle=COL.y;c.lineWidth=4;c.beginPath();T.forEach((t,r)=>r?c.lineTo(X(t),Y(r)):c.moveTo(X(t),Y(r)));c.stroke();text(c,'painter',X(T[14])+10,Y(13),COL.y,'14px system-ui,sans-serif');
+ text(c,'time: two TV pictures',50,378,COL.dim,'13px system-ui,sans-serif');const e=$('#t');e.textContent=`Start at ${s.toLocaleString('en')}: `+(torn?'the picture tears':'clean');e.className='big '+(torn?'bad':'good');}
+$('#s').oninput=$('#l').onchange=draw;$('#b').onclick=()=>{$('#s').value=18900;draw();};draw();
+</script></html>

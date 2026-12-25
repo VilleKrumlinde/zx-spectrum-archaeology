@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The map is a ring in memory</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/tower.js"></script>
+<main>
+<h1>The map is a ring in memory</h1>
+<p class="lead">Eight towers with 569 rows and 107 enemies are stored in about 2.5 kilobytes. Unpacked, a tower is a cylinder made of addresses.</p>
+<h2>Sixteen pages</h2>
+<p>Around the tower there are 16 columns. Each gets a page of 256 bytes. The high half of an address is the column and the low half is the height. To look one place to the left, subtract 1 from the high half. Column 0 is next to column 15, and <code>AND 15</code> takes care of that.</p>
+<p>So there is no seam and no special case at the edge. There is no edge.</p>
+<h2>Only what is there</h2>
+<p>Most cells are empty. The packed map has two bytes for each row, one bit per column, that say which cells are used. The contents follow as a plain list. The first tower has 47 rows, 94 bytes of bits and 140 bytes of contents.</p>
+<div class="lab"><b>Unroll the first tower</b>
+<canvas id="c" width="760" height="590" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Rows unpacked <input type="range" id="r" min="0" max="47" value="47"></label></div>
+<p class="cap" id="t"></p>
+<p class="cap"><span class="sw" style="background:#ffd43b"></span> ledge <span class="sw" style="background:#22b8cf"></span> door <span class="sw" style="background:#4ade80"></span> lift <span class="sw" style="background:#fb923c"></span> special ledge <span class="sw" style="background:#c79bf2"></span> pole or block <span class="sw" style="background:#ff6b6b"></span> enemy <span class="sw" style="background:#fff;outline:1px solid #888"></span> exit</p></div>
+<p>Look for the doors: every one has a partner eight columns away, on the opposite side. That is true for all 249 door cells in the eight towers. (In the last tower, the partner of one door is the exit.) Walking through a door therefore needs no destination. The hero disappears, the tower makes half a turn, and he steps out.</p>
+<h2 id="cells">One byte does it all</h2>
+<p>The byte in a cell says what is drawn and also what it does. Enemies are cells as well. As the view climbs, the game looks through the new rows and wakes up whatever it finds. It never looks at a row twice, so the way down is quiet.</p>
+<div class="scroll"><table><tr><th>Cell</th><th>In the eight towers</th><th>Meaning</th></tr>
+<tr><td>Ledge</td><td>671</td><td>you can stand on it</td></tr><tr><td>Vanishing ledge</td><td>57</td><td>looks the same, and is erased when you step on it</td></tr><tr><td>Slippery ledge</td><td>22</td><td>looks the same, and moves you sideways</td></tr><tr><td>Door, exit</td><td>249, 24</td><td>three cells high</td></tr><tr><td>Lift</td><td>72</td><td>with 75 invisible markers for the stops</td></tr><tr><td>Block</td><td>27</td><td>flickers, can be shot away</td></tr><tr><td>Enemy</td><td>107</td><td>seven kinds of marker</td></tr></table></div>
+<h2>A lift is an edit</h2>
+<p>I rode a lift and read the map cells in its shaft, from bottom to top:</p>
+<div class="lab"><b>Ride a lift</b>
+<canvas id="l" width="760" height="250" style="width:100%"></canvas>
+<div class="row"><label>Moment <input type="range" id="m" min="0" max="6" value="0"></label></div><p class="cap" id="lt"></p></div>
+<p>While the hero rises smoothly, the game puts a piece of pole into the cell he has just left. No object moves. At the marker for a stop, the cell becomes a platform. If you walk away, the lift is sent back by itself, one row for each update. The game can remember four lifts for this.</p>
+<h2>The tower sinks</h2>
+<p>When you reach the exit, the tower collapses. The game copies the top six rows down by one, over and over. The exit sinks towards the water while the hero stands in its door. Then a submarine picks him up. The effect needs no graphics at all, only a shorter map.</p>
+<footer>Unpacking <code>$B346</code>, packed rows from <code>$6A00</code>, contents <code>$7A18</code> to <code>$7F58</code>. Unpacked map <code>$F000</code>. Lift <code>$88BD</code> and <code>$B3BF</code>, enemy search <code>$B421</code>, sinking <code>$A113</code>. My decoder used exactly the bytes up to the start of the next tower, for all eight.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),G=unpack(),l=$('#l').getContext('2d');
+const col=v=>!(v&128)?(v&0x70?'#ff6b6b':v?'#4ade80':null):v===0xc3?'#fff':(v&3)===3?'#22b8cf':(v&3)===1?(v&12?'#4ade80':v&0x30?'#fb923c':'#ffd43b'):'#c79bf2';
+function draw(){const n=+$('#r').value;c.fillStyle='#15171c';c.fillRect(0,0,760,590);const s=12,X=40,w=24;let used=0;
+ for(let r=0;r<47;r++){const y=575-(r+1)*s;for(let k=0;k<16;k++){c.fillStyle='#0b0c0f';c.fillRect(X+k*w,y,w-1,s-1);const v=G[k][r];if(r<n&&v){used++;c.fillStyle=col(v);if(v&128)c.fillRect(X+k*w,y,w-1,s-1);else{c.beginPath();c.arc(X+k*w+w/2,y+s/2-.5,4,0,7);c.fill();}}}}
+ text(c,'columns 0 to 15',X,586,'#999','12px system-ui,sans-serif');
+ const r=Math.max(0,n-1),x=460;text(c,'Row '+r,x,60,'#eee','20px system-ui,sans-serif');text(c,'Bits: which columns are used?',x,100,COL.dim);
+ const L=[];for(let k=0;k<16;k++){const on=T.mask[r*2+(k>>3)]>>(k&7)&1;c.fillStyle=on?COL.y:'#333';c.fillRect(x+k*17,112,15,22);if(on)L.push(G[k][r]);}
+ text(c,'Contents, in the same order:',x,175,COL.dim);L.forEach((v,i)=>text(c,hex(v),x+(i%8)*34,202+(i>>3)*26,col(v),'18px ui-monospace,monospace'));if(!L.length)text(c,'none',x,202,'#777');
+ text(c,'Used so far',x,300,COL.dim);text(c,n*2+' + '+used+' = '+(n*2+used)+' bytes',x,326,'#eee','18px system-ui,sans-serif');text(c,'Unpacked: '+n*16+' cells',x,352,'#eee','18px system-ui,sans-serif');
+ $('#t').textContent=n===47?'Complete: 234 bytes for 752 cells.':'Row by row from the bottom. The last unpacked row is shown on the right.';}
+$('#r').oninput=()=>{pl.pause();draw();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<250)return;t=0;$('#r').value=(+$('#r').value+1)%48;draw();},false);draw();
+const M=[[44,'81 85 00 00 00 08'],[47,'81 84 00 00 00 08'],[49,'81 84 80 00 00 08'],[53,'81 84 80 80 00 08'],[57,'81 84 80 80 80 08'],[60,'81 84 80 80 80 89'],[60,'81 84 80 8D 00 08']],N={'81':'ledge','85':'lift, at the bottom','84':'pole, end','80':'pole','00':'empty','08':'stop marker','89':'lift, at the top','8D':'lift, going back'};
+function ride(){const i=+$('#m').value,[h,s]=M[i];l.fillStyle='#15171c';l.fillRect(0,0,760,250);s.split(' ').forEach((v,k)=>{const y=205-k*34;l.fillStyle='#0b0c0f';l.fillRect(60,y,110,32);const x=parseInt(v,16);if(x&128){l.fillStyle=(x&1)?COL.g:'#c79bf2';(x&1)?l.fillRect(60,y,110,32):l.fillRect(100,y,30,32);if(v==='81'){l.fillStyle=COL.y;l.fillRect(60,y,110,32);}}text(l,v,190,y+22,'#eee','16px ui-monospace,monospace');text(l,N[v],230,y+22,'#999');});
+ if(i<6){const y=205-(h/4-10)*34+34;l.fillStyle=COL.c;l.beginPath();l.arc(115,y-15,13,0,7);l.fill();text(l,'hero, height '+h,440,y-10<20?20:y-10,COL.c);}
+ $('#lt').textContent=['Standing on the lift.','Going up. The platform cell becomes the end of a pole.','One row higher: a piece of pole appears below.','Two rows.','Three rows.','At the top, the marker turns into a platform.','Later, after the hero has left: the lift returns by itself.'][i];}
+$('#m').oninput=ride;ride();
+</script></html>
