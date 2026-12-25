@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The cheat code that fools the guard</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The cheat code that fools the guard</h1>
+<p class="lead">In 1986, magazines printed small changes to games that made you impossible to beat. This game was prepared for that. It also had a back door, and the two had to get along.</p>
+<h2>The usual way to cheat</h2>
+<p>Somewhere in every action game there is a test: "was the player hit?" Change the instruction after it from "jump <b>if</b>" to "jump <b>always</b>", and nothing can hurt you. On this processor the difference is one number: 32 is a conditional jump, 24 an unconditional one.</p>
+<p>In Space Harrier the byte is at <code>$B5BA</code>. I changed it. The first stage went well for about a minute. When the dragon was due, the game jumped to the start of the ROM, which restarts the computer.</p>
+<h2>The guard</h2>
+<p>The script command that creates the dragon does something else first. It takes the 437 bytes of code around the test and combines them all with <b>exclusive or</b>. If any single byte is different, the result is different. Then it compares the result with a stored one, and gives up if they don't match.</p>
+<pre><code>9029  CALL 8D35        <i>; A = all 437 bytes, combined</i>
+902C  LD D,A
+902D  LD A,(B630)      <i>; what it should be</i>
+9030  CP D
+9031  JP NZ,0001       <i>; not the same: into the ROM, restart</i></code></pre>
+<p>It is well placed. You can start the game and play, and only find out later that your change didn't work.</p>
+<h2>The back door</h2>
+<p>The menu understands more keys than it shows. If you type a certain word followed by five more letters and digits, the game starts with exactly this change in place. So why doesn't the guard catch it?</p>
+<p>Because the cheat changes <b>two</b> bytes. The second one is at <code>$B62E</code>, the last byte the guard looks at. There sits a small jump instruction that is never used. One byte goes from 32 to 24, the other from 24 to 32. Together they contain the same values as before, and an exclusive or doesn't care about the order.</p>
+<div class="lab"><b>The guard, with the game's real 437 bytes</b>
+<div class="row"><label><input type="checkbox" id="a"> Change the test at $B5BA to "always"</label></div>
+<div class="row"><label><input type="checkbox" id="b"> Change the unused jump at $B62E</label></div>
+<canvas id="c" width="720" height="300" style="width:100%"></canvas>
+<p class="big" id="t"></p></div>
+<p>The hidden jump goes to the very next instruction, so it would do nothing even if it were used. It stands directly after the end of one routine and before the start of the next. I can't prove why it is there, but it is hard to think of a reason other than this one.</p>
+<p>The menu also puts both bytes back whenever it is shown. Without that, the cheat would stay active for the next player.</p>
+<footer>Test <code>$B5B8</code>, guard <code>$8D35</code>, called from the dragon command at <code>$9029</code>. Expected result <code>$57</code>. The key sequence is checked from <code>$9D38</code>. I tried both versions in the emulator. With one byte changed, the game jumped to address 1 when the dragon was due. With both changed, it went on.</footer>
+</main>
+<script>
+const K=unb64(SH.code),c=$('#c').getContext('2d'),A=0xb5ba-0xb47a,B=K.length-1;
+function draw(){const k=K.slice();if($('#a').checked)k[A]=0x18;if($('#b').checked)k[B]=0x20;let x=0;const run=[];for(const v of k){x^=v;run.push(x);}
+ c.fillStyle='#15171c';c.fillRect(0,0,720,300);const W=16;k.forEach((v,i)=>{const px=8+i%44*W,py=8+(i/44|0)*W,hot=i===A||i===B;c.fillStyle=hot?(v===K[i]?COL.c:COL.r):`hsl(40 10% ${14+v/8}%)`;c.fillRect(px,py,W-2,W-2);});
+ text(c,'Each box is one byte. The two that matter are blue, or red when changed.',8,190,COL.dim,'14px system-ui,sans-serif');
+ text(c,'All combined',8,226,COL.dim);text(c,'Expected',230,226,COL.dim);for(const[v,p]of[[x,8],[0x57,230]])for(let i=0;i<8;i++){const on=v>>(7-i)&1;c.fillStyle=on?((x>>(7-i)&1)!==(0x57>>(7-i)&1)?COL.r:COL.y):'#2a2d36';c.fillRect(p+i*24,238,20,28);text(c,String(on),p+i*24+10,258,on?'#000':'#888','14px ui-monospace,monospace','center');}
+ const ok=x===0x57;$('#t').textContent=ok?($('#a').checked?'The sums match. The guard sees nothing, and you can\'t be hurt.':'The sums match. The dragon may enter.'):'The sums differ. The computer restarts.';$('#t').className='big '+(ok?'good':'bad');}
+$('#a').onchange=$('#b').onchange=draw;draw();
+</script></html>

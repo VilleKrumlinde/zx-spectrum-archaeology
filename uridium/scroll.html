@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One map byte is two half tiles</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/ur.js"></script>
+<main>
+<h1>One map byte is two half tiles</h1>
+<p class="lead">Smooth sideways scrolling usually means shifting thousands of bytes. Here the shifting was finished before you took off.</p>
+<h2>The problem</h2>
+<p>A dreadnought is a grid of characters, 354 wide and 16 tall. A character is 8 pixels wide, and so is a byte of screen memory. Moving the picture by whole characters is easy, but it looks jerky. If you move it by 2 pixels, every screen byte must show the end of one character and the start of the next.</p>
+<p>You could store all the shifted combinations in advance. The game has 123 characters, so there are 15,129 possible pairs. In four positions they would need 484 kilobytes.</p>
+<h2>Only 254 pairs exist</h2>
+<p>But most characters never meet. A window does not stand next to a gun turret. The game has a list of the pairs that it needs, and there are only 254. The 15 ships use 219 of them. Most of the rest show wreckage. That fits in one byte.</p>
+<p>So when a level starts, the game first draws the ship as normal characters. Then it walks through the map and replaces each byte by the number of the pair formed with its right-hand neighbour. After that, one byte of the map says everything about one cell on screen.</p>
+<div class="lab"><b>The first dreadnought, Zinc</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="s" min="0" max="2600" step="2" value="300"></label></div>
+<p id="t"></p>
+<p class="cap">Top: the 26 by 16 cells on view. The yellow cell is explained below. Its pair of characters is stored four times, each 2 pixels further along. All cells use the same position at the same time.</p></div>
+<h2>Scrolling is one number</h2>
+<p>The four positions lie exactly 2,048 bytes apart in memory. To go from one to the next, the game adds 8 to the high byte of every tile address. The same instructions run whatever the position, so the speed of the ship makes no difference.</p>
+<p>The map bytes are stored in a slightly odd way, with their bits rotated by three places. A tile address is the number times 8, and that multiplication is now already done. Two masks split the byte into the low and high part of the address:</p>
+<pre><code>961D  POP BC           <i>; two map bytes from the ship</i>
+961E  LD A,C
+961F  AND D            <i>; D = $F8: low part of address</i>
+9620  LD (HL),A
+9621  INC L
+9622  XOR C            <i>; the three bits that are left</i>
+9623  ADD A,E          <i>; E = which of the four sets</i>
+9624  LD (HL),A        <i>; high part of address</i></code></pre>
+<p>This code is repeated 13 times for a row of 26 cells. It takes 20,512 cycles to look up all 416 cells, the same in all 993 updates I timed.</p>
+<h2>Characters that live in their own output</h2>
+<p>The table of shifted pairs fills 8 kilobytes. Where are the original characters kept while it is built? Inside the table. In the first position a pair shows only its left character, so every character is already there. The game reads it from that place and fills in the other positions around it.</p>
+<p>I rebuilt the whole table from the 123 characters and the list of pairs. All 8,128 bytes came out the same as in the game.</p>
+<p><a href="../flying-shark/scroll.html">Flying Shark</a> scrolls up and down instead. There no byte has to be shifted, and it needs no pairs.</p>
+<footer>Pair lookup <code>$950C</code>, table builder <code>$9533</code>, address list <code>$9605</code>. Pair lists at <code>$6100</code> and <code>$6200</code>, shifted tiles at <code>$DD00</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),map=dread(0),CX=13,CY=7;
+function draw(){const x=+$('#s').value,col=x>>3,ph=x&7;c.fillStyle='#15171c';c.fillRect(0,0,760,420);const z=2,ox=172,oy=14;c.fillStyle='#000';c.fillRect(ox,oy,416,256);c.fillStyle='#22b8cf';
+ for(let r=0;r<16;r++)for(let k=0;k<26;k++){const a=map[r*WIDE+col+k],b=map[r*WIDE+col+k+1]||0;if(!a&&!b)continue;for(let y=0;y<8;y++){const v=(charRow(a,y)<<8|charRow(b,y))>>8-ph&255;let i=0;while(i<8){if(!(v>>7-i&1)){i++;continue;}let j=i;while(j<8&&v>>7-j&1)j++;c.fillRect(ox+(k*8+i)*z,oy+(r*8+y)*z,(j-i)*z,z);i=j;}}}
+ c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(ox+CX*16-1,oy+CY*16-1,18,18);
+ const a=map[CY*WIDE+col+CX],b=map[CY*WIDE+col+CX+1],q=8,y0=316;
+ const big=(rows,w,X)=>{c.fillStyle='#000';c.fillRect(X,y0,w*q,64);for(let y=0;y<8;y++)for(let i=0;i<w;i++)if(rows[y]>>(w-1-i)&1){c.fillStyle=w===16?(i<8?'#4ade80':'#c79bf2'):'#eee';c.fillRect(X+i*q,y0+y*q,q-1,q-1);}};
+ const rows=[...Array(8)].map((_,y)=>charRow(a,y)<<8|charRow(b,y));text(c,'The pair: characters '+a+' and '+b,40,y0-14,COL.dim);big(rows,16,40);
+ for(let p=0;p<4;p++){const X=300+p*110;text(c,'position '+p*2,X,y0-14,p*2===ph?COL.y:COL.dim,'14px system-ui,sans-serif');big(rows.map(v=>v>>8-p*2&255),8,X);if(p*2===ph){c.strokeStyle=COL.y;c.strokeRect(X-3,y0-3,70,70);}}
+ $('#t').textContent=`Position ${x}: start at map column ${col}, use set ${ph/2+1} of 4.`;}
+$('#s').oninput=()=>{pl.pause();draw();};let v=2;const pl=player($('#p'),dt=>{let x=+$('#s').value+v;if(x>=2600||x<=0)v=-v;$('#s').value=x;draw();},false);draw();
+</script></html>

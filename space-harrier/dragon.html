@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A dragon without a plan</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A dragon without a plan</h1>
+<p class="lead">The dragon at the end of the first stage winds through the air like a snake. You might look for the code that makes the body follow the head. There isn't any.</p>
+<p><img src="img/dragon.png" alt="A dragon made of round segments arches over the green chequered floor under a magenta sky" width="512"></p>
+<h2>Six loners</h2>
+<p>A common way to build a snake is to remember where the head has been, and to put each piece on that trail. This needs a list of old positions, and links between the pieces.</p>
+<p>Here the head and the five body pieces are six ordinary objects. All of them run the same movement rules:</p>
+<ul><li>Come closer, one step at a time. When you are right in front, turn round and fly back into the distance.</li><li>Drift to the right until you reach a border, then to the left. Go twice as fast when close.</li><li>Rise to a certain height, then sink again.</li></ul>
+<p>The only difference is the starting point. Each piece begins two steps further back than the one before it. As all rules are fixed, each piece must repeat what the piece in front has just done.</p>
+<div class="lab"><b>The six pieces, moved by the game's rules</b>
+<canvas id="c" width="720" height="456" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="r">Start again</button></div>
+<div class="row"><label>Distance between pieces at the start <input type="range" id="g" min="0" max="4" value="2"></label></div>
+<div class="row"><label><input type="checkbox" id="f" checked> Reverse the layers when turning round</label><label><input type="checkbox" id="n"> Show numbers</label></div>
+<p class="cap" id="t"></p></div>
+<p>I recorded 2,363 updates of a real fight. In depth and sideways, every piece did exactly what the head did, 4 updates later per piece. The up and down movement is not in step. There each piece starts one unit higher than the one before, and turns round at its own time. That gives the body its waves.</p>
+<h2 id="layers">Who is in front?</h2>
+<p>When the dragon comes towards you, the head must cover the body. When it flies away, the last piece must cover the others. The game could compare distances. Instead every piece has a layer number, and changes it when it turns round:</p>
+<pre><code>AD93  LD A,10
+AD95  SUB (IX+2)       <i>; new layer = 10 - old layer</i>
+AD98  LD (IX+2),A</code></pre>
+<p>The pieces start with the layers 10, 9, 8, 7, 6 and 5. After the first turn they have 0, 1, 2, 3, 4 and 5. The order is reversed, although no piece knows the others.</p>
+<p>I checked how often this gives the right answer. For 92 out of 100 pairs of pieces the nearer one was in front. The rest are moments when the dragon is just turning. Without the reversal it would be 52.</p>
+<h2>One list, two orders</h2>
+<p>Normally the objects are sorted by their lower edge, because of <a href="race.html">the race with the beam</a>. That is not good enough for a dragon, where many pieces overlap. During such a fight, the game swaps two bytes in each object, the screen position and the layer. Then the same sorting routine runs. Afterwards it swaps them back. The sorter never learns that it sorted something else.</p>
+<h2>Sixty hits, anywhere</h2>
+<p>The pieces have no strength of their own either. There is one counter for the whole fight. It starts at 60, and every hit takes one away, no matter which piece you hit.</p>
+<p>The test is so general that it includes the fireballs. If you shoot one down, that also counts as a hit on the dragon. In the fight I recorded, 31 of the 60 hits were on fireballs. When the counter reaches zero, each piece notices it for itself and explodes.</p>
+<footer>Head <code>$AEAA</code>, body <code>$AEA2</code>, start values from <code>$8FC1</code>, layers <code>$AD93</code>, hit counter <code>$FD42</code>, counted down at <code>$B4E2</code>, swapping bytes <code>$AB59</code>, sorting <code>$8727</code>. A small copy of these rules gave the same distance, position, height and layer as the game for all six pieces in all 2,363 updates. The demo is that copy. The real head also has a second part, the jaw, which copies the head's position.</footer>
+</main>
+<script>
+const G=unb64(SH.ground),SZ=unb64(SH.size),c=$('#c').getContext('2d'),S=3,use=z=>z<4?32:z<7?24:z<11?20:z<16?16:z<19?12:z<21?10:z<24?8:z<28?6:4;
+const cache={},pic=(o,n)=>cache[o+n]||(cache[o+n]=sprite(shrink(o,n),rgb('#eeeeee'),rgb('#0b0c0f')));let P,N;
+function init(){const g=+$('#g').value;N=0;P=[...Array(6)].map((_,i)=>({i,z:18+g*i,x:64-g*i,a:4+i,l:10-i,far:0,left:0,down:0,t:16}));for(const p of P)if(p.z>30)p.z=30;}
+function step(p){if(--p.t)return;p.t=2;const turn=()=>{if($('#f').checked)p.l=10-p.l;};
+ if(p.far){p.z++;if(p.z>=30){p.far=0;turn();}}else{p.z--;if(p.z<6)p.t=3;if(p.z<1){p.far=1;turn();}}
+ const v=p.z<16?2:1;if(p.left){p.x-=v;if(p.x<48)p.left=0;}else{p.x+=v;if(p.x>=80)p.left=1;}
+ if(p.down){p.a--;if(p.a===4)p.down=0;}else{p.a++;if(p.a>=16)p.down=1;}}
+function draw(){const h=8,hor=168-(45+4*h);c.fillStyle='#5b2168';c.fillRect(0,0,720,456);c.fillStyle='#14532d';c.fillRect(0,(hor-8)*S,720,456);
+ for(const p of P){const n=use(p.z);c.fillStyle='rgba(0,0,0,.55)';c.fillRect((p.x*2-8-n/2)*S,(152-G[h*32+p.z])*S,n*S,5);}
+ for(const p of[...P].sort((a,b)=>a.l-b.l||b.i-a.i)){const n=use(p.z),x=p.x*2-8,y=152-G[h*32+p.z]-Math.floor(SZ[p.z]*p.a/4);stamp(c,pic(p.i?'body':'head',n),(x-n/2)*S,(y-n)*S,S);if($('#n').checked)text(c,String(p.i+1),x*S,(y-n/2)*S+6,COL.y,'bold 20px system-ui,sans-serif','center');}
+ const q=P[0];$('#t').textContent=`Update ${N}. Head: distance ${q.z}, layer ${q.l}, flying ${q.far?'away from':'towards'} you. ${+$('#g').value?'':'All pieces start at the same place, so there is no snake, only a pile.'}`;}
+let t=0;init();player($('#p'),dt=>{t+=dt;if(t<43)return;t=0;P.forEach(step);N++;draw();});$('#r').onclick=$('#g').oninput=()=>{init();draw();};$('#f').onchange=()=>{init();draw();};$('#n').onchange=draw;draw();
+</script></html>

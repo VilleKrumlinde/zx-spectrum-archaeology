@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Batman: gunmen who walk to the right spot</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Gunmen who walk to the right spot</h1>
+<p class="lead">The enemies can't aim freely. They do something smarter: they go where their one line of fire hits you.</p>
+<h2>The rule</h2>
+<p>A gunman can shoot straight ahead or along a fixed slanting line. His bullet moves 8 pixels across and 10 down at each update. If he stands on another floor, there is one place on each side of Batman from where the slanting shot hits.</p>
+<p>When a gunman has to decide what to do, the game takes the difference in height and halves it. The two directions are counted in different units, 4 pixels across and 2 pixels up or down, so this half is just the distance he needs. Then:</p>
+<ul><li>Is he further away? Walk towards Batman for exactly the missing distance, then shoot.</li><li>Is he too close? Keep walking past Batman, out on the other side and a bit further. Then decide again.</li><li>On the same floor? Come closer and shoot straight ahead, or attack from near by.</li></ul>
+<div class="lab"><b>One gunman's decision</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><label>Batman <input type="range" id="b" min="120" max="640" value="260"></label><label>Height difference <input type="range" id="h" min="32" max="80" step="4" value="64"></label><button id="p"></button></div>
+<p class="cap" id="t"></p><p class="cap">Move Batman. The yellow marks are the two places where the slanting line meets him. The drawing is twice the game's size.</p></div>
+<h2>Walk now, think later</h2>
+<p>The decision is made once, and the result is a number of steps. While he walks, the gunman only counts down and watches for walls and the ends of floors. So thinking costs almost nothing, and the player gets a fair chance: if you move while he walks, he will miss.</p>
+<p>I called the decision routine for 567 positions around Batman. In all 307 cases where it chose "walk, then shoot from here", the gunman ended up within 20 pixels of the exact diagonal. The map of its choices looks like a big V with Batman at the point.</p>
+<h2>Never pop into view</h2>
+<p>Enemies aren't placed one by one. The map has trigger zones, 32 in the plant and 58 in the cathedral. Walking into one releases its group, 58 and 94 enemies in total. If a new enemy would start inside the visible part of the screen, he is removed again before he is drawn. So they always walk in from the edge.</p>
+<footer>Decision <code>$E5E1</code>, walking <code>$E30F</code>/<code>$E36C</code>, shooting <code>$E3D8</code>, trigger zones <code>$7AA0</code>, the check for the visible area <code>$D09E</code>. Addresses are for level 1. The cathedral has its own copy of the code.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),Z=2;
+const dec=p=>({y:p.y,x:p.x,h:p.h,w:p.w,d:unb64(p.d)}),bat=BM.bat.map(dec),gun=BM.gun.map(dec),mir=unb64(BM.mir);
+function spr(p,x,y,flip,ink,body){for(let r=0;r<p.h;r++)for(let k=0;k<p.w;k++){const j=2*(r*p.w+(r&1?p.w-1-k:k));let m=p.d[j],g=p.d[j+1];if(flip){m=mir[m];g=mir[g];}const kx=flip?p.w-1-k:k;for(let b=0;b<8;b++){if(g>>(7-b)&1)c.fillStyle=ink;else if(!(m>>(7-b)&1))c.fillStyle=body;else continue;c.fillRect(x+(kx*8+b)*Z,y-(p.y-r)*Z,Z,Z);}}}
+// parts share one anchor; x offsets are in bytes
+function fig(list,x,y,flip,ink,body){for(const p of list)spr(p,x+(flip?(p.x-p.w+1):-p.x)*8*Z-4*Z,y,flip,ink,body);}
+let gx=700,left=0,mode='walk',shot=null,phase=0,dir=-1,wait=0,hits=0,then=0;
+const U=()=>({b:+$('#b').value,h:+$('#h').value});
+function decide(){const {b,h}=U(),a=-h/2,B=6-a>>1,E=Math.round((gx-b)/(4*Z)),d=Math.abs(E);dir=E>0?-1:1;if(d<B){left=d+B+8;then=0;}else{left=Math.max(5,d-B);then=1;}mode='walk';}
+function step(){const {b,h}=U(),fy=330-h*Z;phase++;
+ if(mode==='walk'){if(left>0){gx+=dir*4*Z;left--;if(gx<50||gx>720){gx=Math.max(50,Math.min(720,gx));left=0;then=0;}}else if(then){mode='shoot';dir=gx>b?-1:1;shot={x:gx,y:fy-32*Z};wait=26;}else decide();}
+ else if(--wait<0)decide();
+ if(shot){shot.x+=dir*8*Z;shot.y+=10*Z;if(Math.abs(shot.x-b)<12*Z&&shot.y>330-40*Z&&shot.y<330){hits++;shot=null;}else if(shot.y>330)shot=null;}}
+function draw(){const {b,h}=U(),fy=330-h*Z,B=(6+h/2>>1)*4*Z;c.fillStyle='#15171c';c.fillRect(0,0,760,420);c.fillStyle='#3f4450';c.fillRect(20,fy,720,8);c.fillRect(20,330,720,8);
+ for(const s of [-1,1]){const x=b+s*B;c.strokeStyle='#665c20';c.setLineDash([6,6]);c.beginPath();c.moveTo(x,fy-32*Z);c.lineTo(b,330-24*Z);c.stroke();c.setLineDash([]);c.fillStyle=COL.y;c.fillRect(x-12,fy,24,8);}
+ fig([bat[0],bat[8],bat[7]],b,330,false,COL.c,'#0b0d12');const w=mode==='walk';fig([gun[w?(phase&7):0],gun[9],gun[8]],gx,fy,dir<0,'#eee','#0b0d12');
+ if(shot){c.fillStyle=COL.r;c.fillRect(shot.x-4,shot.y-4,8,8);}
+ text(c,mode==='shoot'?'shoots':then?`walks ${left} more steps, then shoots`:`too close: walks past, ${left} more steps`,30,380,'#eee');text(c,'hits: '+hits,730,380,COL.r,'15px system-ui,sans-serif','right');
+ $('#t').textContent=`Height difference ${h} pixels: the shot must come from ${(6+h/2>>1)*4} pixels to the side.`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<70)return;t=0;step();draw();});$('#b').oninput=$('#h').oninput=draw;decide();draw();
+</script></html>

@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Space Harrier: how it was built</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Space Harrier: how it was built</h1>
+<p class="lead">A chequered plain rushes towards you, and monsters grow from dots to giants. The arcade machine had special chips to resize its pictures. The Spectrum version has a small program that does the shrinking, and a floor that is almost entirely an illusion.</p>
+<p><img src="img/play.png" alt="A man flies over a green and blue chequered plain under a magenta sky, with saucers, a bush and other shapes of different sizes coming towards him and mountains on the horizon" width="512"></p>
+<p>ZX Spectrum, 1986. A conversion of Sega's arcade game for Elite Systems, programmed by Keith Burkhill, who also worked on <a href="../commando/index.html">Commando</a> and <a href="../ghosts-n-goblins/index.html">Ghosts 'n Goblins</a>. You fly into the screen through 15 stages, dodge what you can't shoot, and fight dragons on the way.</p>
+<h2>The top list</h2>
+<ol class="top">
+<li><h2>48 floors from three pictures</h2><p>The floor can be seen from six sideways positions and in eight steps of forward movement. The game stores only three pictures of it, and they contain no squares at all, just stripes. The squares appear when some bands are drawn with their colours swapped.</p><p class="more"><a href="floor.html">Build the floor yourself</a></p></li>
+<li><h2>Every monster is stored once</h2><p>Each object exists as one 32 by 32 picture. Before a stage starts, a program shrinks it to eight smaller sizes. It takes care that thin lines never fall through the cracks: if several dots become one, a single lit dot is enough to light it.</p><p class="more"><a href="shrink.html">Shrink a real one</a></p></li>
+<li><h2>New monsters are prepared while you fight</h2><p>There is room for only a few resized objects at a time. So the game replaces them during play, 67 times in total. The work is cut into 29 slices, and each slice remembers where the next one should continue.</p><p class="more"><a href="shrink.html#load">How the slices work</a></p></li>
+<li><h2>Sprites follow close behind the brush</h2><p>There is no hidden second screen. The game paints from top to bottom, and draws each sprite as soon as the background behind it is done. I made it draw all sprites at the end instead, and the TV caught seven times more unfinished graphics.</p><p class="more"><a href="race.html">Move the starting time</a></p></li>
+<li><h2>A dragon without a plan</h2><p>The pieces of the dragon don't follow the head. They don't know about each other at all. Each one obeys the same few rules and simply started a little further along the same path.</p><p class="more"><a href="dragon.html">Run the six pieces</a></p></li>
+<li><h2>Perspective without division</h2><p>Real perspective means dividing by the distance, which is slow here. The game steps each object outwards from the centre of the screen instead. The steps get bigger as it comes closer, and three small tables do the rest.</p><p class="more"><a href="depth.html">Send objects down the lanes</a></p></li>
+<li><h2>A cheat code that fools the guard</h2><p>The game adds up its own code to see if someone changed it to avoid being hit. If so, it restarts the computer when the first dragon is due. Yet it has a secret cheat that changes the same code. It changes a second, unused byte as well, so the sum stays right.</p><p class="more"><a href="cheat.html">Try to get past the check</a></p></li>
+<li><h2>One table, two jobs</h2><p>A block of 257 identical bytes is needed to make interrupts work. Two pictures of flying creatures have no dark backing, so they need a mask in which every dot is see-through. That is the same block of bytes.</p><p class="more"><a href="shrink.html#mask">Why it fits</a></p></li>
+<li><h2>Shots that aim in three dimensions</h2><p>An enemy shot flies to the place where you were when it was fired, from any distance. It needs no division. It is a method for drawing straight lines, used in two directions at once.</p><p class="more"><a href="depth.html#aim">How it aims</a></p></li>
+<li><h2>15 stages in 2,144 bytes</h2><p>All attacks, monster changes and colour changes are one long script. Formations that are used more than once are stored as subroutines, and the script calls them 131 times.</p><p class="more"><a href="notes.html#script">Field notes</a></p></li>
+</ol>
+<h2>What we can learn</h2>
+<ul>
+<li><b>Look for the pattern inside the picture.</b> A chequered floor is stripes plus a colour swap. Stored that way, it is about 30 times smaller.</li>
+<li><b>Do slow work early, or in small pieces.</b> Making all sizes of one monster takes 0.4 seconds. Spread out over many pictures, it goes unnoticed.</li>
+<li><b>Simple rules can look like teamwork.</b> The dragon moves as one body, but no code describes a body.</li>
+</ul>
+<footer>Findings come from reading the code in a memory snapshot and running it in a small emulator. See the <a href="notes.html">field notes</a> for addresses, methods and limits. The credit for programming is from the game's own opening screens. <a href="https://spectrumcomputing.co.uk/entry/4663/ZX-Spectrum/Space_Harrier/">Spectrum Computing</a> and <a href="https://worldofspectrum.net/item/0004663/">World of Spectrum</a> also list Jon Harrison, but I could not confirm his role.</footer>
+</main>
+</html>

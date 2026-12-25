@@ -1,0 +1,1 @@
+siteNav([['index.html','Uridium'],['scroll.html','Scroll'],['list.html','Picture list'],['time.html','Time'],['map.html','Dreadnoughts'],['waves.html','Flight scripts'],['ship.html','The Manta'],['notes.html','Field notes']]);

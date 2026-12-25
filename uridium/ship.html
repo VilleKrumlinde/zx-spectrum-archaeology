@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Manta: roll, mirror and squeeze</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/ur.js"></script>
+<main>
+<h1>The Manta: roll, mirror and squeeze</h1>
+<p class="lead">The way your ship tilts is more than an animation. It changes its guns, its shadow and the places it can go.</p>
+<h2>Four bytes per picture</h2>
+<p>The ship has 23 pictures of rolling and looping. Each comes with four bytes: which picture to use, which shadow, how far away the shadow falls, and where the guns are.</p>
+<p>The last byte is split in two halves. One is the height of the first shot. The other is the distance to the second. When the ship lies flat, the shots are 12 pixels apart. As it rolls they get closer. On edge the second number is zero, and only one shot is fired. In a loop both are zero, and the guns are silent.</p>
+<div class="lab"><b>Roll the ship</b>
+<canvas id="c" width="760" height="360" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Picture <input type="range" id="f" min="0" max="22" value="0"></label><label><input type="checkbox" id="l"> Facing left</label></div>
+<p id="t"></p>
+<p class="cap">Pictures 0 to 11 are the roll, 12 to 22 the loop you fly to turn round. Yellow lines: the shots, at their real heights. The black shape is the real shadow.</p></div>
+<h2 id="mirror">Half a mirror</h2>
+<p>In the lab above, tick &ldquo;Facing left&rdquo;. The picture is 16 pixels wide, two bytes per line. The left byte is stored as it looks. The right byte is stored mirrored.</p>
+<p>To face right, the game draws the first byte normally and sends the second through a mirror table. To face left, it swaps the two. Now the stored right half is on the left side, where its mirrored form is just what is needed. The other half goes through the table.</p>
+<p>One half always passes through the mirror, so both directions take the same time. With the shadow, I measured 4,086 cycles one way and 4,110 the other. If the pictures were stored in the obvious way, one direction would need no mirror and the other would need two.</p>
+<p><a href="../flying-shark/sprites.html#mask">Flying Shark</a> uses a relative of this trick with its masks. It even has the same 256-byte mirror table.</p>
+<h2 id="gap">Through the gap</h2>
+<p>Some walls on the dreadnoughts leave a narrow gap. To check for a crash, the game looks at the map cells in front of the ship. For a level ship it checks 3 cells, one above the other. For a ship on its side it starts 4 pixels lower and checks only 2.</p>
+<p>I built walls with gaps in the running game and tried every height:</p>
+<div class="scroll"><table><tr><th>Gap</th><th>Level ship</th><th>On its side</th></tr><tr><td>16 pixels</td><td>always crashes</td><td>8 heights are safe</td></tr><tr><td>24 pixels</td><td>8 heights are safe</td><td>16 heights are safe</td></tr></table></div>
+<p>The kind of cell needs no lookup. The numbers of the pairs are sorted so that all walls lie between 135 and 164. Two comparisons are enough.</p>
+<h2>Moving up and down for free</h2>
+<p>Each column of the picture has 8 empty lines above it. To place the ship between two cell rows, the game starts reading a few lines later. When it runs past the end of a column, it finds the empty lines of the next one. No vertical shifting is needed.</p>
+<footer>Table of pictures <code>$6300</code>, guns <code>$8000</code>, drawing <code>$9DDA</code>, mirror table <code>$D600</code>, wall check <code>$8856</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let mode=0;
+function draw(){const f=+$('#f').value,left=$('#l').checked,a=f*4,sn=U.roll[a]&127,flip=U.roll[a]>>7,sd=U.roll[a+1]&127,o=U.roll[a+2],g=U.roll[a+3];c.fillStyle='#15171c';c.fillRect(0,0,760,360);
+ const z=9,ox=70,oy=50;c.fillStyle='#0e7490';c.fillRect(20,20,420,320);
+ const dx=(o&224)>>2,dy=o&31;if(sd>=23&&sd<31){const b=(sd-23)*48,sw=!!(U.roll[a+1]>>7)!==left;for(let r=0;r<24;r++)for(let k=0;k<2;k++){const q=sw?1-k:k;let m=U.shd[b+q*24+r];if(k)m=rev(m);for(let i=0;i<8;i++)if(!(m>>7-i&1)){c.fillStyle='#052e38';c.fillRect(ox+(dx+k*8+i)*z,oy+(dy+r-8)*z,z,z);}}}
+ const s=ship(sn,!!flip!==left);for(let r=8;r<24;r++)for(let k=0;k<2;k++){const [p,m]=s[r][k];for(let i=0;i<8;i++){const on=p>>7-i&1,keep=m>>7-i&1;if(on||!keep){c.fillStyle=on?'#eee':'#000';c.fillRect(ox+(k*8+i)*z,oy+(r-8)*z,z,z);}}}
+ const G=g&15?[g&15].concat(g>>4?[(g&15)+(g>>4)]:[]):[];c.fillStyle=COL.y;for(const y of G)c.fillRect(left?22:ox+18*z,oy+(y+1)*z,left?44:120,z);
+ text(c,'What is stored',480,44,COL.dim);const q=6;for(let k=0;k<2;k++){const X=480+k*110;c.fillStyle='#000';c.fillRect(X,60,48,96);for(let r=0;r<16;r++){const v=U.ship[sn*96+k*48+(r+8)*2];for(let i=0;i<8;i++)if(v>>7-i&1){c.fillStyle=k?'#c79bf2':'#4ade80';c.fillRect(X+i*q,60+r*q,q-1,q-1);}}text(c,k?'second half,':'first half',X,178,COL.dim,'13px system-ui,sans-serif');if(k)text(c,'mirrored',X,196,COL.dim,'13px system-ui,sans-serif');}
+ const sw=!!flip!==left;text(c,sw?'Now: second half as it is,':'Now: first half as it is,',480,236,'#eee');text(c,sw?'then first half through the mirror':'then second half through the mirror',480,258,'#eee');
+ $('#t').textContent=`Picture ${f}: `+(G.length===2?`two shots, ${G[1]-G[0]} pixels apart.`:G.length?'on edge, one shot.':'in a loop, the guns are silent.')+(sd<23?' (The larger shadow of the loop is not shown.)':'');}
+$('#f').oninput=()=>{pl.pause();draw();};$('#l').onchange=draw;let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<140)return;t=0;$('#f').value=(+$('#f').value+1)%12;draw();});draw();
+</script></html>

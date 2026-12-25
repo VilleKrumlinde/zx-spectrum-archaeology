@@ -48,5 +48,11 @@ Run them from the project folder, with your snapshot as the first argument.
 | `starstrike-2/tools/tearing.py SNAPSHOT` | Tearing with and without the pause |
 | `terra-cresta/tools/map.py SNAPSHOT` | Decodes the map and compares a full lap with the game |
 | `terra-cresta/tools/timing.py SNAPSHOT` | Tearing with and without the pause |
+| `uridium/tools/dreadnoughts.py SNAPSHOT` | Decodes all 15 ships and rebuilds the shifted tiles, compared with the game |
+| `uridium/tools/timing.py SNAPSHOT` | Tearing with and without the wait |
+| `space-harrier/tools/verify.py SNAPSHOT` | Compares rebuilt floor, shrinking and dragon rules with the game, and tests the guard |
+| `space-harrier/tools/script.py SNAPSHOT` | Decodes the script of all 15 stages |
+| `batman-the-movie/tools/maps.py SNAPSHOT` | Decodes the maps and checks the domino rule |
+| `batman-the-movie/tools/timing.py SNAPSHOT` | Updates, music steps and tearing in each level, plus the tile cache and the program swap |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

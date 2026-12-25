@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Depth without division</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Depth without division</h1>
+<p class="lead">Things that are twice as far away look half as big. So perspective needs a division, and this processor can't divide. The game gets by with additions and a few small tables.</p>
+<h2>Objects live on the screen</h2>
+<p>You might expect the game to know where each object is in the world, and to calculate its place on the screen. It works the other way round. Each object has a <b>distance</b> from 31 (far) to 0 (here), and a sideways position <b>on the screen</b>. In each update the distance goes down by one, and the object takes a few steps outwards, away from the centre.</p>
+<div class="lab"><b>Objects in their lanes</b>
+<canvas id="c" width="720" height="456" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Distance <input type="range" id="z" min="0" max="31" value="12"></label></div>
+<div class="row"><label>Height above the floor <input type="range" id="a" min="0" max="24" value="0"></label></div>
+<div class="row"><label>Horizon <input type="range" id="h" min="0" max="11" value="11"></label></div>
+<p class="cap" id="t"></p></div>
+<p>New objects start in one of 11 lanes. In the distance the lanes are only a dot or two apart. Each lane has a <b>slope</b> from 0 to 40. A running sum of the slope decides how many of the steps count, so an object moves along a straight line.</p>
+<h2 id="tables">Three small tables</h2>
+<ul><li><b>Steps.</b> How many steps to take at each distance: 1 when far away, 2 in the middle, 4 at the end. This makes near objects rush past. 32 bytes.</li>
+<li><b>Size.</b> How big things look at each distance. It also picks the drawing routine, and so one of the <a href="shrink.html">nine sizes</a>. 96 bytes.</li>
+<li><b>Ground.</b> Where the floor is on the screen, for each distance and each of the 12 positions of the horizon. 384 bytes.</li></ul>
+<p>For flying objects, the height above the floor has to shrink with distance as well. Here the game really multiplies the height by the size. The height has only five bits, so five short additions do it.</p>
+<p>Moving sideways yourself shifts every object by an amount from a fourth table: up to 5 units nearby, only 1 at the horizon.</p>
+<h2 id="aim">Shots that aim in three dimensions</h2>
+<p>When an enemy fires, the shot should arrive where you are now. The game notes three numbers: how far the shot must travel in depth, how far sideways, and how far up or down. Then it uses a method for drawing straight lines, twice.</p>
+<pre><code>8BB7  SUB (IX+12)      <i>; take away the sideways distance</i>
+8BBA  JR C,8BC4        <i>; below zero? then one step to the side</i>
+  ...
+8BC4  BIT 7,(IX+9)     <i>; left or right?</i>
+  ...
+8BCA  INC (HL)         <i>; move sideways by one</i>
+8BCB  ADD A,(IX+7)     <i>; and add the depth, until the sum is positive</i></code></pre>
+<p>One copy of this loop handles left and right, a second one up and down. Both count against the same depth, so both finish when the shot reaches you.</p>
+<p>I followed 284 shots until they came close. More than half of them arrived at exactly the sideways position where the player had been. Another quarter missed by exactly 8 dots, which is one step of the player. The reason is probably that the whole scene shifts when you move. So the way to survive is to keep moving.</p>
+<p><a href="../ghosts-n-goblins/tricks.html">Ghosts 'n Goblins</a>, by the same programmer, aims with the same method in two dimensions.</p>
+<h2 id="hit">Hits on the screen</h2>
+<p>Your own shots fly 5 depth steps per update and are gone after six. Each enemy checks them with a mixture of world and screen: the shot must be level with the enemy or up to 5 steps beyond it, and the centre of the shot must lie <b>inside the enemy's picture</b>. The size is known from the table, so near monsters are automatically easier to hit.</p>
+<p>The enemies look at a copy of the list of shots, made at the start of the update. So the result doesn't depend on who moves first.</p>
+<footer>Object movement <code>$B39A</code> to <code>$B471</code>, lanes <code>$865A</code>. Steps <code>$8100</code>, sizes <code>$806C</code>, ground <code>$EB00</code>, sideways shift <code>$E000</code>. Aiming <code>$86BB</code>, flight <code>$8B9E</code>. Shot lists <code>$E020</code> and <code>$E030</code>, test <code>$B498</code>. The demo uses the real tables. It leaves out your own sideways movement.</footer>
+</main>
+<script>
+const G=unb64(SH.ground),ST=unb64(SH.step),SZ=unb64(SH.size),X0=[58,59,61,62,63,64,65,66,67,69,70],c=$('#c').getContext('2d'),S=3,N=[4,6,8,10,12,16,20,24,32];
+const use=z=>z<4?32:z<7?24:z<11?20:z<16?16:z<19?12:z<21?10:z<24?8:z<28?6:4;
+const cache={},pic=(o,n)=>cache[o+n]||(cache[o+n]=sprite(shrink(o,n),rgb('#eeeeee'),rgb('#0b0c0f')));
+function xs(lane){let x=X0[lane],sl=Math.abs(lane-5)*8,acc=16;const o=[];for(let z=31;z>=0;z--){o[z]=x;for(let i=0;i<ST[z];i++){acc-=sl;if(acc<0){x+=lane<5?-1:1;acc+=40;}}}return o;}
+const XS=X0.map((_,i)=>xs(i));
+function draw(){const z=+$('#z').value,a=+$('#a').value,h=+$('#h').value,hor=168-(45+4*h),gy=z=>160-G[h*32+z];
+ c.fillStyle='#1b2a4a';c.fillRect(0,0,720,456);c.fillStyle='#14532d';c.fillRect(0,(hor-8)*S,720,456);
+ c.fillStyle='rgba(255,255,255,.45)';XS.forEach(l=>{for(let q=0;q<32;q++)c.fillRect((l[q]*2-8)*S-1,(gy(q)-8)*S-1,3,3);});
+ const n=use(z);[1,3,5,7,9].forEach((l,i)=>{const x=XS[l][z]*2-8,g=gy(z),y=g-Math.floor(SZ[z]*a/4);if(a){c.fillStyle='rgba(0,0,0,.6)';c.fillRect((x-n/2)*S,(g-8)*S-4,n*S,5);}if(x>-8&&x<248)stamp(c,pic(a?'saucer':'bush',n),(x-n/2)*S,(y-n-8)*S,S);});
+ $('#t').textContent=`Distance ${z}. Size in the table: ${SZ[z]} dots, drawn with the ${n}-dot picture. ${ST[z]} step${ST[z]>1?'s':''} outwards per update. The white dots mark all positions of the 11 lanes on the floor.`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<70)return;t=0;$('#z').value=(+$('#z').value+31)%32;draw();});
+$('#z').oninput=()=>{pl.pause();draw();};$('#a').oninput=$('#h').oninput=draw;draw();
+</script></html>

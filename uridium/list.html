@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The picture is a list that runs itself</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/ur.js"></script>
+<main>
+<h1>The picture is a list that runs itself</h1>
+<p class="lead">The game never draws a sprite on the screen. It edits a list, and one fast painter does the rest.</p>
+<h2>A list of addresses</h2>
+<p>The playfield has 16 rows of 26 cells. For every row there is a list. It holds the screen position, then the address of each tile. After every two tiles comes another address, the one of the routine that paints the next two.</p>
+<p>The painter points the stack pointer at the list. <code>POP</code> takes a tile address from it. <code>RET</code> normally returns to the caller, but all it really does is take an address and jump there. Here it takes the next routine from the list. No loop counter is needed.</p>
+<div class="lab"><b>One row and its list</b>
+<canvas id="c" width="760" height="470" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label><input type="checkbox" id="sh" checked> Shadow</label><label><input type="checkbox" id="mn" checked> Ship</label><label><input type="checkbox" id="bl"> Bullet</label><label>Row <input type="range" id="r" min="0" max="5" value="2"></label></div>
+<p id="t"></p>
+<p class="cap">A 12-cell piece of the real playfield. Each box is one entry of the list for the chosen row. Yellow entries point to copies. The real row has 26 tiles.</p></div>
+<h2 id="sprites">Sprites that borrow tiles</h2>
+<p>To show the ship, the game looks at the entries for the cells it covers. It copies each of those tiles to a buffer and draws on the copy. Then it writes the address of the copy into the list. When the ship moves on, the next list is built from the map again, so there is nothing to erase.</p>
+<p>The order is enemies, shadow, ship. If two of them overlap, the second one finds the address of a copy in the list and draws on that. Overlaps come out right by themselves. In 1,500 TV pictures of play, 1,172 of 7,899 tile copies were made from other copies.</p>
+<p>The shadow is only a mask that cuts black holes. Space is black already, so the shadow disappears when you leave the edge of the dreadnought. No rule says so.</p>
+<h2 id="bullets">Bullets hijack the list</h2>
+<p>A bullet is a line of 6 pixels. Copying a tile for it would be a waste. At the end of a row the list says &ldquo;go to the next row&rdquo;. The game replaces this address with the bullet routine and notes the original in the bullet's own record.</p>
+<pre><code>9756  POP HL           <i>; where is the bullet's record?</i>
+9757  LD SP,HL         <i>; continue the list over there</i>
+9758  XOR A
+9759  POP HL           <i>; first screen address</i>
+975A  LD (HL),A        <i>; empty line</i>
+975B  POP HL
+975C  LD (HL),D        <i>; the shot: 01111110</i>
+975D  POP HL
+975E  LD (HL),A        <i>; empty line</i>
+975F  RET              <i>; go where the row wanted to go</i></code></pre>
+<p>A second bullet in the same row hooks itself in front of the first in the same way. The row is repainted on every update anyway, so old bullets vanish by themselves. I measured updates with 0 to 8 bullets on the way. Each one added exactly 81 cycles.</p>
+<h2 id="stars">Stars that ask the list</h2>
+<p>Each row has one star. When is it visible? The game looks at the map. If the cell is empty space, it puts the address of a small star picture into the list. Then the sprites are drawn. Afterwards the game looks at the same entry again. If a sprite has replaced it, the star gets no colour of its own.</p>
+<p>The coloured star is the last entry of its row. A small counter hidden in its colour byte decides when it gets a new random colour, so it twinkles.</p>
+<p>The method of swapping cells under sprites returned in <a href="../flying-shark/sprites.html">Flying Shark</a>. The inner tile painter there has the same instructions.</p>
+<footer>Painter <code>$971F</code>, list <code>$D700</code>, copying <code>$9D63</code>, shadow <code>$9F30</code>, bullets <code>$7F3F</code> and <code>$9756</code>, stars <code>$9AA0</code> and <code>$9AC3</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),map=dread(0),C0=11,R0=5,NC=12,NR=6,SX=4,SY=1;let cur=0;
+const tile=(r,k)=>{const ch=map[(R0+r)*WIDE+C0+k];return [...Array(8)].map((_,y)=>charRow(ch,y));};
+const sp=ship(0,false);
+function cell(r,k){let t=tile(r,k),cp=[];
+ const sx=k-SX-1,sy=r-SY-1;if($('#sh').checked&&sx>=0&&sx<2&&sy>=0&&sy<2){t=t.map((v,y)=>{const m=U.shd[sx*24+8+sy*8+y];return v&(sx?rev(m):m);});cp.push('shadow');}
+ const x=k-SX,q=r-SY;if($('#mn').checked&&x>=0&&x<2&&q>=0&&q<2){t=t.map((v,y)=>{const [g,m]=sp[8+q*8+y][x];return v&m^g;});cp.push('ship');}
+ return{t,cp};}
+function draw(){const R=+$('#r').value,z=6,ox=92,oy=16;c.fillStyle='#15171c';c.fillRect(0,0,760,470);
+ for(let r=0;r<NR;r++)for(let k=0;k<NC;k++){const o=cell(r,k),dim=r>R||(r===R&&k>=cur);bits(c,o.t,1,8,ox+k*48,oy+r*48,z,dim?'#155e6b':'#22b8cf');if(o.cp.length){c.strokeStyle='rgba(255,212,59,.6)';c.lineWidth=1;c.strokeRect(ox+k*48+.5,oy+r*48+.5,47,47);}}
+ const B=$('#bl').checked,by=2;if(B&&(R>by||(R===by&&cur>NC))){c.fillStyle='#000';c.fillRect(ox+8*48,oy+by*48+12,48,18);c.fillStyle='#fff';c.fillRect(ox+8*48+6,oy+by*48+18,36,6);}
+ c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(ox-2,oy+R*48,NC*48+4,48);
+ const y=356;text(c,'The list for this row',20,y-18,COL.dim,'14px system-ui,sans-serif');text(c,'START',14,y+28,COL.dim,'12px system-ui,sans-serif');
+ for(let k=0;k<NC;k++){const o=cell(R,k),x=62+k*48;bits(c,o.t,1,8,x,y,5,k<cur?'#eee':'#777');c.strokeStyle=k===cur?'#fff':o.cp.length?COL.y:'#555';c.lineWidth=o.cp.length||k===cur?3:1;c.strokeRect(x-1,y-1,42,42);text(c,o.cp.length?'copy':'tile',x+20,y+58,o.cp.length?COL.y:'#888','12px system-ui,sans-serif','center');if(k%2){c.fillStyle=COL.g;c.fillRect(x+42,y+4,3,32);}}
+ const hj=B&&R===by;c.fillStyle=hj?'#7f1d1d':'#14532d';c.fillRect(648,y-2,100,44);text(c,hj?'bullet':'next row',698,y+25,'#fff','14px system-ui,sans-serif','center');if(hj){text(c,'then: next row',698,y+58,COL.r,'12px system-ui,sans-serif','center');}
+ text(c,'Green bars: the address of the routine for the next two tiles',62,y+88,COL.g,'13px system-ui,sans-serif');
+ const n=[...Array(NC)].filter((_,k)=>cell(R,k).cp.length).length;$('#t').textContent=`${n} of 12 entries point to copies.`+(hj?' The last jump goes to the bullet first.':'');}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<160)return;t=0;if(++cur>NC+5){cur=0;$('#r').value=(+$('#r').value+1)%NR;}draw();},true);
+$('#sh').onchange=$('#mn').onchange=$('#bl').onchange=draw;$('#r').oninput=()=>{pl.pause();cur=NC+1;draw();};if(matchMedia('(prefers-reduced-motion: reduce)').matches)cur=NC+1;draw();
+</script></html>

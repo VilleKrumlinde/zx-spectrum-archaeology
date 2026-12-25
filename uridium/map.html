@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fifteen dreadnoughts in three kilobytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/ur.js"></script>
+<main>
+<h1>Fifteen dreadnoughts in three kilobytes</h1>
+<p class="lead">Every ship has its own layout, 354 characters long. None of them is stored as a map.</p>
+<h2>A language for drawing ships</h2>
+<p>A plain map of one dreadnought takes 5,664 bytes. Fifteen would need 84,960. The Spectrum has 48 kilobytes of memory in all, and most of it is in use. So the ships are stored as programs, in about 3,200 bytes.</p>
+<p>There is just one kind of instruction, four bytes long. It has a distance to move, a number, a repeat count, and a few switches. The switches choose what the number means:</p>
+<ul><li><b>a character</b>: draw it several times, moving on each time. This makes lines in any direction.</li>
+<li><b>a stamp</b>: draw a small picture made of several characters, such as a turret.</li>
+<li><b>another piece</b>: run a whole other program, again as often as you like.</li></ul>
+<p>The last one is the powerful one. A piece draws a window. A second piece repeats it to make a row. A third repeats the row to make a block. A ship is a list of 10 to 22 sections, each with a position.</p>
+<div class="lab"><b>Run the program</b>
+<canvas id="c" width="760" height="310" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Ship <select id="l"><option value="0">1 Zinc</option><option value="1">2 Lead</option><option value="4">5 Iron</option><option value="9">10 Kallisto</option><option value="14">15 Uridium</option></select></label><label>Step <input type="range" id="s" min="0" max="100" value="0"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Top: the whole ship. Below: a close-up of the place where the last step drew something, marked in yellow. &ldquo;Inside&rdquo; lists the pieces that called each other.</p></div>
+<h2>One move, three uses</h2>
+<p>The distance is a plain 16-bit number that is added to the position in memory. 1 goes right, 354 goes one row down, and 355 makes a diagonal. The language does not need to know about directions at all.</p>
+<p>Each instruction starts where the last one stopped, like a pen on paper. That also works across calls.</p>
+<h2>A cheap check</h2>
+<p>I wrote my own decoder and compared it with the game's. All 15 ships matched in every character. Together they run 20,086 steps, with calls up to five levels deep. The game draws one in about a quarter of a second, while the screen is still blank.</p>
+<p>Other games here also store their places as programs, for example <a href="../head-over-heels/rooms.html">Head over Heels</a> and <a href="../green-beret/map.html">Green Beret</a>.</p>
+<footer>Interpreter <code>$93E0</code>, section loader <code>$947C</code>. Instructions from <code>$6A1C</code>, stamps from <code>$6E8C</code>, sections and ship lists from <code>$7091</code> to <code>$776F</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let steps=[],g=new Uint8Array(WIDE*16),done=0;
+function load(){steps=[];dread(+$('#l').value,(w,path,t)=>steps.push([w,path,t]));$('#s').max=steps.length;$('#s').value=0;go(0);}
+function go(n){if(n<done||n===0){g.fill(0);done=0;}while(done<n){for(const [p,v] of steps[done][0])if(p>=0&&p<g.length)g[p]=v;done++;}draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,310);const ox=26,oy=16;c.fillStyle='#000';c.fillRect(ox,oy,708,64);
+ for(let i=0;i<g.length;i++)if(g[i]){let n=0;for(let y=0;y<8;y++)n+=charRow(g[i],y)?1:0;c.fillStyle=n>5?'#22b8cf':'#157384';c.fillRect(ox+i%WIDE*2,oy+(i/WIDE|0)*4,2,4);}
+ const last=done?steps[done-1][0]:[],p0=last.length?last[0][0]:0,col=Math.max(0,Math.min(WIDE-54,p0%WIDE-20)),z=1.72,cw=8*z;c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(ox+col*2,oy-2,108,68);
+ const Y=90;c.fillStyle='#000';c.fillRect(8,Y,54*cw,16*cw*.97);c.fillStyle='#22b8cf';
+ for(let r=0;r<16;r++)for(let k=0;k<54;k++){const v=g[r*WIDE+col+k];if(!v)continue;for(let y=0;y<8;y++){const b=charRow(v,y);let i=0;while(i<8){if(!(b>>7-i&1)){i++;continue;}let j=i;while(j<8&&b>>7-j&1)j++;c.fillRect(8+(k*8+i)*z,Y+(r*8+y)*z*.97,(j-i)*z,z*.97);i=j;}}}
+ c.fillStyle='rgba(255,212,59,.55)';for(const [p] of last){const k=p%WIDE-col;if(p>=0&&k>=0&&k<54)c.fillRect(8+k*cw,Y+(p/WIDE|0)*cw*.97,cw,cw*.97);}
+ $('#t').textContent=done?`Step ${done} of ${steps.length}: ${steps[done-1][2]}. Inside: ${steps[done-1][1].map(i=>'piece '+i).join(' > ')}`:`${steps.length} drawing steps. Press Play.`;}
+$('#l').onchange=load;$('#s').oninput=()=>{pl.pause();go(+$('#s').value);};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;if(done>=steps.length)go(0);go(done+1);$('#s').value=done;},false);load();go(40);$('#s').value=40;
+</script></html>

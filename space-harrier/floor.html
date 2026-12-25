@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>48 floors from three pictures</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>48 floors from three pictures</h1>
+<p class="lead">The chequered floor fills about half of the screen and is redrawn completely about 23 times a second. Almost nothing of it is stored.</p>
+<h2>Stripes and swaps</h2>
+<p>Look along a row of squares that runs away from you. Its edges are straight lines that meet at the horizon. If you colour only those rows, you get a fan of <b>stripes</b>. Such a picture never changes when you fly forward, because every stripe slides along itself.</p>
+<p>Now take the stripes and swap the two colours in every second band across the picture. The stripes break up into squares. Moving forward means moving the borders of the bands, and nothing else.</p>
+<div class="lab"><b>The floor, made with the game's own data</b>
+<canvas id="c" width="720" height="264" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Forward <input type="range" id="f" min="0" max="7" value="0"></label></div>
+<div class="row"><label>Sideways <input type="range" id="s" min="0" max="5" value="0"></label></div>
+<div class="row"><label>Your height <input type="range" id="h" min="0" max="11" value="11"></label></div>
+<div class="row"><label><input type="checkbox" id="sw" checked> Swap colours in bands</label><label><input type="checkbox" id="b"> Show which bands are swapped</label></div>
+<p class="cap" id="t"></p></div>
+<h2>Eight steps forward from four lists</h2>
+<p>The borders of the bands are stored as lists of heights. Heights are counted in lines of the stored picture. Far bands are one line high, near bands up to 15. Each list has 12 numbers, for example <code>1 1 1 1 2 2 3 3 5 6 8 13</code>. There are four lists, one for each quarter of a square.</p>
+<p>After four steps, every light square has reached the place of a dark one. So the game starts the lists again, with all colours swapped. That gives eight steps from four lists.</p>
+<h2>Six steps sideways from three pictures</h2>
+<p>The same trick works sideways. Three pictures show the stripes at three positions. Three steps further, each stripe has moved by exactly one stripe. That is the first picture again, with the colours swapped.</p>
+<div class="scroll"><table><tr><th></th><th>Bytes</th></tr>
+<tr><td>Three pictures, 44 lines of 30 bytes</td><td>3,960</td></tr><tr><td>Four lists of band heights</td><td>48</td></tr>
+<tr><td>All 48 views as ready pictures, 88 lines each</td><td>126,720</td></tr></table></div>
+<h2 id="height">The horizon goes up and down</h2>
+<p>When you climb, the horizon rises and the floor gets taller. Near the ground it is short and flat. There are 12 heights, from 37 to 81 lines.</p>
+<p>No extra pictures are needed. The full floor has 97 imaginary lines, and the mountains cover the first eight. If only 69 fit, 28 have to be left out. The game spreads those gaps evenly with a running sum: take away 28 for each line drawn, and when the sum drops below zero, skip a line and add 69.</p>
+<p>The instructions that do this contain the numbers directly. The game writes the new height into them before each picture.</p>
+<h2 id="flag">Remembering the colour</h2>
+<p>All registers of the processor are busy while the floor is painted. Whether the current band is swapped is kept in the top bit of <code>R</code>, a counter for memory refresh that programs rarely use. The counter runs in the lower seven bits and leaves the top one alone.</p>
+<pre><code>LD A,R         <i>; at the border of a band</i>
+XOR $80        <i>; the other colour</i>
+LD R,A
+  ...
+LD A,R         <i>; for each line</i>
+JP M,swapped   <i>; top bit set: use the painter that swaps</i></code></pre>
+<p>Five other games in this collection use the same hiding place, for example <a href="../cobra/sound.html#flag">Cobra</a> and <a href="../green-beret/register.html">Green Beret</a>.</p>
+<h2>Two lines for the price of one</h2>
+<p>Each stored line is used for two lines on the screen, because the pictures are only 44 lines high. Where it can, the painter reads 10 bytes once and writes them twice. It reads with the stack pointer, a trick that also appears in <a href="../ghosts-n-goblins/stack.html">Ghosts 'n Goblins</a>.</p>
+<footer>Painter <code>$96DD</code>, two lines <code>$9840</code>, swapped lines <code>$98BA</code> and <code>$9975</code>. Pictures at <code>$EC80</code>, <code>$F1A8</code> and <code>$F6D0</code>, band lists at <code>$800C</code>. Sideways position in <code>$FD07</code>, forward in <code>$FD08</code>, height in <code>$9709</code>. I rebuilt the floor from the data alone and compared it with the screen in 355 positions that cover all 48 views. All lines matched except the very last one, which has <a href="notes.html#bug">its own story</a>.</footer>
+</main>
+<script>
+const FL=unb64(SH.floor),RU=unb64(SH.runs),c=$('#c').getContext('2d');
+// one entry per screen line: [stored line, swapped?]; follows the painter at $96DD
+function lines(side,fwd,D){const top=168-D,k=97-D,L=RU.slice(12*(fwd&3),12*(fwd&3)+12);let inv=side<3;if(fwd&4)inv=!inv;if(L[0]&128)inv=!inv;
+ let cnt=L[0]&127,ri=0,src=0,odd=0,acc=(D>>1)+1;const o=[],adv=()=>{src++;if(--cnt===0){ri++;cnt=ri<12?L[ri]&127:99;inv=!inv;}},turn=()=>{if(odd)adv();odd^=1;};
+ while(o.length<159-top){acc-=k;while(acc<0){turn();acc+=D;}
+  o.push([src,inv]);const y=top+o.length-1;
+  if(acc>=k&&!odd&&y<159&&(inv||(y&7)!==7)){o.push([src,inv]);if(inv)acc-=k;adv();continue;}turn();}
+ return o.slice(0,159-top);}
+const A=rgb(COL.y),B=rgb('#1d4ed8'),A2=rgb(COL.r),B2=rgb('#4a1d6b');
+function draw(){const f=+$('#f').value,s=+$('#s').value,D=45+4*$('#h').value,sw=$('#sw').checked,sh=$('#b').checked,l=lines(s,f,D),p=s%3;
+ c.fillStyle='#15171c';c.fillRect(0,0,720,264);const n=l.length;
+ stamp(c,pixels(240,n,(x,y)=>{const[r,i]=l[y],v=(FL[(p*44+Math.min(r,43))*30+(x>>3)]>>(7-(x&7))&1),inv=i&&sw,on=inv?v^(x&1?0:1):v;return sh&&i&&sw?(on?B2:A2):(on?B:A);}),0,264-n*3,3);
+ text(c,`${n} lines`,10,264-n*3-6,COL.dim,'13px system-ui,sans-serif');
+ $('#t').textContent=sw?`Picture ${p+1} of 3${s>2?', all colours swapped':''}. Band list ${(f&3)+1} of 4${f&4?', all colours swapped':''}.`:`Picture ${p+1} of 3 as it is stored: only stripes.`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<43)return;t=0;$('#f').value=(+$('#f').value+7)%8;draw();});
+for(const i of['#f','#s','#h'])$(i).oninput=()=>{if(i==='#f')pl.pause();draw();};$('#sw').onchange=$('#b').onchange=draw;draw();
+</script></html>

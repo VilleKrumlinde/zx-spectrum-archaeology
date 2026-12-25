@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enemies follow a recorded joystick</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/ur.js"></script>
+<main>
+<h1>Enemies follow a recorded joystick</h1>
+<p class="lead">They swoop, circle and hunt you in formation. Behind it is a list of button presses.</p>
+<h2>Eight switches and a time</h2>
+<p>Each enemy has a speed and a small program. An instruction is one byte with eight switches:</p>
+<div class="scroll"><table><tr><th>Switch</th><th>Meaning</th></tr><tr><td>0 and 1</td><td>push backward, push forward</td></tr><tr><td>2 and 3</td><td>push down, push up</td></tr><tr><td>4</td><td>fire</td></tr><tr><td>5</td><td>stop dead</td></tr><tr><td>6</td><td>push up or down towards the player's height</td></tr><tr><td>7</td><td>a second byte follows: repeat this for so many updates</td></tr></table></div>
+<p>The pushes change the <b>speed</b>, not the position. That is why the paths are smooth curves although the instructions are crude. Speeds are 16-bit numbers with 8 bits after the point, so a push can be gentle.</p>
+<p>Several switches can be on at once. <code>82 08</code> means &ldquo;forward, 8 times&rdquo;. <code>89 0A</code> means &ldquo;back and up together, 10 times&rdquo;. Four diagonal pushes in a row, and the enemy flies a loop.</p>
+<div class="lab"><b>Launch a wave</b>
+<canvas id="c" width="760" height="360" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="again">Launch again</button><label>Wave <select id="w"><option value="1">1</option><option value="5">5</option><option value="8">8</option><option value="17">17</option><option value="21">21</option><option value="24">24</option><option value="27">27</option><option value="32">32</option><option value="41">41</option></select></label><label>Your height <input type="range" id="y" min="0" max="110" value="50"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Real programs and pictures from the game. The program of the first enemy is shown, with the current instruction in brackets. Here your ship stands still. In the game it moves, and firing also depends on luck. Dots: planned shots.</p></div>
+<h2>A formation is five delays</h2>
+<p>A wave takes 16 bytes. It names up to five programs and five starting heights. It also has a delay between them, a kind of enemy and a side to come from. Give all five the same program and they follow each other like beads. Give them mirrored programs and they fan out.</p>
+<p>The 57 waves share 40 programs. The kind of enemy sets how strong each push is, so the same program gives a wide curve for one and a tight one for another. The first dreadnought has 8 waves in its list, the last one has 15.</p>
+<h2>Pictures made to order</h2>
+<p>All enemies in a wave look the same, and the game uses that. A smoothly moving sprite needs eight shifted copies, 1,152 bytes in all. For 16 kinds that would be 18 kilobytes. So the game keeps only 64 bytes per kind and makes the eight copies when a new wave comes.</p>
+<p>That takes about 100,000 cycles, too much to hide. So it is divided: one update chooses the wave, the next prepares the enemy, a third prepares its missile. If the wave flies left, the game mirrors the original, makes the copies, and mirrors the original back.</p>
+<footer>Interpreter <code>$81FA</code>, movement <code>$8351</code>, wave set-up <code>$83B2</code>, copies <code>$9CFD</code>. Programs at <code>$67B0</code>, waves at <code>$6368</code>. My own interpreter agreed with the game in 25,186 of 25,187 enemy moves, on all 15 levels.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),S=U.scr,Z=1.6,PX=110;let E=[],n=0,W,kind,shots=[];
+const w16=(o)=>{const v=U.type[o]|U.type[o+1]<<8;return v>32767?v-65536:v;};
+const pic=k=>[...Array(32)].map((_,i)=>rev(U.en[k*64+(i&1?0:16)+(i>>1)]));
+function prog(k){let a=0;while(k--){while(S[a]!==255)a++;a++;}return a;}
+const dur=p=>(S[p]&128?S[p+1]:1)+1;
+function launch(){const i=+$('#w').value*16;W=U.wave.slice(i,i+16);kind=pic(W[14]);const ax=-w16(W[14]*10),ay=w16(W[14]*10+2);E=[];n=0;shots=[];for(let k=0;k<6&&W[k];k++){const p=prog(W[k]);E.push({p0:p,p,t:dur(p),ax,ay,x:PX+112+2*W[15],y:W[6+k],vx:-1024,vy:0,wait:k*W[12],tr:[]});}draw();}
+const hi=v=>v<0?Math.floor(v/256)+1:v>>8;
+function step(){n++;const py=+$('#y').value;for(const e of E){if(e.wait){e.wait--;continue;}let q;for(;;){if(S[e.p]===255){q=S[e.p-1];break;}if(--e.t){q=S[e.p];break;}e.p+=S[e.p]&128?2:1;e.t=dur(e.p);}
+ if(q&1)e.vx-=e.ax;if(q&2)e.vx+=e.ax;if(q&4)e.vy+=e.ay;if(q&8)e.vy-=e.ay;if(q&16)shots.push([e.x,e.y+8]);if(q&32)e.vx=e.vy=0;if(q&64){const d=e.y-py;if(Math.abs(d)<9)e.vy=0;else e.vy+=d<0?e.ay:-e.ay;}
+ e.x+=hi(e.vx);e.y=Math.max(0,Math.min(111,e.y+hi(e.vy)));e.tr.push([e.x,e.y]);}
+ if(n>260||E.every(e=>!e.wait&&(e.x<-40||e.x>560)))launch();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,360);c.fillStyle='#000';c.fillRect(0,60,760,128*Z+20);const K=[COL.y,COL.c,COL.g,'#c79bf2','#fb923c',COL.r],Y=v=>70+v*Z;
+ E.forEach((e,i)=>{c.strokeStyle=K[i];c.globalAlpha=.7;c.lineWidth=2;c.beginPath();e.tr.forEach(([x,y],k)=>k?c.lineTo((x+8)*Z,Y(y+8)):c.moveTo((x+8)*Z,Y(y+8)));c.stroke();c.globalAlpha=1;});
+ c.fillStyle='#fff';for(const [x,y] of shots)c.fillRect((x+4)*Z,Y(y)-2,7,4);
+ E.forEach((e,i)=>{if(!e.wait)bits(c,kind,2,16,e.x*Z,Y(e.y),Z,K[i],null);});
+ const s=ship(0,false);for(let r=8;r<24;r++)bits(c,[s[r][0][0],s[r][1][0]],2,1,PX*Z,Y(+$('#y').value+r-8),Z,'#eee',null);
+ text(c,'you',PX*Z+4,Y(+$('#y').value)-6,COL.dim,'12px system-ui,sans-serif');text(c,`Update ${n}, ${E.length} ${E.length>1?'enemies':'enemy'}, ${W[12]} updates apart`,14,34,COL.dim);
+ if(E[0]){let a=E[0].p0,o=[];while(S[a]!==255){const L=S[a]&128?2:1,h=[...S.slice(a,a+L)].map(v=>hex(v)).join(' ');o.push(E[0].p>=a&&E[0].p<a+L?'['+h+']':h);a+=L;}$('#t').textContent='Program '+W[0]+': '+o.join(', ');}}
+$('#w').onchange=launch;$('#again').onclick=launch;$('#y').oninput=draw;launch();let t=0;const pl=player($('#p'),dt=>{t+=dt;while(t>60){t-=60;step();}draw();});
+</script></html>

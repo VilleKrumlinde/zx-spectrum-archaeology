@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A wait, a race and a second program</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>A wait, a race and a second program</h1>
+<p class="lead">One update of Uridium takes three TV pictures, or now and then four. Every part of that time has a job, even the waiting.</p>
+<h2>The race with the beam</h2>
+<p>The TV draws 50 pictures per second from top to bottom. If the game changes the picture while the beam passes, you see the top of one and the bottom of another. The picture tears.</p>
+<p>Painting the 416 cells takes 73,680 cycles. A TV picture lasts 69,888. So the painter can't finish between two sweeps of the beam. But it can start just <b>behind</b> one sweep and end just <b>ahead of</b> the next, if the start is right and the speed never changes.</p>
+<div class="lab"><b>Choose the moment to start</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><label>Start after <input type="range" id="s" min="0" max="70000" step="200" value="34600"></label><button id="b">The game's choice</button></div>
+<p class="big" id="t"></p>
+<p class="cap">Steep lines: the TV beam crossing the playfield. Yellow: the painter. The picture tears where the lines cross. Times are in processor cycles.</p></div>
+<p>By my measurements, any start between about 25,000 and 46,000 cycles is safe. The game starts at 34,600, near the middle. That leaves room for the slower video memory of a real machine.</p>
+<p>I tried the game without the wait. It ran faster, at 23 updates per second instead of 16.6. But 702 of 2,106 pictures were torn. With the wait, it was 0 of 1,485.</p>
+<p><a href="../flying-shark/beam.html">Flying Shark</a> runs the same race.</p>
+<h2>The wait is a gun</h2>
+<p>The wait is a loop of 70 rounds, and each is a little shorter than the last. Every round sends a value to the loudspeaker port. Normally the value never changes, and you hear nothing. If you have just fired, one <code>XOR</code> flips it each time, and the loop becomes a rising chirp. The loop takes the same time in both cases.</p>
+<pre><code>9734  LD B,C           <i>; C counts down from 70</i>
+9735  DJNZ 9735        <i>; wait</i>
+9737  XOR E            <i>; E = 0: silent, E = $F8: sound</i>
+9738  OUT ($FE),A
+973A  DEC C
+973B  JR NZ,9734</code></pre>
+<h2 id="sound">Sound is a second program</h2>
+<p>Other sounds run in the time that is left at the end of an update. It was between 2,700 and 61,300 cycles, and 46,600 on average. The sound program does not know how much it will get. It is a set of nested loops that runs until its sound is over, which can take many updates.</p>
+<p>How do you stop it at the right moment? You wait for the interrupt that comes with every TV picture. The game prepares a small area of memory. The stack pointer sits at the end of it, so that the interrupt itself fills it in:</p>
+<ol><li>The processor stores the address where the sound was interrupted.</li>
+<li>The interrupt routine pushes four pairs of registers below it.</li>
+<li>It switches back to the game's own stack. <code>RET</code> now returns to the <b>game</b>, not to the sound.</li>
+<li>One update later the game pops the registers in reverse. <code>RET</code> takes the last word, the stored address, and the sound goes on.</li></ol>
+<pre><code>9833  LD SP,$97D5      <i>; the sound program's saved state</i>
+9836  POP BC
+9837  POP DE
+9838  POP HL
+9839  POP AF
+983E  EI
+983F  RET              <i>; back into the middle of the sound</i></code></pre>
+<p>Modern systems call this a context switch. In 936 of 991 updates, the sound continued exactly where it had stopped. The other 55 look like new effects taking over, because about as many started in another run. When there is nothing to play, the second program is a single instruction that jumps to itself.</p>
+<p>In <a href="../cobra/sound.html">Cobra</a> the interrupt also ends the sound. But there it throws the sound's position away. Here it keeps it.</p>
+<footer>Wait and painter <code>$971F</code>, switch <code>$97DF</code>, interrupt routine <code>$9840</code>, saved state <code>$97D5</code>, sound loop <code>$985F</code>. Tearing was calculated from the measured start times and an even painting speed.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),F=69888,PT=73680,X=t=>46+t/F/3*700,Y=l=>52+l*2;
+function draw(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,420);let ok=true;
+ for(let f=0;f<3;f++){c.fillStyle=f%2?'#1b1e26':'#20242e';c.fillRect(X(f*F),52,700/3,256);text(c,'TV picture '+(f+1),X(f*F)+8,40,COL.dim,'13px system-ui,sans-serif');}
+ text(c,'top',14,64,COL.dim,'12px system-ui,sans-serif');text(c,'end',14,306,COL.dim,'12px system-ui,sans-serif');
+ const res=[];for(let f=0;f<3;f++){let kinds=new Set();for(let r=0;r<16;r++){const a=f*F+14336+(40+8*r)*224,b=a+1792,p=s+r*PT/16,q=p+PT/16;kinds.add(q<=a?'new':p>=b?'old':'mix');}const torn=kinds.size>1||kinds.has('mix');res.push(torn);c.strokeStyle=torn?COL.r:COL.c;c.lineWidth=4;c.beginPath();c.moveTo(X(f*F+14336+40*224),Y(0));c.lineTo(X(f*F+14336+168*224),Y(128));c.stroke();text(c,torn?'torn':kinds.has('new')?'all new':'all old',X(f*F)+116,326,torn?COL.r:COL.g,'14px system-ui,sans-serif','center');}
+ c.strokeStyle=COL.y;c.lineWidth=4;c.beginPath();c.moveTo(X(s),Y(0));c.lineTo(X(s+PT),Y(128));c.stroke();
+ const bar=(a,b,col,t,tc)=>{c.fillStyle=col;c.fillRect(X(a),346,Math.max(0,X(b)-X(a)-1),34);if(b-a>14000)text(c,t,(X(a)+X(b))/2,368,tc||'#000','13px system-ui,sans-serif','center');};
+ const e=s+PT,l=Math.min(3*F,e+50900);bar(0,s,'#888','wait');bar(s,e,COL.y,'paint');bar(e,l,COL.c,'game logic');if(l<3*F)bar(l,3*F,COL.g,'sound');text(c,'One update: three TV pictures (average amount of logic)',46,404,COL.dim,'13px system-ui,sans-serif');
+ const t=$('#t'),bad=res.some(Boolean);t.textContent=bad?`Start at ${s}: torn`:`Start at ${s}: clean`;t.className='big '+(bad?'bad':'good');}
+$('#s').oninput=draw;$('#b').onclick=()=>{$('#s').value=34600;draw();};draw();
+</script></html>

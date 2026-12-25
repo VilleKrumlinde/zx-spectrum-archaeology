@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shrinking monsters</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Shrinking monsters</h1>
+<p class="lead">In a game like this, every object needs many sizes. Drawing them all by hand takes an artist weeks and fills the memory. Here a program does it.</p>
+<h2>From 32 dots to 4</h2>
+<p>Every object is stored as one picture of 32 by 32 dots, plus a <b>mask</b> of the same size. The mask says which dots are see-through. From this pair the game makes eight smaller versions, down to 4 by 4.</p>
+<p>The simple way to make a picture half as wide is to throw away every second column. That is risky. An eye or an outline may be only one dot wide, and it could be in the wrong column. So this program throws nothing away. It <b>combines</b> neighbouring rows, and then neighbouring columns. If any of the dots is lit, the result is lit.</p>
+<div class="lab"><b>The game's method on the game's pictures</b>
+<div class="row"><label>Object <select id="o"><option value="skull">skull</option><option value="bush">bush</option><option value="saucer">saucer</option><option value="head">dragon head</option><option value="body">dragon body</option></select></label><label><input type="checkbox" id="k" checked> Keep every lit dot</label></div>
+<div class="row"><label>Size <input type="range" id="n" min="0" max="8" value="4"></label></div>
+<canvas id="c" width="720" height="440" style="width:100%"></canvas>
+<p class="cap" id="t"></p></div>
+<p>Which rows go together? For 12 rows out of 32 the groups are 2, 3, 3, 2, 3, 3 and so on. A running sum decides that, without any division. It is the same idea that <a href="floor.html#height">squeezes the floor</a>.</p>
+<p>The mask is treated the other way round. When rows are combined, a dot is see-through only if it is see-through in all of them. That keeps a dark edge around small objects, so they stand out from the floor. For columns the program doesn't bother, and simply uses the last one.</p>
+<h2 id="mem">19 pictures from one</h2>
+<p>A picture that moves sideways must be shifted within its bytes. That is slow, so the game also prepares shifted copies. But not for every size:</p>
+<div class="scroll"><table><tr><th>Size in dots</th><th>Copies</th><th>Moves in steps of</th><th>Shifted</th></tr>
+<tr><td>32</td><td>1</td><td>8 dots</td><td>never</td></tr><tr><td>24</td><td>2</td><td>4 dots</td><td>in advance</td></tr><tr><td>20, 16, 12</td><td>4 each</td><td>2 dots</td><td>in advance</td></tr><tr><td>10, 8, 6, 4</td><td>1 each</td><td>2 dots</td><td>while drawing</td></tr></table></div>
+<p>Big objects are close, and close objects move fast. You don't see that they jump by 8 dots. Small ones are cheap enough to shift on the spot. In the middle, memory buys time.</p>
+<p>One object grows from 256 to 1,394 bytes this way. The game has 32 different object pictures, which take 5,336 bytes together, because some of them share parts. All of them in all sizes would need over 44,000 bytes. That is nearly the whole memory of the computer.</p>
+<h2 id="load">Preparing while you play</h2>
+<p>There are four places for resized objects that can be refilled. Most stages need more than that, so the script orders new ones during the game. Making all sizes of one object takes about 1.4 million processor cycles, or 0.4 seconds. The game can't stop for that long.</p>
+<p>So the work is cut into 29 slices, one per update. The problem is to continue where the last slice stopped. The solution is short. The address to continue from is written into an instruction:</p>
+<pre><code>A989  LD HL,<b>next</b>       <i>; this address is changed all the time</i>
+A98C  PUSH HL
+A98D  LD HL,<b>picture</b>    <i>; so is this one: where to store the result</i>
+A990  RET              <i>; "return" to the next slice</i>
+
+A991  LD (A98E),HL     <i>; end of a slice: remember HL</i>
+A994  POP HL           <i>; the address after the CALL</i>
+A995  LD (A98A),HL     <i>; is where the next slice starts</i></code></pre>
+<p>The main loop calls <code>$A989</code> each time. When there is nothing to do, the address points to a plain <code>RET</code>. The shrinking program itself is written as one straight list of steps with "that's enough for now" between them. Programmers call this a <b>coroutine</b>, and modern languages have it built in.</p>
+<p>In my measurements a slice took between 15,000 and 117,000 cycles, 49,000 on average. That is about a third of the time between two updates. Each slice also reports itself to the <a href="race.html#watch">stopwatch</a>.</p>
+<h2 id="mask">The table with two jobs</h2>
+<p>Interrupts on the Spectrum are awkward. To use its own interrupt routine, a game needs a table of 257 identical bytes. Most games lose that memory. In this one the table is filled with <code>$FF</code>.</p>
+<p>Two of the object pictures are drawn without a dark backing. Their mask must say "see-through" everywhere, which means 128 bytes of <code>$FF</code>. The list of pictures simply names the address of the interrupt table as their mask.</p>
+<footer>Shrinking <code>$A4E4</code>, called through <code>$A4AC</code>. Slices from <code>$A9A1</code>. Resized sets of <code>$600</code> bytes from <code>$BC00</code>. Drawing by size <code>$880D</code> to <code>$8950</code>. Interrupt table <code>$FE00</code>, named as a mask for the pictures at <code>$79CC</code> and <code>$7A34</code>. I rewrote the method in Python and compared it with the game's results at the start of the first stage. All 66 pictures and masks were identical. The game also drops the leftmost column of each small picture, which the demo leaves out.</footer>
+</main>
+<script>
+const Z=[4,6,8,10,12,16,20,24,32],c=$('#c').getContext('2d'),INK=rgb('#eeeeee'),PAP=rgb('#0b0c0f'),SKY=rgb('#2c5f7c');
+function draw(){const n=Z[$('#n').value],o=$('#o').value,keep=$('#k').checked,big=shrink(o,32),sm=shrink(o,n,keep),g=plan(n);
+ c.fillStyle='#15171c';c.fillRect(0,0,720,440);const back=(x,y,w)=>{c.fillStyle='#2c5f7c';c.fillRect(x,y,w,w);};
+ text(c,'Stored: 32 by 32',20,24,COL.dim);back(20,36,256);stamp(c,sprite(big,INK,PAP),20,36,8);
+ c.fillStyle='rgba(255,212,59,.55)';let s=0;for(const q of g){s=q[q.length-1]+1;c.fillRect(20,36+s*8-1,256,1);c.fillRect(20+s*8-1,36,1,256);}
+ text(c,`Made from it: ${n} by ${n}`,400,24,COL.dim);back(400,36,256);stamp(c,sprite(sm,INK,PAP),400,36,256/n);text(c,'→',322,172,COL.y,'36px system-ui,sans-serif');
+ text(c,'All nine sizes, as they are used',20,330,COL.dim);c.fillStyle='#2c5f7c';c.fillRect(20,342,680,80);let x=30;for(const z of Z){stamp(c,sprite(shrink(o,z,keep),INK,PAP),x,414-z*2,2);x+=z*2+(z<20?32:24);}
+ const d=big.flat().filter(v=>v===2).length;
+ $('#t').textContent=n===32?'The stored picture is used as it is.':`Yellow lines show the groups. Rows are combined like this: ${g.map(q=>q.length).join(' ')}. ${keep?'':'Only the last row and column of each group is used now. Watch thin lines break up.'}`;}
+for(const i of['#o','#n','#k'])$(i).oninput=$(i).onchange=draw;draw();
+</script></html>

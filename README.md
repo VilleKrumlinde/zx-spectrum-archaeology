@@ -80,6 +80,24 @@ Solid 3D on a processor that can't multiply or divide. Shapes are built by going
 
 A smooth shooter whose long journey comes from one small map, flown over sixteen times through different windows.
 
+### 13. [Uridium](https://villekrumlinde.github.io/zx-spectrum-archaeology/uridium/) (ZX Spectrum, 1986)
+
+[![A small round fighter with a black shadow flies over a huge cyan spaceship seen from above, with enemy craft, gun turrets and a blue hatch](uridium/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/uridium/)
+
+A giant spaceship races past at any speed for the same price, because every shifted tile was made before take-off. The picture is a list that runs itself.
+
+### 14. [Space Harrier](https://villekrumlinde.github.io/zx-spectrum-archaeology/space-harrier/) (ZX Spectrum, 1986)
+
+[![A man flies over a green and blue chequered plain under a magenta sky, with saucers, a bush and other shapes of different sizes coming towards him and mountains on the horizon](space-harrier/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/space-harrier/)
+
+A chequered floor with no squares in it, monsters that a program shrinks to every size, and a cheat code that fools the game's own guard.
+
+### 15. [Batman: The Movie](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman-the-movie/) (ZX Spectrum 128K, 1989)
+
+[![Batman hangs from a thin rope under a steel walkway in a cyan chemical plant, with pipes, a ladder and a panel with his face below](batman-the-movie/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/batman-the-movie/)
+
+Five levels from three programs that trade places in memory, with a rope that is a true pendulum and floors that edit a compressed map.
+
 *More games to follow.*
 
 ## Viewing the reports
@@ -92,9 +110,9 @@ The reports are online at **[villekrumlinde.github.io/zx-spectrum-archaeology](h
 |---|---|
 | `index.html` | The list of games |
 | `style.css`, `nav.js` | Look and navigation, shared by every report |
-| `demo.js` | Drawing helpers for the demos of games 3 to 12 |
-| `tools/` | A scriptable Spectrum emulator, used for games 3 to 12. See [its README](tools/README.md) |
-| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/` | One report per game |
+| `demo.js` | Drawing helpers for the demos of games 3 to 15 |
+| `tools/` | A scriptable Spectrum emulator, used for games 3 to 15. See [its README](tools/README.md) |
+| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/`, `uridium/`, `space-harrier/`, `batman-the-movie/` | One report per game |
 | `tools/` in each game's folder | The analysis scripts for that game. How to run them: [Ghosts 'n Goblins](ghosts-n-goblins/README.md#tools), [Bubble Bobble](bubble-bobble/METHOD.md), [the others](tools/README.md) |
 
 Plain HTML, CSS and JavaScript, with no build step.

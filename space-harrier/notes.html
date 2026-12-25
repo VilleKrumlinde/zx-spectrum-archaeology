@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Space Harrier: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="script">15 stages in 2,144 bytes</h2>
+<p>All stages are one script, from <code>$6241</code> to <code>$6AA0</code>. A byte below 128 creates an ordinary object. The next byte holds its height and lane, the third the time to wait. If that time is zero, the next object arrives together with this one. Other bytes are commands:</p>
+<div class="scroll"><table><tr><th>What</th><th>How often</th></tr><tr><td>Create an ordinary object</td><td>1,619</td></tr><tr><td>Call a stored formation, and return from it</td><td>131 each</td></tr><tr><td>Order a <a href="shrink.html#load">new picture</a></td><td>67</td></tr><tr><td>Go to the next stage</td><td>14</td></tr></table></div>
+<p>The rest are special attackers, dragons, texts, colours and the speed. There are 18 different formations. Calls can't be nested, because only one return address is kept. My decoder went through 2,343 steps. It used every byte of the script and left no gaps.</p>
+<h2 id="shared">Parts from Ghosts 'n Goblins</h2>
+<p>Keith Burkhill also wrote <a href="../ghosts-n-goblins/index.html">Ghosts 'n Goblins</a> for the same publisher. I compared both programs byte by byte. These routines do the same job with the same instructions in both, apart from addresses and a few small changes:</p>
+<div class="scroll"><table><tr><th>What it does</th><th>Space Harrier</th><th>Ghosts 'n Goblins</th></tr>
+<tr><td>Set up the ring of 16 objects</td><td><code>$A80A</code></td><td><code>$6B40</code></td></tr>
+<tr><td>Take a free object from the ring</td><td><code>$8614</code></td><td><code>$9D56</code></td></tr>
+<tr><td>Give an object back</td><td><code>$85D7</code></td><td><code>$9D2B</code></td></tr>
+<tr><td>Sort the ring</td><td><code>$8727</code></td><td><code>$8BF7</code></td></tr>
+<tr><td>Add points to the score, digit by digit</td><td><code>$85BD</code></td><td><code>$9502</code></td></tr>
+<tr><td>Random numbers</td><td><code>$8776</code></td><td><code>$91E6</code></td></tr>
+<tr><td>Choose your own keys, with some of the menu texts</td><td><code>$9DE3</code></td><td><code>$5E69</code></td></tr></table></div>
+<p>So the ring really is the same one. How it works is explained on <a href="../ghosts-n-goblins/lists.html">its own page</a>. Space Harrier adds one idea, the <a href="dragon.html#layers">second sorting order</a> for dragons. Both games also have the <a href="race.html#watch">stopwatch</a>, with different budgets.</p>
+<p><a href="../commando/index.html">Commando</a> shares much less. Apart from a table of screen addresses, the longest piece I found has 22 bytes in a row.</p>
+<h2 id="bug">A slip in the last line</h2>
+<p>In about one of six positions of the floor, the very last line contains rubbish. When the painter handles a swapped band, it tries to draw two lines at once. At the bottom there is no second line, so it switches to the routine for single lines. That routine expects the pattern <code>$AA</code> in register D. But D has just been used to calculate an address, and holds <code>$58</code>. So the line is swapped with the wrong pattern. It is one line high, and I only noticed it because my own floor didn't match.</p>
+<h2 id="scar">A scar in the floor</h2>
+<p>One line in the first of the three floor pictures is damaged. Twenty bytes in the middle don't belong to the pattern. They look like the contents of processor registers. The last two form the address <code>$9A4E</code>, which lies inside the floor painter.</p>
+<p>My guess is that this happened when the snapshot was made. A device or program stopped the game in the middle of painting, and stored the registers on the stack. At that moment the stack pointer was pointing into the floor picture, because the painter uses it for reading. I repaired the line for the demo.</p>
+<p>The snapshot also has a small addition at <code>$5B00</code>. It waits for a key before the first picture is painted, and then puts the original instruction back. It is probably not part of the original game.</p>
+<h2>One line of colours</h2>
+<p>Sky and floor each have one pair of colours. When the horizon moves, the game doesn't repaint them all. It fills a single row of colour cells beside the horizon, once per update. Everything that flies takes on the colours of the sky or the floor behind it.</p>
+<h2>Clipping by darkness</h2>
+<p>Sprites are not cut off at the sides. The outermost column on each side is black on black, so whatever is drawn there can't be seen. An object that goes further out is removed.</p>
+<h2>Mountains that go round</h2>
+<p>The mountains are a strip 320 dots wide and 9 lines high. When you move sideways, the strip is turned by one dot, and what leaves on one side comes back on the other. The code for this is one long row of rotate instructions, without an inner loop.</p>
+<h2>Shadows without sprites</h2>
+<p>While objects move, they write the places of their shadows into a list. The floor painter reads that list as it goes down, and adds each shadow when it reaches its line. A shadow is two lines high and comes in eight widths, 8 bytes each.</p>
+<h2>The beeper from the ROM</h2>
+<p>The Spectrum's ROM has a routine for beeps, but it also colours the border. As far as I can tell, the game carries its own copy of that routine, changed so that the border stays black (<code>$8D47</code>). I know the ROM only from published listings and did not compare it byte by byte.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. The game ran in a small emulator with random joystick moves and the built-in cheat, through all 15 stages. Where I thought I understood a method, I rebuilt it and compared the results with the running game:</p>
+<ul><li>Floor: 355 positions in the final test, covering all 48 views. All lines but the last one were identical.</li><li>Shrinking: 66 pictures and masks, all identical.</li><li>Dragon: 14,178 positions of single pieces, all identical.</li><li>Guard: tried with one and with two changed bytes, by calculation and in the running game.</li></ul>
+<h2>Limits and open questions</h2>
+<ul><li>The emulator ignores the slowdown from shared video memory. Real timings are longer, and the picture may show more unfinished parts than I measured.</li>
+<li>The measurements of unfinished graphics are from the first stage only.</li>
+<li>I read the rules of the first dragon closely. The later special attackers were only watched and skimmed.</li>
+<li>Why the unused jump in the guarded code exists is my conclusion, not something the program says.</li>
+<li>The dragon demo leaves out the jaw and the fireballs.</li></ul>
+<footer>Main loop <code>$B993</code>, objects from <code>$E800</code>, routines per object type from <code>$8156</code>, mountains <code>$8975</code>, shadows <code>$9ACF</code>, script reader <code>$8EB1</code>. Scripts to repeat the checks are in the <code>tools</code> folder. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

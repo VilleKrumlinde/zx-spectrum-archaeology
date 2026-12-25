@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Uridium: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="title">A colour for every line</h2>
+<p>The Spectrum allows two colours per 8 by 8 cell. The title page shows moving bands of colour that change on every single line. The program rewrites the colours of 20 cells in step with the TV beam, 71 times per picture, with a chain of ten <code>PUSH</code> instructions.</p>
+<p>One round of this loop takes 212 cycles, but a TV line takes 224. That looks like a mistake. It isn't. While the picture is drawn, video memory slows the processor down. With an approximate model of that delay switched on, most rounds took exactly 224. The programmer let the hardware supply the missing 12 cycles.</p>
+<p>Where the next row of cells begins, the loop does an extra addition. On all other lines it runs three useless instructions that take exactly as long.</p>
+<h2 id="wreck">Wreckage has the next number</h2>
+<p>When you hit something on the ground, it needs a new picture. The list of pairs is arranged so that each target is followed 11 places later by the pair whose left half is the wreck. In the pair before it, where the target is the right half, the wreck comes 1 place later. So destroying a target means adding 11 or 1 to a few bytes of the map.</p>
+<h2>Variables in the gaps</h2>
+<p>Each row of the painter's list occupies 96 bytes but uses 86. The game keeps variables in the 10 bytes between rows: the map position, the current set of tiles, the keys pressed.</p>
+<h2>The hatch that flashes in time</h2>
+<p>Homing mines come out of hatches in the hull. The painter counts rows, and right after the row with a hatch it also updates its colours. So the colours change together with the pixels. The mines are only sent out while a hatch is on the screen.</p>
+<h2>An autopilot for the demo</h2>
+<p>If nobody plays, the game shows itself. The demo has no recorded moves. It feeds random numbers into the same variable that normally holds the joystick.</p>
+<h2>Random numbers</h2>
+<p>A shift register that mixes several bits per step. A run of 34 bytes in this routine is identical in Flying Shark.</p>
+<h2>A switch that is never used</h2>
+<p>One byte turns off all collisions of the player if it holds 255. I found no code that sets it, so it may have been a help for testing. I used it to fly long test missions.</p>
+<h2 id="shark">The road to Flying Shark</h2>
+<p>I compared the two programs byte by byte. The mirror table, 34 bytes of the random generator, parts of the score code and two copies of the 19-byte core of the tile painter are the same. The ideas changed more than the code. Flying Shark moves the cut inside a tile instead of storing shifted pairs, and its painter takes three tiles at a time. The <a href="https://graftgold.blogspot.com/2017/06/part-24-docking-hud-display.html">Graftgold blog</a> also connects the two engines.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so I read the code from scratch. It is only about 10 kilobytes. A small emulator ran it with a simple robot pilot. Tests changed one thing at a time: no waiting, walls with gaps, other levels.</p>
+<h2>Limits</h2>
+<ul><li>Cycle counts leave out the slowdown of video memory unless I say so. With an approximate model, painting takes about 78,600 cycles instead of 73,680, and an update still takes three pictures.</li>
+<li>Now and then an update takes four pictures. It happened about as often as a new wave was prepared. That is a likely reason, but I didn't link each case.</li>
+<li>Long flights were on the first dreadnought, with collisions off. Other levels were run for shorter times.</li>
+<li>I read the landing code, but my robot never landed. One enemy move out of 25,187 differed from my own interpreter, and I didn't find out why.</li>
+<li>The emulator has no ROM, so letters on my screenshot use a simple font of my own.</li></ul>
+<footer>Title loop <code>$8BC4</code>, targets <code>$8163</code>, hatches <code>$A112</code>, random numbers <code>$9A6B</code>, unused switch <code>$D87C</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

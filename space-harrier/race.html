@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sprites that chase the brush</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Sprites that chase the brush</h1>
+<p class="lead">The game repaints the whole playfield about 23 times a second, in plain view. The TV shows whatever happens to be there. Two ideas keep the unfinished parts out of sight.</p>
+<h2>Paint a bit, then draw what fits</h2>
+<p>The obvious order is: paint the background, then draw all sprites on top. But the background takes longer than one TV picture. For most of that time, the sprites would be missing.</p>
+<p>So the game keeps its objects sorted by the height of their lower edge. The painter works from top to bottom: sky, mountains, floor. After every 8 lines it looks at the first object in the list. Has the brush passed its lower edge? Then the object is drawn at once, and the painter moves on to the next.</p>
+<p>Most sprites are therefore missing only for a moment. If the TV beam does not come by in that moment, nobody sees it.</p>
+<div class="lab"><b>One real update, line by line</b>
+<canvas id="c" width="760" height="430" style="width:100%"></canvas>
+<div class="row"><label>Start of painting <input type="range" id="o" min="0" max="69000" step="500" value="20500"></label><button id="r">Real start</button></div>
+<div class="row"><label><input type="checkbox" id="l"> Draw all sprites at the end</label></div>
+<p class="cap" id="t"></p></div>
+<p>The yellow line is the brush. It rushes through the sky at almost exactly the speed of the TV beam, and slows down in the floor. The white lines are the beam. It passes about every 70,000 processor cycles. A good start lets the first pass see only the old picture, and the second one only the new one.</p>
+<h2>Does it matter?</h2>
+<p>I played the same three stretches of the first stage four times, with parts of the program switched off. I counted every byte that the TV beam read while it was neither the old nor the finished new picture.</p>
+<div class="scroll"><table><tr><th></th><th>Unfinished bytes seen</th><th>Per TV picture</th></tr>
+<tr><td>As built</td><td>15,491</td><td>6</td></tr><tr><td>Without the stopwatch (see below)</td><td>36,920</td><td>16</td></tr><tr><td>With all sprites drawn at the end</td><td>109,064</td><td>44</td></tr><tr><td>Without both</td><td>118,421</td><td>50</td></tr></table></div>
+<p>The playfield has 4,560 bytes, so even 50 is a small part. But it is always the same part: the sprites, which you are looking at.</p>
+<h2 id="watch">The stopwatch</h2>
+<p>Before painting, the game has to move its objects. More objects take more time, and then painting would start later. The Spectrum has no clock to check. So each piece of work adds its estimated cost to a counter, and the game waits for the rest of a fixed budget.</p>
+<pre><code>BA54  LD DE,536        <i>; the budget, in turns of the waiting loop</i>
+BA57  LD HL,FD44       <i>; the counter</i>
+BA5A  LD A,(HL)
+      ...              <i>; HL = cost * 32</i>
+BA66  SBC HL,DE        <i>; what is left of the budget</i>
+BA68  JR C,paint       <i>; nothing: go</i>
+BA6A  DEC HL           <i>; wait, 26 cycles per turn</i>
+BA6B  LD A,L
+BA6C  OR H
+BA6D  JR NZ,BA6A</code></pre>
+<p>Moving one object adds 1 point. Drawing one of the two largest sizes adds 1 or 2 to the next bill. Turning the mountains sets the counter to 10 before the objects are moved, and a slice of <a href="shrink.html#load">background work</a> sets it to 20. <a href="../ghosts-n-goblins/beam.html">Ghosts 'n Goblins</a> has the same stopwatch, with a budget of 433.</p>
+<p>The aim is not perfect. In my test 87 of 100 updates took two TV pictures and the others took three. After a long one, painting may start at a bad time.</p>
+<h2>Silence takes time too</h2>
+<p>Sound on this computer is made by the processor, switching the speaker on and off. That happens just before painting. If there is no sound to make, the game waits in an empty loop for about 2,000 cycles instead. A shot takes 3,000. So a noisy fight doesn't run much slower than a quiet one.</p>
+<footer>Painter <code>$950E</code> to <code>$983F</code>, sprites <code>$B85E</code>, waiting loop <code>$BA54</code>. The chart shows measured times from one update in the first stage. Lines of a sprite are spread evenly over its drawing time. "At the end" moves the sprites without changing the total. My emulator ignores the slowdown from shared video memory, so real timings are longer.</footer>
+</main>
+<script>
+const L=SH.line,c=$('#c').getContext('2d'),X=t=>50+t/215,Y=y=>y*2.3+12,F=69888;
+function draw(){const o=+$('#o').value,late=$('#l').checked;let bg=L.bg.slice(),sp=L.spr.map(s=>s.slice());
+ if(late){const tot=sp.reduce((a,s)=>a+s[1]-s[0],0),end=L.dur;bg=bg.map(t=>t-sp.reduce((a,s)=>a+(s[1]<=t?s[1]-s[0]:0),0));let t=end-tot;sp=sp.map(s=>{const d=s[1]-s[0],r=[t,t+d,...s.slice(2)];t+=d;return r;});}
+ c.fillStyle='#15171c';c.fillRect(0,0,760,430);text(c,'top',12,Y(12),COL.dim,'13px system-ui,sans-serif');text(c,'line 160',2,Y(163),COL.dim,'12px system-ui,sans-serif');
+ const lineT=(s,y)=>s[0]+(s[1]-s[0])*(y-s[2]+1)/(s[3]-s[2]+1);
+ for(const s of sp){c.fillStyle='rgba(255,107,107,.28)';for(let y=Math.max(8,s[2]);y<=s[3]&&y<160;y++){const a=X(bg[y-8]),b=X(lineT(s,y));if(b>a)c.fillRect(a,Y(y),b-a,2.4);}c.fillStyle=COL.c;c.beginPath();c.moveTo(X(s[0]),Y(s[2]));c.lineTo(X(s[1]),Y(s[3]));c.lineTo(X(s[1])+4,Y(s[3]));c.lineTo(X(s[0])+4,Y(s[2]));c.fill();}
+ c.fillStyle=COL.y;for(let y=8;y<160;y++)c.fillRect(X(bg[y-8]),Y(y),3,2.4);
+ let bad=0,torn=0,pass=0;for(let k=0;k<4;k++){let old=0,nw=0,seen=0;for(let y=8;y<160;y++){const t=14336+224*y+k*F-o;if(t<0||t>L.next)continue;seen++;let half=0;if(t<bg[y-8])old++;else{for(const s of sp)if(y>=s[2]&&y<=s[3]&&t<lineT(s,y))half=1;if(half)bad++;else nw++;}
+   c.fillStyle=half?COL.r:'#ddd';c.fillRect(X(t),Y(y),half?6:2,2.4);}
+  if(seen){pass++;if(old>8&&nw>8)torn++;}}
+ text(c,'time since painting started, in processor cycles',50,424,COL.dim,'12px system-ui,sans-serif');for(let t=0;t<=140000;t+=20000){c.fillStyle='#444';c.fillRect(X(t),Y(161),1,6);text(c,(t/1000)+'k',X(t),Y(161)+20,COL.dim,'12px system-ui,sans-serif','center');}
+ $('#t').textContent=`Yellow: brush. Blue: sprites being drawn. Pink: background is new, but the sprite is still missing. White: the TV beam. The beam meets ${bad} unfinished line${bad===1?'':'s'}, and ${torn} of its ${pass} passes show a mix of the old and the new picture.`;}
+$('#o').oninput=$('#l').onchange=draw;$('#r').onclick=()=>{$('#o').value=20500;draw();};draw();
+</script></html>
