@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tiles that know their neighbours</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Tiles that know their neighbours</h1>
+<p class="lead">The fast painter can only place whole bytes. Smooth scrolling needs steps smaller than a byte. The answer is a set of tiles with a prediction inside.</p>
+<h2>The problem</h2>
+<p>A byte holds eight pixels side by side. The painter can start on any byte, so without help the picture would jump by eight pixels. The game scrolls sideways in steps of two pixels. That means the picture must be drawn in four versions, moved by 0, 2, 4 and 6 pixels.</p>
+<p>Moving pixels while painting takes too long. So all four versions of each tile are stored ready to use. But when a tile moves 4 pixels to the left, a gap of 4 pixels opens on its right side. What belongs there is the edge of the next tile, and the tile can't know which one that will be.</p>
+<h2>The answer: guess</h2>
+<p>A wall tile nearly always has another wall tile next to it. So the artist's tools, or some program, filled the gap with one chosen neighbour. The tile is then painted as it is. If the guess is wrong, a few pixels are wrong too, and only while the scroll position is between two bytes.</p>
+<div class="lab"><b>Four versions of one tile, and the picture they make</b>
+<canvas id="c" width="760" height="590" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Camera x <input type="range" id="x" min="0" max="3580" step="2" value="2"></label><label>Camera y <input type="range" id="y" min="0" max="223" value="223"></label></div>
+<div class="row"><button id="n">Next tile</button><button id="f">Find a mistake</button><span id="t"></span></div>
+<p class="cap">Real tiles from level one. In blue: pixels borrowed from the expected neighbour. In red: borrowed pixels that differ from the tile that is really there.</p></div>
+<h2>How good is the guess?</h2>
+<p>I compared every pair of side-by-side squares in the five maps. For each one I checked whether the pixels stored in the left tile are the ones its real neighbour has.</p>
+<div class="scroll"><table><tr><th>Level</th><th>Pairs</th><th>Right</th><th>Wrong</th></tr>
+<tr><td>1</td><td>6,120</td><td>5,952</td><td>168</td></tr><tr><td>2</td><td>6,120</td><td>5,845</td><td>275</td></tr><tr><td>3</td><td>6,118</td><td>6,058</td><td>60</td></tr><tr><td>4</td><td>6,120</td><td>6,063</td><td>57</td></tr><tr><td>5</td><td>6,120</td><td>5,840</td><td>280</td></tr><tr><td><b>All</b></td><td>30,598</td><td>29,758</td><td>840</td></tr></table></div>
+<p>So 97% are right. That number is helped by the many empty squares, where nothing followed by nothing is an easy guess. Among the 9,825 pairs with something in at least one square, 91% are right. Most of the mistakes are between two solid tiles, where a few pixels of texture don't match. That is hard to see in a moving picture.</p>
+<h2>Up and down is free</h2>
+<p>Moving up or down needs no extra versions. The painter works one line at a time, so it can start on any of the sixteen lines of the top row. That is why the game moves by single pixels vertically, and by two pixels horizontally.</p>
+<p>The price of the method is memory. Each set of five tiles takes 640 bytes, four times as much as without the versions. The eight sets take 5 kilobytes per level. Two other games here solve the same problem differently: <a href="../uridium/index.html">Uridium</a> and <a href="../zynaps/index.html">Zynaps</a> make a joined tile for each pair they need.</p>
+<footer>Tile sets at <code>$D080</code>: 8 sets, 4 versions, 16 lines, 5 tiles, 2 bytes. The version is chosen at <code>$82D1</code>. The two missing pairs in level 3 involve leftover map squares with values above 5. Who or what drew the borrowed pixels is not known; the byte patterns only show the result.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let ti=0;const T=[];for(let s=0;s<8;s++)for(let t=1;t<=5;t++){let any=0,bor=0;for(let l=0;l<16;l++){any|=tileLine(L1,s,0,t,l);bor|=tileLine(L1,s,6,t,l)&63;}if(any&&bor)T.push([s,t]);}
+function wrong(x,y,f){let n=0;const sh=x&6;if(!sh)return 0;paint(L1,x,y,(i,ln,v,px,cx,r,t,set,l)=>{if(ln>126||cx>254||px+16<=16||px+16>232)return;const u=cellAt(L1,cx+1,r),real=u?tileLine(L1,set,0,u,l)>>(16-sh):0,d=(v&((1<<sh)-1))^real;if(d){n++;if(f)f(d,px,ln);}});return n;}
+function draw(){const x=+$('#x').value,y=+$('#y').value,z=9;c.fillStyle='#15171c';c.fillRect(0,0,760,590);const [s,t]=T[ti];
+ for(let k=0;k<4;k++){const ox=26+k*184,sh=k*2,on=(x&6)===sh;text(c,sh?'moved '+sh+' pixels':'not moved',ox,22,on?COL.y:COL.dim);c.fillStyle='#000';c.fillRect(ox,32,144,144);
+  for(let l=0;l<16;l++){const v=tileLine(L1,s,sh,t,l);for(let b=0;b<16;b++)if(v>>(15-b)&1){c.fillStyle=b>=16-sh?COL.c:'#eee';c.fillRect(ox+b*z,32+l*z,z-1,z-1);}}
+  if(on){c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(ox-3,29,150,150);}}
+ c.fillStyle='#000';c.fillRect(56,200,648,380);c.save();c.beginPath();c.rect(56,200,648,380);c.clip();c.fillStyle='#ccc';paint(L1,x,y,(i,ln,v,px)=>{if(ln<127)run16(c,v,px,ln,56,200,3);});
+ c.fillStyle=COL.r;const n=wrong(x,y,(d,px,ln)=>{if(ln<127)run16(c,d,px,ln,56,200,3);});c.restore();
+ $('#t').textContent=(x&6)?(n?'Wrong guesses in '+n+' tile lines of this picture':'Every guess in this picture is right'):'Nothing is borrowed at this position';}
+$('#x').oninput=$('#y').oninput=()=>{pl.pause();draw();};$('#n').onclick=()=>{ti=(ti+1)%T.length;if(!(+$('#x').value&6))$('#x').value=+$('#x').value+4;draw();};
+$('#f').onclick=()=>{pl.pause();let x=+$('#x').value;const y=+$('#y').value;x=(x&~7)+(wrong(x,y)>5?70:6);for(let i=0;i<460;i++,x+=8){if(x>3580)x=6;if(wrong(x,y)>5)break;}$('#x').value=x;draw();};
+let acc=0;const pl=player($('#p'),dt=>{acc+=dt;if(acc<80)return;acc=0;let x=+$('#x').value+2;if(x>3578)x=0;$('#x').value=x;draw();},false);draw();
+</script></html>

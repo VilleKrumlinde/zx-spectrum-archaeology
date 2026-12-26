@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Damage repaired by position</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/road.js"></script>
+<main>
+<h1>Damage repaired by position</h1>
+<p class="lead">The game turns the processor's notepad into a fast reading finger. That is risky, and it leaves subroutines without a way home. Both problems have short, surprising answers.</p>
+<h2>A finger that moves by itself</h2>
+<p>Memory for the screen is in a strange order on this computer. So the game keeps a table with the address of every line. To draw something, it needs one address after the other.</p>
+<p>The fastest way to read such a list is <code>POP</code>. It fetches two bytes and moves on to the next two. <code>POP</code> belongs to the <b>stack</b>, where the processor keeps notes such as return addresses. The game points the stack at its table while it draws.</p>
+<p>But 50 times a second an interrupt stops the program. The processor then writes a note, "come back here", on the stack. If the stack is the table of lines, the entry that was read last is overwritten.</p>
+<h2>The entry knows its own value</h2>
+<p><a href="../commando/repair.html">Commando</a> has the same trouble and keeps check bytes to calculate lost data back. Enduro Racer has a simpler way. The entry for line 120 is always the address of line 120. So the interrupt routine looks at <b>which</b> entry was hit, and calculates its value again.</p>
+<div class="lab"><b>A table under fire</b>
+<canvas id="c" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="n">Read next line</button><button id="i">Interrupt!</button><button id="w">Next picture</button><label><input type="checkbox" id="r" checked> Repair</label></div>
+<p class="cap" id="t"></p></div>
+<p>There are three cases, and the game tells them apart by the place alone:</p>
+<ul><li><b>The table of lines.</b> Calculate the address from the line number.</li>
+<li><b>The hidden picture.</b> The game also cleans this picture through the stack, by pushing zeros. So the damaged bytes must have been zero, and it writes zeros.</li>
+<li><b>The real stack.</b> Nothing was damaged.</li></ul>
+<h2>How often does it happen?</h2>
+<p>I counted 20,000 interrupts during the race. 6,747 hit the table and 1,058 the hidden picture. Together that is 39 percent. Saving the registers and mending the damage takes at most about 530 cycles, less than one percent of the time between two interrupts.</p>
+<p>Then I switched the repair off. In four tries at different moments, the game finished two, one, zero and zero more pictures, and froze.</p>
+<p><img src="img/unrepaired.png" alt="The frozen game without repair: dotted lines across the sky, broken pieces of the road edges, and no trees" width="512"></p>
+<p class="cap">Without the repair, just after the start. The dots in the sky are pieces of the road that went to wrong addresses.</p>
+<h2 id="return">A subroutine that cannot return</h2>
+<p>While the road is drawn, the stack pointer is busy with the table for the whole time. But every line needs a multiplication, and that is a subroutine. A subroutine ends with <code>RET</code>, which takes the return address from the stack. There it would find the address of a screen line.</p>
+<p>So the game does not call the routine. It <b>jumps</b> to it. And before that, it has changed the end of the routine:</p>
+<pre><code>9325  LD A,$C3         <i>; the code for "jump to"</i>
+9327  LD (8BEA),A      <i>; written over the RET</i>
+932A  LD HL,$93B1      <i>; and the place to jump to</i>
+932D  LD (8BEB),HL
+ ...
+93AE  JP $8BAE         <i>; multiply, and come back by the jump</i>
+ ...
+9439  LD A,$C9         <i>; the code for RET</i>
+943B  LD (8BEA),A      <i>; repaired for everyone else</i></code></pre>
+<p>A jump is two bytes longer than a <code>RET</code>. Two bytes behind the routine are kept free for it.</p>
+<p>In the middle of the road the patch is undone and made again. For <a href="road.html">lines that share a depth</a> the game has to divide, and calls several routines in a row. There it saves its place in the table, takes the real stack back, and returns to the table afterwards.</p>
+<footer>Interrupt routine <code>$643C</code>, repair <code>$6466</code> to <code>$6476</code> and <code>$652E</code> to <code>$6563</code>. Table of lines <code>$FE00</code>, 192 entries. Lines 40 to 63 go to <code>$EB00</code>, the others to the usual address plus <code>$A600</code>. Hidden picture <code>$EB00</code> to <code>$FDFF</code>. Multiplication <code>$8BAE</code>. You can repeat the experiment with <code>tools/timing.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=14,Y0=120,b=PIC.bike[4],right=y=>(((y&0xC0)<<5|(y&7)<<8|(y&0x38)<<2)+0xE600)&65535;
+let tab=[...Array(N)].map((_,i)=>right(Y0+i)),pos=0,pic=[],hit=-1,msg='The arrow is the stack pointer. Read a few lines, then let an interrupt strike.';
+const row=a=>{for(let i=0;i<N;i++)if(right(Y0+i)===a)return i;return-1;};
+function read(){if(pos>=N)return;const r=row(tab[pos]);pic.push([pos,r]);pos++;hit=-1;}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,380);text(c,'line',46,20,COL.dim,'13px system-ui,sans-serif');text(c,'address in the table',100,20,COL.dim,'13px system-ui,sans-serif');text(c,'the picture that comes out',470,20,COL.dim,'13px system-ui,sans-serif');
+ for(let i=0;i<N;i++){const y=30+i*24,ok=tab[i]===right(Y0+i);c.fillStyle=i===hit?'#4a3a12':i<pos?'#22262f':'#1b1d24';c.fillRect(36,y,290,21);text(c,String(Y0+i),46,y+16,'#ccc','14px ui-monospace,monospace');text(c,'$'+hex(tab[i],4),110,y+16,ok?COL.g:COL.r,'15px ui-monospace,monospace');if(!ok)text(c,'not a line',190,y+16,COL.r,'13px system-ui,sans-serif');}
+ text(c,'▶',14,30+Math.min(pos,N)*24+(pos>=N?0:16),COL.y,'16px system-ui,sans-serif');
+ c.fillStyle='#17632f';c.fillRect(470,30,260,N*24);for(const[i,r]of pic){if(r<0)continue;for(let x=0;x<b[3]*8;x++)if(b[4][(i+3)*b[3]+(x>>3)]>>(7-(x&7))&1){c.fillStyle='#000';c.fillRect(504+x*12,30+r*24,12,23);}}
+ $('#t').textContent=msg;}
+$('#n').onclick=()=>{read();msg=pos>=N?'The picture is complete. Press "Next picture" to use the same table again.':'One entry read, one line of the bike drawn. The pointer has moved on.';draw();};
+$('#i').onclick=()=>{if(!pos){msg='Read a line first, so that the pointer stands behind an entry.';draw();return;}hit=pos-1;const y=Y0+hit;
+ if($('#r').checked){tab[hit]=right(y);msg='The interrupt wrote $93B1 over the entry of line '+y+'. The repair saw that it was entry number '+y+' and calculated $'+hex(right(y),4)+' again.';}
+ else{tab[hit]=0x93B1;msg='The entry of line '+y+' is now $93B1, a place in the program. This picture is still fine, because the entry had been read already. The next one is not, and drawing there would overwrite the program.';}draw();};
+$('#w').onclick=()=>{pic=[];pos=0;while(pos<N)read();const bad=tab.filter((v,i)=>v!==right(Y0+i)).length;msg=bad?bad+' line'+(bad>1?'s are':' is')+' missing. In the game, those bytes land inside the program.':'All lines are in place.';draw();};
+draw();
+</script></html>

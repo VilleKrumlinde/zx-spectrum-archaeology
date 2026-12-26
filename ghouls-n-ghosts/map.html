@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The map is a program</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The map is a program</h1>
+<p class="lead">Every update, the game writes eleven small programs and runs each of them sixteen times. The map tells it what to write.</p>
+<h2>Drawing with the stack</h2>
+<p>The fastest way to fill memory on this processor is <code>PUSH</code>. It is meant for saving a value for later, and it writes two bytes at once. A row of the playfield is 14 tiles wide, and each tile is two bytes wide. So one line of the picture is 14 <code>PUSH</code> instructions.</p>
+<p>The processor can push five different values, which it keeps in five pairs of registers. The game fills those five pairs with one line from five tiles. Then each <code>PUSH</code> chooses a tile. A sixth pair holds zero, for empty squares.</p>
+<h2>From map square to instruction</h2>
+<p>The instructions for pushing are numbered in a regular way: <code>C5</code>, <code>D5</code>, <code>E5</code> and <code>F5</code>. So a map square with value 2 becomes 2 &times; 16 + <code>C5</code> = <code>E5</code>. No table is needed. Values 4 and 5 run past the end of the byte, and the game uses that overflow to make the two longer instructions.</p>
+<div class="lab"><b>Level one, drawn by its own map</b>
+<canvas id="c" width="760" height="372" style="width:100%;cursor:pointer"></canvas>
+<div class="row"><button id="p"></button><label>Camera x <input type="range" id="x" min="0" max="3580" step="4" value="640"></label><label>Row <input type="range" id="r" min="0" max="9" value="5"></label><button id="u">Undo edits</button></div>
+<p class="cap" id="t"></p>
+<p class="cap">The real map and tiles, drawn the way the game does it. Click a square to change its number. The list shows the program for the marked row. It runs from right to left, because <code>PUSH</code> works downwards through memory.</p></div>
+<pre><code>8344  LD A,(DE)      <i>; two map squares</i>
+8345  ADD A,A        <i>; four times: keep the right one,</i>
+8346  ADD A,A        <i>; multiplied by 16</i>
+8347  ADD A,A
+8348  ADD A,A
+8349  ADD A,C        <i>; C holds C5, the code for PUSH BC</i>
+834A  JP NC,8354     <i>; tiles 0 to 3: done</i>
+834D  ADD A,A        <i>; tiles 4 and 5: make DD or FD</i>
+834E  ADD A,D3
+8350  LD (HL),A      <i>; PUSH IX and PUSH IY are two bytes</i>
+8351  INC HL
+8352  LD A,E5</code></pre>
+<p>One line of 28 bytes takes about 331 processor cycles, everything included. The processor's own block copy would need 588 for the copying alone. The whole playfield is painted again in every update, 25 times per second. That also means that nothing has to be erased: last time's sprites simply disappear under the new picture.</p>
+<h2 id="names">Five names, many meanings</h2>
+<p>With only five tiles the levels would look dull. So there is a second, tiny map. It covers the level in blocks of 256 pixels wide and one tile high, and says which of eight sets of five tiles to use there. The game fetches the set for each row before it runs the row's program.</p>
+<p>The level designer had to live with the rule: a row on the screen can use five different tiles and no more. Look at the first level and you see how it shapes the art. The grass row, the brick rows and the branches at the top each have their own set.</p>
+<p>There is a catch. The left part of the screen decides the set for the whole row. When the camera crosses into a new block, every tile in the row changes its meaning at once, also those already on screen. So neighbouring sets must agree about the tiles that are visible at that moment. I looked at every place where the set changes. In levels one to four, 248 of 281 such squares look exactly the same before and after. In level five it is 267 of 439, and I did not check whether the camera really passes all those places.</p>
+<div class="scroll"><table><tr><th>Level</th><th>Different tiles used in the sets</th><th>Empty squares in the map</th></tr>
+<tr><td>1</td><td>34</td><td>80%</td></tr><tr><td>2</td><td>37</td><td>67%</td></tr><tr><td>3</td><td>40</td><td>69%</td></tr><tr><td>4</td><td>35</td><td>82%</td></tr><tr><td>5</td><td>27</td><td>57%</td></tr></table></div>
+<p>The map is 256 by 24 squares with two squares per byte: 3,072 bytes. The table of sets adds 192. Compression could have made it smaller, since most squares are empty. But then the game could not read it directly.</p>
+<div class="note"><p>The first game, <a href="../ghosts-n-goblins/map.html">Ghosts 'n Goblins</a>, was written by other people for another publisher. Its map is a program as well, in a different way: there, one byte of each map entry is part of the address of a drawing routine.</p></div>
+<p>I checked the format by decoding it myself. My picture agreed with the game's screen, byte for byte, at 150 random camera positions, 30 in each level.</p>
+<footer>Row programs are written at <code>$8399</code> by <code>$82FE</code>. Painter <code>$8204</code>. Map <code>$7400</code>, table of sets <code>$7300</code>, tiles from <code>$D080</code>. Script: <code>tools/maps.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),Y=224,ED=new Map(),NAME=['PUSH BC','PUSH DE','PUSH HL','PUSH AF','PUSH IX','PUSH IY'],CODE=['C5','D5','E5','F5','DD E5','FD E5'],TC=['#777',COL.y,COL.c,COL.g,COL.r,'#c79bf2'];
+const cell=(L,cx,r)=>{const k=cx+','+r;return ED.has(k)?ED.get(k):cellAt(L,cx,r);};let step=14;
+function draw(){const x=+$('#x').value,n=+$('#r').value,r=(Y>>4)+n;c.fillStyle='#15171c';c.fillRect(0,0,760,372);c.fillStyle='#000';c.fillRect(16,30,432,320);
+ text(c,'What the program draws',16,20,COL.dim);text(c,'Program for the marked row',470,20,COL.dim);
+ c.fillStyle='#eee';paint(L1,x,Y,(i,ln,v,px,cx,rr)=>{if(rr===r&&i>=step)return;run16(c,v,px,ln,16,30,2);},cell);
+ c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(16,30+n*32,432,32);
+ const used=[];for(let i=0;i<14;i++){const cx=(x>>4)+14-i,t=cell(L1,cx,r),y=42+i*23,on=i<step;if(i===step-1&&step<14){c.fillStyle='#2b2f3a';c.fillRect(464,y-16,290,22);}
+  text(c,'square '+t,470,y,on?TC[t]:'#555','14px ui-monospace,monospace');text(c,CODE[t]||'?',566,y,on?'#eee':'#555','14px ui-monospace,monospace');text(c,NAME[t]||'?',636,y,on?'#eee':'#555','14px ui-monospace,monospace');if(!used.includes(t))used.push(t);}
+ text(c,'JP 8259',636,42+14*23,'#777','14px ui-monospace,monospace');
+ $('#t').textContent='This block of the row uses tile set '+setAt(L1,x>>4,r)+' of the level. The program is run once for each of the 16 lines in the row, with new pixels in the registers each time.';}
+$('#x').oninput=$('#r').oninput=()=>{step=14;pl.pause();draw();};$('#u').onclick=()=>{ED.clear();draw();};
+$('#c').onclick=e=>{const b=e.currentTarget.getBoundingClientRect(),mx=(e.clientX-b.left)*760/b.width,my=(e.clientY-b.top)*372/b.height;if(mx<16||mx>448||my<30||my>=350)return;const x=+$('#x').value,n=(my-30)/32|0,px=(mx-16)/2+16,right=x&8?0x1d:0x1e,i=Math.floor((right*8-px)/16);
+ if(i<0||i>13)return;const cx=(x>>4)+14-i,r=(Y>>4)+n,v=cell(L1,cx,r);ED.set(cx+','+r,(v+1)%6);$('#r').value=n;step=14;pl.pause();draw();};
+let acc=0;const pl=player($('#p'),dt=>{acc+=dt;if(acc<350)return;acc=0;step=step>=14?0:step+1;draw();},false);draw();
+</script></html>

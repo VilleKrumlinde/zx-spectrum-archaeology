@@ -110,6 +110,18 @@ A full-colour landscape glides by while the screen is hardly ever cleaned: old d
 
 A stone tower that turns smoothly, made from 96 bytes of bricks. The game keeps the picture steady by making silence take as long as sound.
 
+### 18. [Enduro Racer](https://villekrumlinde.github.io/zx-spectrum-archaeology/enduro-racer/) (ZX Spectrum, 1987)
+
+[![A motorbike seen from behind on a green road that bends to the left, with two rival riders leaning over, large trees at the roadside and mountains under a cyan sky](enduro-racer/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/enduro-racer/)
+
+A motorbike race whose road is only two edges, whose hills come from one small table, and whose damaged tables are repaired by their position.
+
+### 19. [Ghouls 'n' Ghosts](https://villekrumlinde.github.io/zx-spectrum-archaeology/ghouls-n-ghosts/) (ZX Spectrum 128K, 1989)
+
+[![A knight in his underwear jumps beside a dead tree with a vulture on a branch, between ruined walls and a gravestone](ghouls-n-ghosts/img/play.png)](https://villekrumlinde.github.io/zx-spectrum-archaeology/ghouls-n-ghosts/)
+
+The level map is made of processor instructions. Before each update the game turns it into eleven short programs, and runs them to paint the whole scene.
+
 *More games to follow.*
 
 ## Viewing the reports
@@ -122,9 +134,9 @@ The reports are online at **[villekrumlinde.github.io/zx-spectrum-archaeology](h
 |---|---|
 | `index.html` | The list of games |
 | `style.css`, `nav.js` | Look and navigation, shared by every report |
-| `demo.js` | Drawing helpers for the demos of games 3 to 17 |
-| `tools/` | A scriptable Spectrum emulator, used for games 3 to 17. See [its README](tools/README.md) |
-| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/`, `uridium/`, `space-harrier/`, `batman/`, `zynaps/`, `nebulus/` | One report per game |
+| `demo.js` | Drawing helpers for the demos of games 3 to 19 |
+| `tools/` | A scriptable Spectrum emulator, used for games 3 to 19. See [its README](tools/README.md) |
+| `ghosts-n-goblins/`, `bubble-bobble/`, `head-over-heels/`, `fairlight-2/`, `flying-shark/`, `cobra/`, `commando/`, `green-beret/`, `mikie/`, `starquake/`, `starstrike-2/`, `terra-cresta/`, `uridium/`, `space-harrier/`, `batman/`, `zynaps/`, `nebulus/`, `enduro-racer/`, `ghouls-n-ghosts/` | One report per game |
 | `tools/` in each game's folder | The analysis scripts for that game. How to run them: [Ghosts 'n Goblins](ghosts-n-goblins/README.md#tools), [Bubble Bobble](bubble-bobble/METHOD.md), [the others](tools/README.md) |
 
 Plain HTML, CSS and JavaScript, with no build step.

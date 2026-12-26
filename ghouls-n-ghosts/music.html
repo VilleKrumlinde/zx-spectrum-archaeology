@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music written in a small language</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Music written in a small language</h1>
+<p class="lead">The sound chip in the 128K Spectrum has three voices. Tim Follin's title tune sounds like more, because each voice keeps changing its job.</p>
+<h2>One voice, two instruments</h2>
+<p>A new tick comes fifty times per second, and each voice can change its pitch and volume on every tick. The first voice of the title tune plays a bass note for 14 ticks and then a chord for 14 ticks.</p>
+<p>The bass note starts one octave too high for a single tick. You hear that as the snap of a plucked string. The chord is two notes, but a voice can only play one. So it switches between them every two ticks, and the ear joins them together.</p>
+<div class="lab"><b>The first four notes of the first voice</b>
+<canvas id="c" width="760" height="360" style="width:100%"></canvas>
+<div class="row"><button id="s">Play sound</button><label><input type="checkbox" id="a" checked> Octave snap</label><label><input type="checkbox" id="b" checked> Chord by switching</label><label><input type="checkbox" id="f" checked> Volume changes</label></div>
+<p class="cap" id="t"></p>
+<p class="cap">Pitch and volume for each tick, as recorded from the running game. The sound is an imitation of the chip, played twice. Turn the effects off to hear what they add.</p></div>
+<h2>The language</h2>
+<p>Each voice has its own program. A byte below 128 is a note, followed by its length in ticks. A byte from 128 up is a command. There are 19 of them.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Commands</th></tr>
+<tr><td>Structure</td><td>start and end of a loop, play a pattern, end of pattern, jump, end of tune</td></tr>
+<tr><td>Notes</td><td>move all notes up or down, exempt one note from that, same length for all notes, slightly out of tune, cut notes short (two commands)</td></tr>
+<tr><td>Movement</td><td>switch between two notes, slide to the next note, bend or vibrate the pitch</td></tr>
+<tr><td>Volume and tone</td><td>rise and fall of the volume, turn that on or off, a different sound for the first few ticks, write directly to the sound chip</td></tr></table></div>
+<p>A pattern can start another pattern. The bass above uses this: a pattern of eight notes contains calls to two tiny patterns, one with the settings for "bass" and one with the settings for "chord". They work as instruments, even though the language has no such thing.</p>
+<pre><code>84 32 DB       <i>; settings for the bass</i>
+15 0E          <i>; note 21, 14 ticks</i>
+84 3B DB       <i>; settings for the chord</i>
+8B 04 02 02    <i>; switch with the note 4 steps away, every 2 ticks</i>
+30 0E          <i>; note 48, 14 ticks</i>
+...
+85             <i>; end of the pattern</i></code></pre>
+<h2>How small is it?</h2>
+<div class="scroll"><table><tr><th>Tune</th><th>Length</th><th>Notes played</th><th>Bytes</th></tr>
+<tr><td>Title screen</td><td>2 min 28 s, then repeats</td><td>1,720</td><td>1,343</td></tr><tr><td>After the game is over</td><td>1 min 42 s</td><td>1,179</td><td>1,288</td></tr><tr><td>Four short ones</td><td>2 to 10 s</td><td>90</td><td>448</td></tr></table></div>
+<p>The title tune has more notes than bytes. All three voices reach the end after exactly 7,392 ticks, which is a good sign that I read the language correctly. As a further check I ran the real player for 2,476 ticks. All 547 notes it started came on the tick my decoder had predicted.</p>
+<h2>Sound effects are tunes too</h2>
+<p>The 21 sound effects are written in the same language. An effect simply takes over one, two or three voices. That is easy, because during play there is no music: only short jingles and effects. The player also runs at half speed then, 25 ticks per second, together with the rest of the game.</p>
+<footer>Player and data are in memory bank 3. Main entry <code>$C000</code>, start a tune <code>$C003</code>, start an effect <code>$C009</code>. Command tables <code>$C81A</code>, <code>$C965</code> and <code>$CAB0</code>: the code exists three times, once per voice. Notes <code>$D25B</code> to <code>$DE64</code>. Short tunes: 3 (game over), 1 (continue), 5 (ready), 4. Script: <code>tools/music.py</code>. The use of each tune was read from the code around the calls.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),BASS=[1804,2408],CH=[[379,301],[338,268]],BV=[10,10,10,9,9,9,9,8,8,8,8,7,7,7];
+function ticks(){const o=[],A=$('#a').checked,B=$('#b').checked,F=$('#f').checked;for(let k=0;k<2;k++){for(let i=0;i<14;i++)o.push([A&&!i?BASS[k]/2:BASS[k],F?BV[i]:10,0]);for(let i=0;i<14;i++)o.push([!B||!i||((i-1)>>1)&1?CH[k][0]:CH[k][1],F?Math.max(0,10-i):10,1]);}return o;}
+const hz=p=>1773400/16/p;
+function draw(){const o=ticks();c.fillStyle='#15171c';c.fillRect(0,0,760,360);text(c,'pitch',12,22,COL.dim,'13px system-ui,sans-serif');text(c,'volume',12,262,COL.dim,'13px system-ui,sans-serif');const Y=p=>230-Math.log2(hz(p)/40)*48;
+ o.forEach(([p,v,k],i)=>{const x=60+i*12;if(i%14===0){c.fillStyle='#2b2f3a';c.fillRect(x-1,16,1,330);text(c,k?'chord':'bass',x+6,30,k?COL.c:COL.y,'14px system-ui,sans-serif');}c.fillStyle=k?COL.c:COL.y;c.globalAlpha=v?1:.25;c.fillRect(x,Y(p)-4,11,8);c.globalAlpha=1;c.fillRect(x,340-v*7,11,v*7);});
+ text(c,'one block is one tick, 1/50 second',732,356,'#777','12px system-ui,sans-serif','right');
+ $('#t').textContent=($('#b').checked?'The two notes of each chord take turns. ':'Only one note of each chord is left. ')+($('#a').checked?'Each bass note starts an octave high.':'The bass starts directly on its note.');}
+let ac=null;$('#s').onclick=()=>{const K=window.AudioContext||window.webkitAudioContext;if(!K)return;ac=ac||new K();const os=ac.createOscillator(),g=ac.createGain();os.type='square';os.connect(g);g.connect(ac.destination);const o=ticks(),t0=ac.currentTime+.05;[...o,...o].forEach(([p,v],i)=>{os.frequency.setValueAtTime(hz(p),t0+i/50);g.gain.setValueAtTime(v?.25*Math.pow(10,-(15-v)*3/20):0,t0+i/50);});os.start(t0);os.stop(t0+o.length*2/50);};
+for(const i of['#a','#b','#f'])$(i).onchange=draw;draw();
+</script></html>

@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enduro Racer: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="time">Where the time goes</h2>
+<p>One update takes about 7.7 TV pictures, so there are between six and seven updates a second. The game does not wait for anything. These are the averages from 2,609 updates with random steering:</p>
+<div class="scroll"><table><tr><th>Work</th><th>Cycles</th><th>Share</th></tr>
+<tr><td>Trees, rocks and ramps</td><td>164,000</td><td>31%</td></tr><tr><td>Road edges</td><td>115,000</td><td>22%</td></tr><tr><td>Copy to the screen</td><td>83,000</td><td>16%</td></tr><tr><td>Hills</td><td>44,000</td><td>8%</td></tr><tr><td>Clean the hidden picture, copy the mountains into it</td><td>44,000</td><td>8%</td></tr><tr><td>Your bike</td><td>29,000</td><td>5%</td></tr><tr><td>Rivals, drawing and thinking</td><td>25,000</td><td>5%</td></tr><tr><td>Everything else</td><td>32,000</td><td>6%</td></tr></table></div>
+<h2 id="copy">A hidden picture in the same strange order</h2>
+<p>The game draws into a hidden copy of the lower part of the screen. The Spectrum stores its screen lines in an odd order, and the hidden picture uses the same order. That way the lower two thirds, 4,096 bytes, are one single block. Copying needs no addresses for each line, only a long row of copy instructions.</p>
+<p>The price is visible. The copy starts at any moment and takes a little over one TV picture. In my test exactly one TV picture per update showed a mixture of old and new, and because of the odd order it looks like a comb, not like a clean cut. <a href="../space-harrier/race.html">Space Harrier</a> avoids that by timing its start.</p>
+<p>The sky above line 64 is treated separately. Every drawing routine reports the highest line it touched. Only the lines from there down are copied. The game remembers the value from the last update too, so old treetops are wiped away.</p>
+<h2 id="engine">An engine that changes gear</h2>
+<p>In every second interrupt, 11 clicks are sent to the speaker. The pause between them gets shorter with speed. But first, the game takes away 60 if the speed is 60 or more, and 60 once more if at least 70 are left. The result, measured in the emulator:</p>
+<div class="scroll"><table><tr><th>Speed</th><th>10</th><th>30</th><th>59</th><th>60</th><th>90</th><th>129</th><th>130</th><th>160</th><th>199</th></tr><tr><td>Tone in Hz</td><td>758</td><td>854</td><td>1,047</td><td>717</td><td>854</td><td>1,135</td><td>758</td><td>912</td><td>1,240</td></tr></table></div>
+<p>When the bike is in the air, 9 is added to the speed: the wheel spins freely. To make it rough, each pause also gets a few random turns, read from the computer's ROM. My emulator has no ROM, so my numbers are for a constant value there. The real tone is higher and rougher.</p>
+<h2>Music for nobody</h2>
+<p>The tape was made for the 48K and the 128K model. A short tune player for the 128K's sound chip runs in the interrupt. In my snapshot it also runs in 48K mode, and sends notes to a chip that isn't there. One byte decides whether the speaker is used. I found no code that sets this byte, so the loader probably did.</p>
+<h2>A second of ten updates</h2>
+<p>The clock counts updates, not time. Ten updates are one second. At about 6.5 updates a second, the game's 60 seconds last around 90 real ones. When there is much to draw, time slows down as well, so a crowded road is not unfair. Reaching the next stage adds 50 seconds.</p>
+<h2>No friction</h2>
+<p>If you let go of the throttle, the bike keeps its speed for ever. You have to brake, or hit something, to slow down.</p>
+<h2>The view follows, up to a point</h2>
+<p>When you steer, the bike stays in the middle and the road moves. This works for 33 units to each side. Further out, the road stands still and the bike moves on the screen.</p>
+<h2>Mountains in three step sizes</h2>
+<p>The mountains turn when you ride through a bend. A turn by one dot is slow, because every byte must be shifted. So there are three routines, for 8, 4 and 1 dots. The way is split like money into coins: first the large steps, then the small ones. What leaves on one side comes back on the other, as in <a href="../space-harrier/notes.html">Space Harrier</a>.</p>
+<h2>Specks from the ROM</h2>
+<p>In stage 3 and stage 5 the ground has specks. Their places are read from the first 8 kilobytes of the ROM, which serve as random numbers. The reading position moves with your speed, so the specks come towards you. Without a ROM my emulator shows a regular line instead.</p>
+<h2>Stages with their own code</h2>
+<p>Each stage has ten bytes of settings: colours, and the addresses of three routines that are written into the main program. Stage 3 has no hills. When you jump there, its own routine flattens the whole ground instead. Stage 5 is a beach. It draws only one edge of the road and fills the area to the left of it.</p>
+<p>In stage 3, marks in the course also switch the road edges off for a while. That is loose ground. The bike sinks in by three dots, throws up dirt and slows down.</p>
+<h2>Two players in 56 bytes</h2>
+<p>Everything that belongs to a player, such as score, clock and place on the course, lies in one block of 56 bytes. To change players, the game swaps it with a second block.</p>
+<h2>The demo rides itself</h2>
+<p>If you don't touch a key in the menu, a demo starts. Its rider holds the throttle and steers towards the middle when he is 8 units away from it. That is all, and it works for a while.</p>
+<h2>An unused pattern</h2>
+<p>Seven bytes at <code>$600D</code> look like the end of a pattern that no part of the course reads.</p>
+<h2>Relatives</h2>
+<p>I compared the program with <a href="../space-harrier/index.html">Space Harrier</a> and <a href="../commando/index.html">Commando</a> and found no shared code. What they share are problems. Space Harrier and Enduro Racer both need depth without division, and both read it from tables. Space Harrier moves each object outwards step by step. Enduro Racer multiplies, once per object.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly, so the code was read from scratch. The game ran in a small emulator. For long rides I kept the clock full, and for the test of all five stages I also switched off crashes and jumps. Where I thought I understood a method, I rebuilt it and compared:</p>
+<ul><li>Heights of the ground: 1,950 pictures, all identical.</li><li>Lists of depths: 2,505, all identical.</li><li>Road edges: 45,280 lines in 566 pictures, 7 lines different.</li><li>Course: 2,270 objects, all identical.</li><li>Drawing order: 40 tests, all identical.</li></ul>
+<h2 id="limits">Limits and open questions</h2>
+<ul><li>My emulator ignores the slowdown from shared video memory in these measurements. With an approximation of it, an update took about two percent longer.</li>
+<li>In a bend that goes on for several pieces, the game's table stops a few units short of its final shape, depending on your speed. The demos use the ideal table.</li>
+<li>I did not find out why 7 lines of the road differ.</li>
+<li>The jumps were measured on one ramp only. The height depends on where the ground is at that moment.</li>
+<li>I read the special routines of stages 3 and 5, but did not rebuild them.</li>
+<li>The names of the programmers come from other sites. The program itself names only the companies.</li></ul>
+<footer>Main loop <code>$A5FE</code>. Copy <code>$98F5</code>, cleaning <code>$9E7B</code>, mountains <code>$99F0</code>, specks <code>$A301</code>, engine <code>$6851</code>, tune player <code>$6588</code>, player swap <code>$87BD</code>, stage settings <code>$A187</code>, steering of the demo <code>$AD70</code>. Scripts to repeat the checks are in the <code>tools</code> folder. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary.</footer>
+</main>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>An endless tower from a small map</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>An endless tower from a small map</h1>
+<p class="lead">In level three, Arthur stands on a platform that carries him up the outside of a tower. The ride is almost three times as tall as the map it takes place in.</p>
+<h2>Moving the world instead</h2>
+<p>The map is 384 pixels high, and the screen shows 160 of them. That leaves room to climb 224 pixels. The ride is five times that.</p>
+<p>The top ten rows of tiles in this part are an exact copy of the bottom ten. So a camera at the top sees the same as a camera at the bottom. When the camera reaches position 0, the game sets it to 224 and adds 224 to the height of every object. Everything on screen keeps its place. The next update draws the same picture from another part of the map.</p>
+<div class="lab"><b>The ride, seen from outside and inside</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Speed <input type="range" id="v" min="1" max="8" value="3"></label><label>Climbed <input type="range" id="h" min="0" max="1119" value="150"></label></div>
+<p class="cap" id="t"></p>
+<p class="cap">The real map of level three. Speed 1 is close to the game's own. Arthur is drawn in a fixed place, as on his platform. The enemies of this part are left out.</p></div>
+<h2>Getting off</h2>
+<p>A loop needs a way out. A small counter keeps track of the jumps. The first three go straight down. The fourth also moves everything 400 pixels to the right, to a second copy of the wall. That copy starts out the same, but further up it ends in a rooftop. After it, the camera stops at the top and the ride is over.</p>
+<pre><code>C265  LD A,00        <i>; the counter is inside the instruction</i>
+C267  INC A
+C268  AND 03         <i>; every fourth time ...</i>
+C26A  LD (C266),A
+C26D  LD DE,0000
+C270  LD BC,00E0     <i>; 224 pixels down</i>
+C273  JR NZ,C284
+C275  LD DE,0190     <i>; ... also 400 to the right</i>
+C278  LD HL,(802C)
+C27B  ADD HL,DE      <i>; move the camera,</i>
+C27C  LD (802C),HL   <i>; then all 16 objects</i></code></pre>
+<p>I compared the pictures the game would draw before and after each kind of jump. All 150 squares that can be on screen are the same, in both cases. In a test run the jumps came exactly 448 TV frames apart, with the last one going from x position 130 to 530.</p>
+<h2>The same trick, downwards</h2>
+<p>Level four uses it for a deep fall through a cave. Each time Arthur falls below a certain line, the camera and the objects move up, usually by 176 pixels. Two of the jumps also switch to another part of the map. A counter with five steps decides which.</p>
+<h2>Why it works so well here</h2>
+<p>The whole playfield is painted again in every update, straight from the map. The painter doesn't care where the camera was before. In a game that shifts the old picture, or keeps a copy of it, such a jump would cost a complete redraw.</p>
+<footer>Tower ride: <code>$C23F</code> to <code>$C2AE</code> in the code of level three. Cave: <code>$C244</code> in the code of level four. Camera position at <code>$802C</code> and <code>$802E</code>, objects from <code>$E500</code>. I watched the level four jumps in a run where Arthur kept falling, so I have not seen that part played as intended.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),M=document.createElement('canvas');M.width=384;M.height=192;{const m=M.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,384,192);m.fillStyle='#a8508f';for(let r=0;r<24;r++)for(let x=0;x<48;x++){const t=cellAt(L3,x,r);if(t)for(let l=0;l<16;l+=2){const v=tileLine(L3,setAt(L3,x,r),0,t,l);for(let b=0;b<16;b+=2)if(v>>(15-b)&1)m.fillRect(x*8+b/2,r*8+l/2,1,1);}}}
+let h=150,fl=0;
+function draw(){const k=Math.floor(h/224),y=224-h%224,cam=k===4?528:128;c.fillStyle='#15171c';c.fillRect(0,0,760,330);text(c,'The map, and the camera in it',16,22,COL.dim);text(c,'What you see',440,22,COL.dim);
+ c.drawImage(M,16,34);c.strokeStyle=fl>0?COL.r:COL.y;c.lineWidth=2;c.strokeRect(16+(cam+8)/2,34+y/2,108,80);if(fl>0)text(c,'jump!',16+(cam+8)/2+54,34+y/2-6,COL.r,'bold 15px system-ui,sans-serif','center');
+ text(c,'first part of the tower',90,248,'#888','13px system-ui,sans-serif');text(c,'the way out',290,248,'#888','13px system-ui,sans-serif');
+ c.fillStyle='#000';c.fillRect(440,34,302,224);c.fillStyle='#d67bc4';paint(L3,cam,y,(i,ln,v,px)=>run16(c,v,px,ln,440,34,1.4));
+ c.fillStyle='#fff';for(let l=0;l<28;l++)for(let b=0;b<16;b++)if(ARTHUR[l*2+(b>>3)]>>(7-(b&7))&1)c.fillRect(440+(70+b)*1.4,34+(70+l)*1.4,1.4,1.4);
+ text(c,'climbed '+h+' of 1,120 pixels, jumps so far: '+k,440,284,'#ccc');
+ $('#t').textContent='Camera in the map: x '+cam+', y '+y+'. '+(k===4?'This is the last stretch.':'Next jump in '+y+' pixels'+(k===3?', and it goes to the other tower.':'.'));}
+let acc=0;const pl=player($('#p'),dt=>{acc+=dt*.025*$('#v').value;const n=Math.floor(acc);if(!n)return;acc-=n;const k=Math.floor(h/224);h=(h+n)%1120;fl=Math.floor(h/224)!==k?20:fl-1;$('#h').value=h;draw();});
+$('#h').oninput=()=>{pl.pause();h=+$('#h').value;fl=0;draw();};draw();
+</script></html>

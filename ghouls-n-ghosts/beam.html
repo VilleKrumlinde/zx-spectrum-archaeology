@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A useful delay, and a sort without comparing</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A useful delay, and a sort without comparing</h1>
+<p class="lead">The game paints straight onto the visible screen. The TV reads that screen fifty times per second. The two must never meet.</p>
+<h2>Two sweeps per update</h2>
+<p>A TV picture is drawn line by line, from top to bottom, by a beam. If the beam passes the spot where the game is painting, the top of the picture shows the new scene and the bottom the old one. The image looks torn.</p>
+<p>Painting the playfield takes about 53,000 to 57,000 processor cycles. The beam crosses the same 160 lines in 36,480, so it is faster than the painter. The solution is to start painting just after the beam. It pulls away and shows a complete old picture. When it comes around again, the new picture is complete.</p>
+<h2>Where the delay comes from</h2>
+<p>On this machine the beam needs 14,364 cycles to get from the start of a TV frame to the first line of the picture. The game starts its work at the start of the frame, when it gets a signal called an interrupt. The first job is to write the <a href="map.html">row programs</a>. That took 14,409 to 16,899 cycles in my measurements. So painting begins right behind the beam, without a waiting loop.</p>
+<p>Whether this was planned or lucky I can't tell from the code. But moving the start by a few thousand cycles in either direction does show.</p>
+<div class="lab"><b>Move the start of painting</b>
+<canvas id="c" width="760" height="560" style="width:100%"></canvas>
+<div class="row"><label>Start <input type="range" id="d" min="-14" max="28" value="0"></label><label><input type="checkbox" id="o" checked> Sprites sorted top to bottom</label><button id="z">As in the game</button></div>
+<p class="cap" id="t"></p>
+<p class="cap">A model with average speeds, and five equal sprites. The old and the new picture are 16 pixels apart to make the seam easy to see. In the game the distance is a few pixels.</p></div>
+<h2>Testing it in the game</h2>
+<p>I added or removed cycles just before painting, ran 349 updates, and counted every byte that the beam would have picked up half finished.</p>
+<div class="scroll"><table><tr><th>Start of painting</th><th>Level 4, wrong bytes</th><th>Level 2, wrong bytes</th></tr>
+<tr><td>14,000 cycles earlier</td><td>543,847</td><td>159,936</td></tr><tr><td>7,000 earlier</td><td>250,926</td><td>18,484</td></tr><tr><td>3,000 earlier</td><td>82,383</td><td>999</td></tr><tr><td>1,000 earlier</td><td>128</td><td>0</td></tr><tr><td><b>as in the game</b></td><td><b>0</b></td><td><b>45</b></td></tr><tr><td>3,000 later</td><td>0</td><td>601</td></tr><tr><td>7,000 later</td><td>98</td><td>4,372</td></tr><tr><td>14,000 later</td><td>6,461</td><td>11,710</td></tr></table></div>
+<p>The game sits close to the best point. An early start tears the scenery. A late start leaves the sprites unfinished when the beam comes back.</p>
+<p>The same page of the story exists in <a href="../ghosts-n-goblins/beam.html">Ghosts 'n Goblins</a>. That game waits in a loop, and works out how long from its own cost estimates.</p>
+<h2 id="sort">Sorting without comparing</h2>
+<p>Sprites come last, so they have the least time. It helps to draw the top ones first, because the beam gets there first. That calls for sorting, and sorting normally means comparing many pairs.</p>
+<p>The game uses 18 numbered slots instead. It divides a sprite's height on the screen by eight and puts the sprite in the slot with that number. If the slot is taken, it tries the next. After one pass over the 16 objects the slots are in order, or almost.</p>
+<div class="lab"><b>Drop the sprites into slots</b>
+<canvas id="c2" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="s1">Place next sprite</button><button id="s2">New scene</button><span id="t2"></span></div>
+<p class="cap">Invented positions, the game's rule. A sprite whose slot was taken moves down (marked in red), and that is how a small mistake in the order can appear.</p></div>
+<p>The order is not perfect, but it does not need to be. I replaced it with two others and counted wrong bytes again, over the first halves of all five levels.</p>
+<div class="scroll"><table><tr><th>Drawing order</th><th>Wrong bytes in 5 &times; 349 updates</th></tr><tr><td>The game's slots</td><td>45</td></tr><tr><td>The slots, bottom to top</td><td>938</td></tr><tr><td>No sorting at all</td><td>1,213</td></tr></table></div>
+<footer>Interrupt job <code>$8A9C</code>, row programs <code>$829B</code>, painter <code>$8204</code>, sorting <code>$ABAF</code>, slots <code>$80D6</code>, sprites <code>$A17D</code>. Timing without the 128K's memory contention, the small delays when the video chip and the processor want the same memory. With an approximation of it, level 2 had 647 wrong bytes and the other levels none. Script for the stage times: <code>tools/timing.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=141816,X=t=>50+t*690/N,YY=l=>30+l*1.1;const SP=[[40,6],[150,36],[90,66],[170,96],[60,126]];
+function draw(){const d=+$('#d').value*1000,srt=$('#o').checked;c.fillStyle='#15171c';c.fillRect(0,0,760,560);
+ text(c,'line on screen, top',50,20,COL.dim,'13px system-ui,sans-serif');text(c,'time, two TV frames',740,232,COL.dim,'13px system-ui,sans-serif','right');c.strokeStyle='#444';c.lineWidth=1;c.strokeRect(50,30,690,176);
+ const beam=k=>l=>14364+k*70908+228*l,p=l=>15500+d+331*l,ln=(f,col,w,a=0,b=160)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(X(f(a)),YY(a));c.lineTo(X(f(b)),YY(b));c.stroke();};
+ c.save();c.beginPath();c.rect(50,30,690,176);c.clip();ln(beam(0),COL.c,3);ln(beam(1),COL.c,3);ln(p,COL.y,3);
+ const st=SP.map((q,i)=>[72500+d+5000*((srt?i:4-i)+1),q]);for(const[t,q]of st){c.fillStyle=COL.g;c.fillRect(X(t-5000),YY(q[1]),X(5000)-X(0),28*1.1);}c.restore();
+ let lx=50;for(const[s,col]of[['TV beam',COL.c],['painting',COL.y],['sprites',COL.g]]){c.fillStyle=col;c.fillRect(lx,222,14,10);text(c,s,lx+20,232,'#ccc','13px system-ui,sans-serif');lx+=100;}
+ let torn=0,lost=0;for(const k of[0,1]){const ox=30+k*370,oy=280;text(c,k?'Second sweep: should be all new':'First sweep: should be all old',ox,268,COL.dim);c.fillStyle='#000';c.fillRect(ox,oy,324,240);
+  const nw=l=>p(l)<beam(k)(l);c.save();c.beginPath();c.rect(ox,oy,324,240);c.clip();for(const isNew of[false,true]){c.fillStyle=isNew?COL.y:'#9aa';paint(L1,640+(isNew?16:0),224,(i,ln,v,px)=>{if(nw(ln)===isNew)run16(c,v,px,ln,ox,oy,1.5);});}
+  for(let l=0;l<160;l++)if(nw(l)!==!!k)torn++;
+  if(k)for(const[t,q]of st)for(let l=0;l<28;l++){const y=q[1]+l;if(t<beam(1)(y)){c.fillStyle=COL.g;for(let b=0;b<16;b++)if(ARTHUR[l*2+(b>>3)]>>(7-(b&7))&1)c.fillRect(ox+(q[0]+b)*1.5,oy+y*1.5,1.5,1.5);}else lost++;}
+  c.restore();}
+ text(c,'grey: old picture, yellow: new picture, green: sprites',30,545,COL.dim,'13px system-ui,sans-serif');
+ $('#t').textContent=(d?Math.abs(d).toLocaleString('en')+' cycles '+(d<0?'earlier':'later')+' than the game. ':'The game\'s own start. ')+(torn?torn+' scenery lines are torn. ':'No torn scenery. ')+(lost?lost+' sprite lines are missing in the second sweep.':'All sprites are in time.');}
+$('#d').oninput=$('#o').onchange=draw;$('#z').onclick=()=>{$('#d').value=0;$('#o').checked=true;draw();};draw();
+const c2=$('#c2').getContext('2d');let ob=[],slots=[],nx=0,moved=[];
+function scene(first){const y=first?[104,40,104,16,72,104,120,48,88,8]:Array.from({length:10},()=>Math.floor(Math.random()*17)*8);ob=y.map((v,i)=>({x:20+i*38,y:v}));slots=Array(18).fill(-1);moved=[];nx=0;draw2();}
+function place(){if(nx>=ob.length)return;let s=ob[nx].y>>3,m=0;while(slots[s]>=0){s=s>=17?0:s+1;m++;}slots[s]=nx;moved[nx]=m;nx++;draw2();}
+function draw2(){c2.fillStyle='#15171c';c2.fillRect(0,0,760,380);text(c2,'Sprites on the screen',20,22,COL.dim);text(c2,'Slots, drawn from the top',500,22,COL.dim);c2.strokeStyle='#2b2f3a';for(let i=0;i<=18;i++){c2.beginPath();c2.moveTo(20,36+i*18);c2.lineTo(430,36+i*18);c2.stroke();}
+ ob.forEach((o,i)=>{c2.fillStyle=i<nx?'#555':i===nx?COL.y:'#9aa';c2.fillRect(20+i*41,36+o.y*18/8,30,34);text(c2,i+1,35+i*41,58+o.y*18/8,'#111','bold 15px system-ui,sans-serif','center');});
+ slots.forEach((v,i)=>{const y=36+i*18;text(c2,i,488,y+14,'#777','13px system-ui,sans-serif','right');c2.strokeStyle='#444';c2.strokeRect(500,y,120,18);if(v>=0){c2.fillStyle=moved[v]?COL.r:COL.g;c2.fillRect(501,y+1,118,16);text(c2,'sprite '+(v+1),560,y+14,'#111','13px system-ui,sans-serif','center');}});
+ $('#t2').textContent=nx?nx+' of '+ob.length+' placed, '+moved.reduce((a,b)=>a+b,0)+' extra steps':'Yellow is next.';}
+$('#s1').onclick=place;$('#s2').onclick=()=>scene(false);scene(true);
+</script></html>

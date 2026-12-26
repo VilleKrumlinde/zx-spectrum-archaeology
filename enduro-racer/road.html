@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A road that is only two edges</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/road.js"></script>
+<main>
+<h1>A road that is only two edges</h1>
+<p class="lead">Every screen line below the horizon shows one distance. Once you know that distance, the rest of the line comes from tables.</p>
+<h2>Each line asks how far</h2>
+<p>The game measures distance in 128 steps, from your wheels to the horizon. For each screen line it first makes a list with one number: the <b>depth</b> that this line shows. Lines near the horizon jump over several depths. Lines near you share one.</p>
+<p>Three more tables hold one number for each depth: how big things look there, half the width of the road, and how far the bend has moved the road to the side. One multiplication gives the middle of the road. Take away the half width and you have the left edge. Add it twice and you have the right one.</p>
+<div class="lab"><b>The road, made with the game's own tables</b>
+<canvas id="c" width="768" height="264" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Bend <input type="range" id="b" min="0" max="3" value="2"></label><label><input type="checkbox" id="m"> Mirrored (left bend)</label></div>
+<div class="row"><label>Distance to the bend <input type="range" id="d" min="0" max="128" value="40"></label></div>
+<div class="row"><label>Steer <input type="range" id="x" min="-33" max="33" value="0"></label></div>
+<div class="row"><label>Look at one line <input type="range" id="l" min="0" max="70" value="30"></label></div>
+<p class="cap" id="t"></p></div>
+<h2>Movement without drawing movement</h2>
+<p>On a straight road the edges never move, however fast you ride. What moves are the dark and light <b>stripes</b> on them. There are two sets of edge pictures, one dark and one light. Each depth picks one of them by a single bit of "depth plus distance travelled". So a stripe is four units long, and it comes towards you by itself.</p>
+<p>The edge pictures exist in 15 widths, and each one in 8 positions within a byte. No shifting is needed. Nearly every line is just two pictures of three bytes. The two sets take 720 bytes.</p>
+<h2>Between two depths</h2>
+<p>Near the bike, several lines share a depth. Drawing them all at the same place would make stairs. So the game divides the difference to the next depth by the number of lines, and moves each line a little. It is the only division in the drawing of the road.</p>
+<h2 id="mirror">A left bend is one changed instruction</h2>
+<p>The tables hold three strengths of bend, all to the right. After the multiplication there is a number to add to the middle of the screen. The sum always decides between two cases, "to the right" and "to the left", because you can also stand beside the road. The decision is one instruction:</p>
+<pre><code>93B6  DEC C
+93B7  <b>JR NZ</b>,93BB     <i>; $20 = right bend, $28 (JR Z) = left bend</i>
+93B9  NEG            <i>; to the other side</i>
+93BB  ADD A,$80      <i>; from the middle of the screen</i></code></pre>
+<p>When the course asks for a left bend, the game writes the opposite jump into its program. The same calculation is made in eight places: for the road, for the plants, for the rivals and so on. All eight are changed together. Your steering is turned round as well, by changing additions into subtractions.</p>
+<p>This means that a left and a right bend can never be on screen together. The course respects that. Between two opposite bends there is always a straight piece.</p>
+<h2>What about a full road?</h2>
+<p>Drawing only the edges is not free. In my measurements it takes about 115,000 processor cycles per picture, more than one and a half TV pictures. <a href="../space-harrier/floor.html">Space Harrier</a> repaints its whole floor, but its floor never bends and never has hills.</p>
+<footer>List of depths <code>$5B00</code>, made at <code>$9DF1</code>. Bend <code>$5B80</code>, sizes <code>$7F00</code>, half widths <code>$7F80</code>, edge pictures <code>$7880</code> and <code>$7A80</code>. Road painter <code>$931E</code>, interpolation <code>$9446</code>, mirror switch <code>$AFE0</code>. I rebuilt the edges from the tables in 566 pictures, half of them mirrored. Of 45,280 lines, 45,273 were identical to the game's. The demo computes the bend a little more smoothly than the game, see the <a href="notes.html#limits">limits</a>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let tr=0;
+function draw(){const b=+$('#b').value,m=$('#m').checked,x=+$('#x').value,d=+$('#d').value,H=hills(0,0,128),be=bends(0,b,Math.max(1,d)),[y0,L]=lineList(H),e=roadEdges(H,be,x,m,tr);
+ c.fillStyle='#2c5f7c';c.fillRect(0,0,768,264);c.fillStyle='#17632f';c.fillRect(0,24,768,240);
+ for(const[y,l,r,g,k]of e){drawEdge(c,y,l,g,k,3,104,'#000');drawEdge(c,y,r,g,k,3,104,'#000');}
+ const i=Math.min(+$('#l').value,L.length-1),z=L[i],y=y0+i,q=e.find(v=>v[0]===y);c.fillStyle='rgba(255,212,59,.35)';c.fillRect(0,(y-104)*3,768,3);
+ if(q){const mid=(q[1]+q[2])/2;c.fillStyle=COL.y;c.fillRect(mid*3-3,(y-104)*3-6,6,12);}
+ const n=L.filter(v=>v===z).length;
+ $('#t').textContent=`Screen line ${y} shows depth ${z}${n>1?', like '+(n-1)+' other line'+(n>2?'s':''):''}. Size there: ${T.size[z]}. The bend moves it by ${be[z]}, half the road is ${T.half[z]} dots wide. ${q?'Left edge at '+q[1]+', right edge at '+q[2]+'.':'The road is out of reach here, so nothing is drawn.'}`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<130)return;t=0;tr=(tr+3)&255;const d=+$('#d').value;$('#d').value=d<=1?128:Math.max(1,d-3);draw();});
+for(const i of['#b','#m','#x','#l'])$(i).oninput=draw;$('#d').oninput=()=>{pl.pause();draw();};$('#m').onchange=draw;draw();
+</script></html>

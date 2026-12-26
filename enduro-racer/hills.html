@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hills with a harmless mistake</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/road.js"></script>
+<main>
+<h1>Hills with a harmless mistake</h1>
+<p class="lead">Two small tables make the hills. One simple walk decides which ground each screen line shows. It picks the wrong one now and then, and gets away with it.</p>
+<h2>A hill is a squeeze</h2>
+<p>On flat ground, a table says how far below the horizon each of the 128 depths appears. For a hill the game multiplies those numbers by a second table, the <b>profile</b>. At both ends of the profile the factor is 1. In the middle it is 0.41, so the ground there rises towards the horizon.</p>
+<p>The same profile serves for three kinds of hill. Read normally, a hill is as long as one piece of road. Read every second number, and two short bumps fit in the same place. Use each number twice, and the hill stretches over two pieces.</p>
+<h2>The walk from the horizon</h2>
+<p>Now the game has a screen height for every depth. It starts at the horizon and walks towards the bike. If a depth is lower on the screen than anything so far, it gets the lines in between. If not, it is skipped. Every line gets exactly one depth, and no line is left empty.</p>
+<p>But look at what is skipped. Behind a crest there may be a valley that is lower on the screen. The walk meets the valley first and gives it the lines. The crest comes later, is higher, and gets nothing. In reality the crest would hide the valley. To be right, the walk would have to start at the bike.</p>
+<div class="lab"><b>The side view and the road</b>
+<canvas id="c" width="768" height="520" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Ride <input type="range" id="d" min="0" max="383" value="150"></label></div>
+<div class="row"><label>Hill <select id="k"><option value="2">two bumps</option><option value="1">normal</option><option value="3">long</option></select></label><label><input type="checkbox" id="h"> Walk the right way, from the bike</label></div>
+<p class="cap" id="t"></p></div>
+<p>In the upper half, every dot is one depth, near on the left and far on the right. Yellow dots get lines, grey ones do not. A red mark on the left of the road shows a line where the two walks disagree by more than three depths. Try the two bumps.</p>
+<h2>How wrong is it?</h2>
+<p>I followed the hills of the whole course and compared the two walks. In about a third of the pictures with a hill, at least one line shows ground that should be hidden. But over the whole course that is less than 2 percent of the lines (at worst 10 in one picture), and they lie in the upper part of the ground. There the road is a few dots wide, and the colour of the ground is the same everywhere.</p>
+<h2>Up and down for free</h2>
+<p>The bike stands on the nearest depth, so it goes up and down with the ground without any extra code.</p>
+<p>Each line is drawn once. Nothing has to be drawn and then covered.</p>
+<h2>Trees behind the hill</h2>
+<p>Trees and rocks don't use the list. They ask for the height of their depth and are drawn there, even if a crest should hide them. In a <a href="ink.html">world of black ink</a> you hardly notice that a trunk is visible through the hill.</p>
+<p>On my test ride, 1,475 of 1,950 pictures from four stages had a hill in view or coming up. The third stage has none. The shapes were calculated afresh each time, which takes about 44,000 cycles.</p>
+<footer>Flat ground <code>$7800</code>, profile <code>$7A00</code>, result <code>$5C00</code>. Hill shapes <code>$9CB7</code> to <code>$9DDC</code>, list of depths <code>$9DF1</code>. I rebuilt 1,950 sets of heights and 2,505 lists. All were identical to the game's. The comparison with the right walk covers 2,816 calculated pictures, one for every fourth unit of the course with a hill in view or next. "Two bumps" is used only in the last stage.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');
+// the right way: from the bike to the horizon, a line belongs to the nearest ground that reaches it
+function nearList(H){const m={};let c=H[1];for(let z=2;z<128;z++)if(H[z]<c){for(let y=H[z];y<c;y++)m[y]=z-1;c=H[z];}return m;}
+function draw(){const k=+$('#k').value,d=+$('#d').value,right=$('#h').checked,seq=k===3?[0,3,3,0]:[0,k,k,0],i=d>>7,left=128-(d&127),H=hills(seq[i],seq[i+1]||0,left),[y0,L]=lineList(H),N=nearList(H),R=L.map((z,j)=>N[y0+1+j]??z),use=right?R:L,seen=new Set(use);
+ c.fillStyle='#15171c';c.fillRect(0,0,768,520);text(c,'near',8,250,COL.dim,'13px system-ui,sans-serif');text(c,'far',736,250,COL.dim,'13px system-ui,sans-serif');
+ for(let z=0;z<128;z++){c.fillStyle=seen.has(z)?COL.y:'#667';c.fillRect(8+z*5.9,20+(H[z]-114)*4.6,5,5);}
+ c.save();c.translate(0,268);c.beginPath();c.rect(0,0,768,252);c.clip();c.fillStyle='#2c5f7c';c.fillRect(0,0,768,12);c.fillStyle='#17632f';c.fillRect(0,12,768,240);
+ let off=0;use.forEach((z,j)=>{const y=y0+j,g=(z+d)&4?T.edgeA:T.edgeB,q=3*(Math.min(T.size[z]>>1,112)&248),h=T.half[z];drawEdge(c,y,128-h,g,q,3,108,'#000');drawEdge(c,y,128+h,g,q,3,108,'#000');if(Math.abs(L[j]-R[j])>3){off++;c.fillStyle=COL.r;c.fillRect(0,(y-108)*3,24,3);}});
+ ink(c,PIC.bike[0],116,H[0]+1,3,108,'#000');c.restore();
+ $('#t').textContent=`${L.length} screen lines of ground. ${off?'On '+off+' of them the game shows ground that a crest should hide.':'Both walks agree here.'} ${right?'Shown: the right way.':'Shown: the way of the game.'}`;}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<130)return;t=0;$('#d').value=(+$('#d').value+5)%384;draw();});
+$('#d').oninput=()=>{pl.pause();draw();};$('#k').onchange=$('#h').onchange=draw;draw();
+</script></html>

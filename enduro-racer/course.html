@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Five stages in 1,428 bytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/road.js"></script>
+<main>
+<h1>Five stages in 1,428 bytes</h1>
+<p class="lead">The race is 17,920 units long and has 2,270 plants, rocks and ramps. Written out, the objects alone would take 4,540 bytes. The game uses 1,288 for them, and 140 for the shape of the road.</p>
+<div class="lab"><b>The decoded course</b>
+<canvas id="c" width="768" height="540" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="d" min="0" max="17900" step="1" value="0"></label></div>
+<div class="row"><label>Stage <select id="s"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label></div>
+<p class="cap" id="t"></p>
+<p class="cap" id="u"></p></div>
+<p>The demo reads the same bytes as the game. The large tree and the rocks are shown with their real pictures. The other objects are plain boxes of the right size. The strip at the bottom is the whole race: bends to the right above the line, bends to the left below it, hills in green.</p>
+<h2>One byte for a piece of road</h2>
+<p>The road is built from pieces of 128 units. That is exactly as far as you can see. So the game never needs to know more than two pieces: the one you are on, and the next. Each piece is one byte:</p>
+<div class="scroll"><table><tr><th>Bits</th><th>Meaning</th></tr><tr><td>2</td><td>strength of the bend, 0 to 3</td></tr><tr><td>2</td><td>shape of the hill, 0 to 3</td></tr><tr><td>1</td><td>left or right</td></tr><tr><td>1</td><td>the stage ends here</td></tr><tr><td>2</td><td>length, but every piece in the race has the same</td></tr></table></div>
+<p>When a bend comes closer, its table of 128 shifts slides in from the horizon. When you leave it, the table is straightened from the far end. The game continues with the slope it finds at the end of the bend.</p>
+<h2>Patterns without an end</h2>
+<p>An object takes two bytes. The first holds its kind and the distance from the one before. The second is its place to the left or right of the road.</p>
+<p>Most of the course is not a list of objects, but a list of <b>patterns</b>. This is a complete one, two objects and a jump:</p>
+<pre><code>60BA  7A C8      <i>; tree, 20 units further on, 56 to the left</i>
+60BC  70 3A      <i>; tree, at the same place, 58 to the right</i>
+60BE  C0 FA      <i>; back to the start</i></code></pre>
+<p>The course itself looks like this:</p>
+<pre><code>60D2  B2               <i>; "local plant" is now the tall conifer</i>
+60D3  E0 60BA 0180     <i>; use the pattern at $60BA for 384 units</i>
+60D8  E0 5F5F 00C0     <i>; then the one at $5F5F for 192 units</i></code></pre>
+<p>The pattern ends with a jump back to its own start, so it would run forever. The reader counts the distance and pulls out when time is up. A pattern may call another one. The same few bytes give a short row of trees or a long avenue.</p>
+<h2>A joker among the plants</h2>
+<p>Many patterns contain kind number 10, which doesn't exist. It means "the local plant". One byte at the start of each stage says what that is. So the same pattern can be a row of conifers in one stage, and of palms in another.</p>
+<h2>Two readers, one list</h2>
+<p>The list is needed twice in each update. One reader stands at your wheels and moves on when you pass an object. A second one starts there and runs ahead to the horizon, to draw everything in between. The second reader works on a copy of the counters, 13 bytes, and the copy is thrown away. Nothing ever has to be stored about the objects on screen.</p>
+<p><a href="../commando/map.html">Commando</a> has a map that works like a timetable, too. It needs 1,689 bytes for its route.</p>
+<footer>Road pieces <code>$5E80</code>, 32 + 23 + 26 + 27 + 32. Patterns from <code>$5F10</code>, course from <code>$60D0</code>. Reader <code>$ABA1</code>, passing <code>$AF2E</code>, drawing <code>$A6D9</code>. I rode through all five stages in the emulator and compared the reader's position at each object with my decoder: 2,270 of 2,270 were the same. The demo leaves out the rivals, and the sea in stage 5.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),B=0x5F10,M=a=>T.course[a-B],KIND=['ramp','rock','conifer','palm','grass','bare tree','stones','tree'],BOX=[[200,26],[0,0],[36,107],[44,101],[58,29],[20,96],[46,65],[0,0]],BC=['#c98b3a','','#0d3b1c','#14532d','#3b6b1f','#5b4a2a','#666a73',''],
+ SKY='#2c5f7c',GR=['#17632f','#17632f','#23707c','#8a7a1a','#8a7a1a'];
+const OBJ=[];(()=>{let p=0x60D0,k=[],wild=0,pos=(M(p)&15)*2;const put=()=>{const t=M(p)>>4,x=M(p+1);OBJ.push([pos,t===10?wild:t,x>127?x-256:x,p,k.length?k[0][3]:p,t===10]);};put();
+ while(pos<18100&&p<0x6428){p+=2;for(let n=0;n<999;n++){if(p>=0x642A){pos=1e9;break;}const b=M(p),o=b>>4;if(o===15)p++;else if(o===14){k.push([p+5,M(p+3)|M(p+4)<<8,0,p]);p=M(p+1)|M(p+2)<<8;}else if(o===13)p=k.pop()[0];else if(o===12){const q=M(p+1);p+=2+(q>127?q-256:q);}else if(o===11){wild=b&15;p++;}
+  else{const g=(b&15)*2;let end=false;for(let i=k.length-1;i>=0;i--){k[i][2]+=g;if(k[i][2]>=k[i][1]){p=k[i][0];k.length=i;end=true;break;}}if(end)continue;pos+=g;put();break;}}}})();
+const ST=[0];T.shape.forEach((b,i)=>{if(b&32&&i<139)ST.push(i+1);});
+function draw(){const d=+$('#d').value,i=d>>7,left=128-(d&127),a=T.shape[i],n=T.shape[Math.min(139,i+1)],st=ST.filter(v=>v<=i).length-1,H=hills(a>>2&3,n>>2&3,left),mir=!!((a&3?a:n)&16),be=bends(a&3,n&3,left);
+ c.fillStyle=SKY;c.fillRect(0,0,768,432);c.fillStyle=GR[st];c.fillRect(0,(112-48)*3,768,240);c.save();c.beginPath();c.rect(0,0,768,432);c.clip();
+ for(const[y,l,r,g,k]of roadEdges(H,be,0,mir,d&255)){drawEdge(c,y,l,g,k,3,48,'#000');drawEdge(c,y,r,g,k,3,48,'#000');}
+ let near=null,cnt=0;const vis=OBJ.filter(o=>o[0]>d&&o[0]<d+127).reverse();
+ for(const o of vis){const z=o[0]-d,x=column(z,mir?-o[2]:o[2],be,mir);if(x===null)continue;const y=H[z]+1;cnt++;near=o;
+  if(o[1]===7||o[1]===1){const p=pick(o[1]===7?'oak':'rock',z);if(p)ink(c,p,x-p[1],y,3,48,'#000');}
+  else{const f=T.size[z]/200,[w,h]=BOX[o[1]];c.fillStyle=BC[o[1]];c.fillRect((x-w*f/2)*3,(y-h*f-48)*3,w*f*3,h*f*3);}}
+ const p=PIC.bike[0];ink(c,p,116,H[0]+1,3,48,'#000');c.restore();
+ c.fillStyle='#15171c';c.fillRect(0,432,768,108);const w=768/140;T.shape.forEach((b,j)=>{const s=(b&3)*9,hh=(b>>2&3)?6:0;if(hh){c.fillStyle='#1f7a3d';c.fillRect(j*w,526,w-1,hh);}c.fillStyle=j===i?COL.y:COL.c;c.fillRect(j*w,b&16?484:484-s,w-1,s||1);});
+ ST.forEach((j,k)=>{c.fillStyle='#777';c.fillRect(j*w,440,1,94);text(c,'stage '+(k+1),j*w+4,450,COL.dim,'12px system-ui,sans-serif');});c.fillStyle=COL.y;c.fillRect(d/128*w,440,2,94);$('#s').value=st;
+ const nm=b=>`${['straight','gentle bend','medium bend','sharp bend'][b&3]}${b&3?(b&16?' left':' right'):''}${['','; hill','; two bumps','; long hill'][b>>2&3]}`;
+ $('#t').textContent=`Piece ${i+1} of 140, byte $${hex(a)}: ${nm(a)}. Next, $${hex(n)}: ${nm(n)}.`;
+ $('#u').textContent=near?`${cnt} objects in view. Nearest: ${KIND[near[1]]}${near[5]?' (the local plant)':''}, bytes $${hex(M(near[3]))} $${hex(M(near[3]+1))} at $${hex(near[3],4)}${near[4]!==near[3]?`, from the pattern called at $${hex(near[4],4)}`:''}.`:'Nothing in view.';}
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<130)return;t=0;$('#d').value=(+$('#d').value+9)%17900;draw();});
+$('#d').oninput=()=>{pl.pause();draw();};$('#s').onchange=()=>{$('#d').value=ST[+$('#s').value]*128;draw();};draw();
+</script></html>

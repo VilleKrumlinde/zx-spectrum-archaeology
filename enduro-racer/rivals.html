@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rivals on a ring</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/road.js"></script>
+<main>
+<h1>Rivals on a ring</h1>
+<p class="lead">The race feels full of riders. There are four of them, plus one jeep from the second stage and two from the fourth. They come back without anybody sending them.</p>
+<h2>A distance that wraps round</h2>
+<p>For each rival the game keeps the distance to you, in one byte for whole units. In each update it adds the rival's speed and takes away yours. If you are faster, the number sinks: 3, 2, 1, 0.</p>
+<p>Below zero a byte starts again at 255. The game draws a rival only if the number is below 80, so the rider is gone. But you keep on riding, and the number keeps on sinking. After 176 more units it reaches 79, and the same rider appears in front of you, small and far away.</p>
+<div class="lab"><b>The ring</b>
+<canvas id="c" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Your speed <input type="range" id="v" min="0" max="199" value="190"></label></div>
+<p class="cap" id="t"></p></div>
+<p>On my test ride through all five stages this happened 69 times. The other direction works as well: if you crash, the riders pull away and come back from behind.</p>
+<h2>Simple riders</h2>
+<p>Each rival has a fixed lane, an acceleration and a top speed. The fastest reaches 10 units per update. You reach almost 11, so all of them can be beaten. They never steer. In a bend they only lean over, which is a choice between three pictures.</p>
+<p>There is one more rule. The reader that <a href="course.html">looks ahead for objects</a> notes up to four ramps in view. A rival that passes one of them takes off. The jeeps can fly too.</p>
+<h2 id="jump">The wheelie is the secret of a good jump</h2>
+<p>Pulling up the front wheel looks like a stunt. The game counts how long you have held it, up to 8 updates. When you hit a ramp, that count decides how much speed you keep:</p>
+<div class="scroll"><table><tr><th>Wheelie before the ramp</th><th>Speed on the ramp</th><th>Speed in the air</th><th>Length of the jump</th></tr>
+<tr><td>none</td><td>199</td><td>149</td><td>130 units</td></tr><tr><td>4 updates</td><td>199</td><td>174</td><td>154 units</td></tr><tr><td>8 updates</td><td>199</td><td>199</td><td>170 units</td></tr></table></div>
+<p>Without a wheelie, a quarter of the speed is lost. Each update you hold it gives back one thirty-second. The speed left then sets how fast you rise.</p>
+<p>The landing has its own test. If you don't hold the wheel up at that moment, the bike shakes for six updates and loses about 2 percent of its speed each time. In the jump with 199, I had 180 a little later. With the wheel up, it stayed at 199.</p>
+<p><img src="img/jump.png" alt="The rider hangs upside down above the bike in the air, over a road with rocks and conifers" width="512"></p>
+<p class="cap">A jump without a wheelie: the rider flies over the handlebars, but holds on.</p>
+<h2>A hit is not always a crash</h2>
+<p>Every object has a width and a height. If you fly high enough, you pass over it. If you only touch the outer half, you are pushed aside. A crash needs a hit in the middle half, and a speed of at least 35. Rivals on bikes never bring you down. They cost a quarter of your speed. Touching a jeep is always a crash.</p>
+<footer>Rivals: six blocks of 15 bytes at <code>$5C80</code>, movement <code>$A21A</code>, ramps in view <code>$5CF5</code>. Ramp and speed <code>$A7E1</code> to <code>$A833</code>, flight <code>$AEB3</code>, landing <code>$AECC</code>, hits <code>$A78E</code> and <code>$A84F</code>. Speeds are the game's km/h. One update moves you by speed times 14, divided by 256. The jumps were measured on the first ramp of the race, with the rivals switched off. The demo shows the top speeds of the first stages and leaves out acceleration.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),R=[['A',10,8,15],['B',7,60,-15],['C',5,120,30],['D',6,190,-30]],CL=['#ffd43b','#22b8cf','#ff9f5a','#c79bf2'],H=hills(0,0,128),Z0=Array(128).fill(0);let back=0;
+function draw(){const v=+$('#v').value;c.fillStyle='#15171c';c.fillRect(0,0,760,380);const X=190,Y=190,r=130,P=d=>{const a=-Math.PI/2+d/256*2*Math.PI;return[X+r*Math.cos(a),Y+r*Math.sin(a)];};
+ c.lineWidth=14;c.strokeStyle='#2a2d36';c.beginPath();c.arc(X,Y,r,0,7);c.stroke();c.strokeStyle='#17632f';c.beginPath();c.arc(X,Y,r,-Math.PI/2,-Math.PI/2+80/256*2*Math.PI);c.stroke();c.lineWidth=1;
+ text(c,'you: 0',X,Y-r-16,'#eee','14px system-ui,sans-serif','center');text(c,'79',...P(80).map((q,i)=>q+(i?12:14)),COL.dim,'13px system-ui,sans-serif');text(c,'128',X-12,Y+r+26,COL.dim,'13px system-ui,sans-serif');text(c,'255',X-52,Y-r-2,COL.dim,'13px system-ui,sans-serif');text(c,'in view',X+36,Y-40,COL.g,'14px system-ui,sans-serif');text(c,'not drawn',X-70,Y+40,COL.dim,'14px system-ui,sans-serif');
+ c.fillStyle='#eee';c.beginPath();c.arc(...P(0),6,0,7);c.fill();
+ R.forEach((q,i)=>{const[a,b]=P(q[2]);c.fillStyle=CL[i];c.beginPath();c.arc(a,b,11,0,7);c.fill();text(c,q[0],a,b+5,'#000','bold 13px system-ui,sans-serif','center');});
+ c.save();c.beginPath();c.rect(384,70,360,240);c.clip();c.fillStyle='#2c5f7c';c.fillRect(384,70,360,60);c.fillStyle='#17632f';c.fillRect(384,130,360,180);c.translate(384-76,130-112*2);
+ for(const[y,l,e,g,k]of roadEdges(H,Z0,0,false,0)){drawEdge(c,y,l,g,k,2,0,'#000');drawEdge(c,y,e,g,k,2,0,'#000');}
+ R.map((q,i)=>[q,i]).sort((a,b)=>b[0][2]-a[0][2]).forEach(([q,i])=>{const z=Math.floor(q[2]);if(z>=80)return;const p=pick('bike',z);ink(c,p,column(z,q[3],Z0,false)-p[1],H[z]+1,2,0,CL[i]);});ink(c,PIC.bike[0],116,H[0]+1,2,0,'#eee');c.restore();
+ $('#t').textContent=`You: ${(v*14/256).toFixed(1)} units per update. `+R.map(q=>`${q[0]}: ${q[1]} units, distance ${Math.floor(q[2])}`).join('. ')+`. Riders that came back in front of you: ${back}.`;}
+let t=0;player($('#p'),dt=>{t+=dt;if(t<100)return;t=0;const v=+$('#v').value*14/256;for(const q of R){const o=q[2];q[2]=(o+q[1]-v+256)%256;if(o>=80&&o<200&&q[2]<80&&q[1]<v)back++;}draw();});
+$('#v').oninput=draw;draw();
+</script></html>

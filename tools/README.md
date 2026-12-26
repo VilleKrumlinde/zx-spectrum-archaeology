@@ -58,5 +58,10 @@ Run them from the project folder, with your snapshot as the first argument.
 | `zynaps/tools/timing.py SNAPSHOT` | Tearing with and without the speed limit |
 | `nebulus/tools/tower.py SNAPSHOT` | Decodes all eight towers |
 | `nebulus/tools/beam.py SNAPSHOT` | Damaged pictures with and without the pause |
+| `enduro-racer/tools/verify.py SNAPSHOT` | Rebuilds hills, road and course and compares them with the game |
+| `enduro-racer/tools/timing.py SNAPSHOT` | Where the time goes, and what happens without the repair |
+| `ghouls-n-ghosts/tools/maps.py SNAPSHOT` | Draws the maps of all five levels and compares them with the game |
+| `ghouls-n-ghosts/tools/music.py SNAPSHOT` | Decodes the tunes |
+| `ghouls-n-ghosts/tools/timing.py SNAPSHOT` | How long each part of an update takes |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

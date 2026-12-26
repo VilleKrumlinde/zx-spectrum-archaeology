@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, leftovers, comparisons with two related games, and what I don't know.</p>
+<h2 id="swap">Levels are swapped, not copied</h2>
+<p>The 128K has extra memory in blocks of 16 kilobytes, called banks. Only one bank is visible at a time in the top quarter of memory. The map, tiles, sprites and special code of a level take 14,736 bytes. One level is in place for playing, and the other four wait in banks 1, 4, 6 and 7.</p>
+<p>The level change reads a byte from both sides and writes each to the other side. After going from level one to level two I compared the memory. Level one now filled the bank where level two had been. Only 21 bytes were different, all changed by playing. A copy would have been simpler, but then the first level would need a second copy somewhere, and there is no bank left for it.</p>
+<h2 id="live">A map that changes while you play</h2>
+<ul>
+<li><b>Flowing ground.</b> In the second half of level two, three rows of the map are rewritten in turn, 16 squares at a time, with the same three tiles moved along by one. The ground seems to flow.</li>
+<li><b>Crumbling floor.</b> Five squares in the first half of level two are swapped for another tile when Arthur stands on them, with a sound. I read this one in the code.</li>
+<li><b>Changing blocks.</b> In level three, nine bytes of the map switch back and forth between two values every 32 updates.</li>
+<li><b>Doors.</b> In level five, the code writes a wall into the map behind Arthur and removes it when the guardian is gone. I read this in the code but did not see it happen.</li>
+</ul>
+<h2 id="ghost">The ghost with a short memory</h2>
+<p>The spell gives Arthur a double, 24 pixels to his left. A list holds his last twelve heights and walking poses. Each update should move the list along by one place and put the newest entry first. The double then takes the last entry.</p>
+<pre><code>8732  LD HL,5F78     <i>; from the first entry</i>
+8735  LD DE,5F7A     <i>; to the second</i>
+8738  LD BC,0016     <i>; 11 entries of 2 bytes</i>
+873B  LDIR           <i>; copy forwards</i></code></pre>
+<p>The copy runs forwards and overwrites the second entry before it has been read. Then it copies that one to the third, and so on. All entries become the same. I let Arthur jump and measured: the double jumped one update later. When I changed the code to copy backwards from the end, which needs the same number of bytes, it jumped eleven updates later. The length of the list suggests that this was the plan. Perhaps the programmer liked the result and left it.</p>
+<h2 id="ground">Slopes from two tables</h2>
+<p>To find the ground, the game looks up the map square under Arthur's feet, and the tile set of that row. Together they pick one of 40 bytes that describe the tiles: floor, wall, deadly, and a slope number. A second table holds the height of each slope at eight points. The scenery itself never needs to be looked at.</p>
+<h2 id="rain">Rain from the ROM</h2>
+<p>It rains in the second half of level one. There are up to 31 drops, and each is four single pixels set directly on the screen. Nothing erases them, since the next repaint does that. The starting places are read from the first bytes of the Spectrum's built-in program, the ROM, which look random enough. The shower grows and fades over time. A quarter of the drops are moved twice per update, so they fall faster and seem closer.</p>
+<p>Other random choices also come from the ROM. The game walks through its first kilobyte, one byte at a time.</p>
+<h2>Clipping by darkness</h2>
+<p>The playfield is 27 characters wide, narrower than the screen. The columns at the sides are set to black on black, so sprites and tiles can stick out there without being seen. Colours belong to the screen, not to the map. They are painted in horizontal bands at the start of each part and do not scroll, so there is no colour to move.</p>
+<h2 id="keys">Hidden keys for the developers</h2>
+<p>Two keys for testing are still in the program, but a jump instruction skips them. I removed the jump. The Enter key then made Arthur invulnerable, and L ended the current half of the level at once.</p>
+<h2>A word in the sky</h2>
+<p>Level one contains the word HELLO, built from wall and slope tiles in the top left corner of the map. It is far above the graveyard, where the camera doesn't go. I found it by drawing the complete map, and then moved the camera there in the running game.</p>
+<h2>Source code in the memory</h2>
+<p>About 600 characters of the original source text are still in the snapshot. They were probably left in the memory of the machine that made the game. They show some of the names the programmer used, such as <code>LOSEarmor</code>, <code>HITarthur</code> and <code>DO_MESAGE</code>.</p>
+<h2>The ladders of level five</h2>
+<p>Ladders are not tiles. Their rungs are drawn by a separate routine. The code of level five changes that routine to make its ladders look different. Nothing changes it back. When I continued from level five to level one, the ladders in level one had the new look. A player would only see this after reaching level five and starting over.</p>
+<h2 id="bb">Compared with Bubble Bobble</h2>
+<p><a href="../bubble-bobble/index.html">Bubble Bobble</a> was programmed by Mike Follin two years earlier. I compared the two programs instruction by instruction, ignoring addresses. Runs of at least eight equal instructions add up to 607 bytes, in 40 places.</p>
+<ul>
+<li>Nearly all of it is the inner loop that draws a sprite with its mask, in several widths. It goes left to right on one line and right to left on the next.</li>
+<li>The rest is small: saving the registers at an interrupt, finding a character or a colour on the screen, and a table lookup in the music player.</li>
+<li>Nothing in the code of level one matches. Around the sprite loop, everything was rewritten.</li>
+</ul>
+<p>The biggest change is how the background comes back. Bubble Bobble has a still screen, and restores it from a copy in memory. Here the scene moves, so the game paints everything again and needs no copy.</p>
+<h2 id="gng">Compared with Ghosts 'n Goblins</h2>
+<p>The two games have the same hero and the same kind of play. They come from different teams, and I found different answers to nearly every question.</p>
+<div class="scroll"><table><tr><th></th><th><a href="../ghosts-n-goblins/index.html">Ghosts 'n Goblins</a> (1986)</th><th>Ghouls 'n' Ghosts (1989)</th></tr>
+<tr><td>Map</td><td>931 commands, 3,988 bytes for the whole world</td><td>a grid of numbers, 3,072 bytes per level</td></tr>
+<tr><td>Map as code</td><td>a byte is part of a routine's address</td><td>a number becomes an instruction</td></tr>
+<tr><td>Ground</td><td>the painter notes where it draws solid things</td><td>looked up in the map when needed</td></tr>
+<tr><td>Beam</td><td>waits in a loop, using its own cost estimates</td><td>prepares the next picture in that time</td></tr>
+<tr><td>Objects</td><td>a ring, sorted by moving entries</td><td>16 fixed places, sorted into slots</td></tr></table></div>
+<p>Both repaint the scene in view of the TV, and both update it 25 times per second.</p>
+<h2>How the objects work</h2>
+<p>There are 16 places of 16 bytes: Arthur, his weapons, enemies, chests and effects. The type number leads to a routine, and many of those are in the level's own code. A new object is a copy of a 16-byte template. Chests can hold a weapon, armour, golden armour or the magician.</p>
+<h2>How I worked</h2>
+<p>The snapshot was saved while its loader was waiting for a key, just before starting the game. The scripts therefore start the processor at address 23400, which is what the loader would do next. I read the code, ran it in an emulator, and changed single instructions to see what they are for. To reach later levels I changed the number of the first level. For long runs I made Arthur invulnerable.</p>
+<p>The controls can be chosen with key 1. The first setting uses 6 and 7 for left and right, 9 to jump, 8 to crouch and 0 to throw.</p>
+<h2>Limits and open questions</h2>
+<ul>
+<li>I did not play the game from start to finish. All five levels were seen running, but the last bosses and the ending were only read in the code.</li>
+<li>I did not study the behaviour of every enemy.</li>
+<li>One object routine of level five is an endless loop that flashes the border. I don't know what it is for. It may be a trap for a case that should never happen.</li>
+<li>Whether the useful delay was planned is unknown.</li>
+<li>Times were measured without memory contention, unless noted.</li>
+</ul>
+<footer>Swap <code>$BD3E</code> and <code>$BD61</code>. Flowing ground <code>$C1E7</code> and crumbling floor <code>$C1C9</code> (level 2), blocks <code>$C2C5</code> (level 3), doors <code>$C2A7</code> (level 5). Double <code>$8724</code>. Ground <code>$BA30</code>, tables <code>$BE51</code> and <code>$BE7E</code>. Rain <code>$C170</code> and <code>$C198</code>. Random <code>$B9C1</code>. Hidden keys <code>$8907</code>, skipped at <code>$8905</code>. Ladders <code>$BB57</code>. Object types <code>$91B6</code>, border loop <code>$C5B2</code>. Release details: <a href="https://spectrumcomputing.co.uk/entry/9352/ZX-Spectrum/Ghouls_n_Ghosts">Spectrum Computing</a>.</footer>
+</main>
+</html>
