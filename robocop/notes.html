@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods, and what I am not sure about.</p>
+<h2>Nine stages across five banks</h2>
+<p>The 128K machine shows its extra memory through one window of 16 kilobytes. The nine stages are packed in three blocks of three, one behind the other, across the borders of the banks. When a block is needed, it is copied down into the normal memory. Part of the target lies in the same window as the source. So the copy routine switches banks twice for every single byte. The largest block has 21,832 bytes and took 0.8 seconds.</p>
+<div class="scroll"><table><tr><th>Bank</th><th>Contents</th></tr>
+<tr><td>5, 2</td><td>Screen and main program, always visible</td></tr>
+<tr><td>0</td><td>Second half of the current block, stored tiles, hidden picture</td></tr>
+<tr><td>1</td><td>End of block 3, two recordings in use and one that isn't</td></tr>
+<tr><td>3</td><td>Music, two recordings, start of block 1</td></tr>
+<tr><td>4, 6, 7</td><td>The rest of the blocks</td></tr></table></div>
+<p>The program for loading from tape is still there, with messages such as "REWIND SIDE B". It is used when the byte for the machine says 48K.</p>
+<h2>All the stages</h2>
+<p>I started each stage in the emulator. Streets are stages 1 and 3, the shooting galleries 2 and 9, and the face puzzle is 4. The factory (5), the office with the big robot ED-209 (6), and two buildings with lifts (7, 8) complete the list. Nothing is missing from the snapshot. A new stage is started by changing the distance of one jump, which then lands in a list of nine more jumps.</p>
+<h2 id="gallery">The shooting gallery</h2>
+<p><img src="img/gallery.png" alt="A yellow brick wall with two windows. A man holds a woman in front of him. Below is the panel with score, time and energy" width="512"></p>
+<p>The gallery uses the same engine with a map of one screen. The crosshair moves in steps of a whole character. Each pose of the two figures has a small grid with one bit for each character, and a shot just looks up its bit. By the numbers in his record, the man needs 20 hits. He walks at random, and the woman follows in front of him. If you miss, the window panes break: the shot changes the tile in the window table to a cracked one.</p>
+<h2>Steady speed, and the beam</h2>
+<p>An update took exactly three TV pictures in every one of 199 measured updates, in each of six stages. The work alone needs between 2 and 2.7 pictures. A single <code>HALT</code> waits for the rest. I removed it as a test. The game then ran faster but unevenly, with two or three pictures per update.</p>
+<p>The hidden picture prevents flicker, but the copy to the screen does not wait for the TV beam. In 200 updates, between 0 and 11 pictures had a visible seam, where the top was new and the bottom old. With roughly simulated slowdown from shared memory it was up to 23.</p>
+<h2 id="register">A spare bit</h2>
+<p>The interrupt routine must sometimes do nothing. The note for this is the top bit of the refresh register <code>R</code>, which the processor never changes by itself. <a href="../cobra/sound.html">Cobra</a> and <a href="../green-beret/register.html">Green Beret</a> use the same hiding place.</p>
+<h2>Shots</h2>
+<p>There is room for 6 shots by RoboCop and 12 by the enemies. Each takes three bytes: direction and position. Hits are simple comparisons with a box around the figure. Holding the fire button gives three shots in quick succession, then you have to press again.</p>
+<h2>The screen as a notebook</h2>
+<p>The clock on screen is not a copy of a number. The text itself is counted down. The energy is stored in the same way: the game remembers where on the screen the yellow bar ends, and a hit wipes a few more pixels.</p>
+<h2>Leftovers</h2>
+<ul><li>A routine for noises on the sound chip, with its own random numbers, is in the music bank. I found no call to it.</li>
+<li>The fifth speech recording is described on the <a href="sound.html#two">sound page</a>.</li>
+<li>The table that turns a key into its letter also exists in several other games here. It lists the keys in the order the keyboard is wired, so equal tables are no proof of shared code.</li></ul>
+<h2>How I worked</h2>
+<p>I read the code from scratch and ran the game in a small emulator with random key presses. Maps, enemy lists, faces and figures were decoded with my own scripts and compared with pictures from the running game. The decoder reads every map and enemy list exactly up to the start of the next data. Two scripts are in the <code>tools</code> folder: one prints the maps, the other measures the speed.</p>
+<h2>Limits</h2>
+<ul><li>Cycle counts leave out the slowdown from shared video memory, unless noted.</li>
+<li>For most tests I jumped straight to a stage and switched off damage. I did not play the game from start to end.</li>
+<li>I did not listen to the music or the speech. I only read their data and code.</li>
+<li>The 48K behaviour was tested by changing the byte in this version. I did not compare it with the tape for the smaller machine.</li></ul>
+<footer>Copy routine <code>$9C4C</code>, main loop <code>$84E1</code>, gallery <code>$7441</code>. The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Credits from the <a href="https://www.worldofspectrum.org/pub/sinclair/games-info/r/RoboCop.pdf">game's manual</a>.</footer>
+</main>
+</html>

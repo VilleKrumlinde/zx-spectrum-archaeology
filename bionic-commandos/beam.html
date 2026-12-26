@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waiting for the beam by copying nothing</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Waiting for the beam by copying nothing</h1>
+<p class="lead">The game draws in secret and shows the result in one go. The hard part is to choose the moment.</p>
+<h2>A hidden picture</h2>
+<p>All drawing happens in a copy of the playfield that you never see. It has 128 lines of 32 bytes. When a scene is finished, the game copies the middle 28 bytes of every line to the screen. That is the whole trick against flicker: no half-drawn figure ever reaches the visible screen.</p>
+<p>The copy uses <code>POP</code> and <code>PUSH</code>, instructions meant for the stack. Seven register pairs carry 14 bytes at a time. All 3,584 bytes take 57,577 processor cycles, about 16 per byte. The processor's ordinary block copy needs 21.</p>
+<h2>The TV is reading too</h2>
+<p>The TV draws the screen 50 times per second, from top to bottom. The spot it is drawing is called the beam. The beam needs 224 cycles for one line, the copy needs about 450. If the beam overtakes the copy in the middle of the picture, the top is new and the bottom is old. The image looks torn.</p>
+<p>So the game lets the beam go first. It waits for the start of a TV frame, wastes 14,700 more cycles, and starts copying just after the beam has entered the picture. The beam runs away and shows a complete old picture. When it comes back, everything is new.</p>
+<div class="lab"><b>Move the start of the copy</b>
+<canvas id="c" width="760" height="500" style="width:100%"></canvas>
+<div class="row"><label>Start <input type="range" id="s" min="700" max="45000" step="100" value="15400"></label><button id="z">As in the game</button></div>
+<p id="t" class="mono"></p>
+<p class="cap">A model with the measured speeds. The old and new picture are one scroll step apart. Colours are copied after the pixels.</p></div>
+<h2>How to waste time</h2>
+<p>The wait is a block copy of 700 bytes from address 0 to address 0. That is the ROM, the built-in program of the machine, which can't be changed. So the instruction copies the ROM onto itself, and the only effect is that time passes.</p>
+<pre><code>8C06  HALT           <i>; wait for the next TV frame</i>
+8C08  LD BC,02BC     <i>; 700 bytes</i>
+8C0B  LD HL,0000     <i>; from the ROM</i>
+8C0E  LD DE,0000     <i>; to the same place</i>
+8C11  LDIR           <i>; 14,700 cycles of nothing</i>
+8C13  CALL 8C67      <i>; copy the picture</i></code></pre>
+<p>Then come the colours, 448 bytes from a second hidden table. They are finished about 11,000 cycles into the next frame. That is just before the beam reaches the picture again. So pixels and colours change together, as far as anyone can see.</p>
+<h2>Testing it</h2>
+<p>I changed the length of the wait in the running game and walked to the right for 400 frames. For every update I worked out what the beam would have picked up, byte by byte.</p>
+<div class="scroll"><table><tr><th>Wait, bytes copied</th><th>Copy starts at cycle</th><th>Torn scroll steps</th><th>Torn among the other updates</th></tr>
+<tr><td>1</td><td>700</td><td>8 of 8</td><td>30 of 177</td></tr><tr><td>300</td><td>7,000</td><td>8 of 8</td><td>24 of 177</td></tr><tr><td>550</td><td>12,200</td><td>8 of 8</td><td>22 of 177</td></tr>
+<tr><td><b>700, the game</b></td><td>15,400</td><td>0 of 8</td><td>0 of 177</td></tr><tr><td>900</td><td>19,600</td><td>0 of 8</td><td>0 of 177</td></tr><tr><td>1,300</td><td>28,000</td><td>8 of 8, colours only</td><td>0 of 169</td></tr></table></div>
+<p>The game starts close to the earliest safe moment. That leaves the most time for everything else. An update takes two TV frames, so the game runs at 25 updates per second. Waiting and copying use more than half of that.</p>
+<h2>A year later</h2>
+<p>Mike Follin also programmed <a href="../ghouls-n-ghosts/beam.html">Ghouls 'n' Ghosts</a>, from 1989. It starts painting at nearly the same moment, 14,400 to 16,900 cycles into the frame. There the wait has become useful: the game writes its row programs in that time. The hidden picture is gone too. The code is different, but the plan is the same.</p>
+<footer>Wait <code>$8C05</code>, copy <code>$8C67</code>, colours <code>$8C1E</code>. Hidden picture <code>$F000</code>, hidden colours <code>$EE00</code>. Times are without memory contention, the short delays when the video chip and the processor want the same memory. With an approximation of it, the game's own wait still gave no torn updates. Reproduce the table with <code>tools/beam.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=139776,X=t=>44+t*700/N,YY=l=>28+l*1.15,F=69888;
+const beam=(k,l)=>14336+k*F+224*l,cp=(s,l)=>s+450*l,co=(s,r)=>s+58200+490*(r+1);
+function mixLine(l,np,nc,ox,oy,z){for(let k=0;k<8;k++){const tp=tileAt(k+(np?1:0),16+(l>>4)),tc=tileAt(k+(nc?1:0),16+(l>>4)),y=l&15;for(let b=0;b<4;b++){const col=k*4+b;if(col<2||col>29)continue;const v=TL[tp*64+y*4+b],a=attrOf(tc,b,y>>3),x=ox+(col-2)*8*z;c.fillStyle=PAL[a>>3&7];c.fillRect(x,oy+l*z,8*z,z);c.fillStyle=PAL[a&7];for(let i=0;i<8;i++)if(v>>(7-i)&1)c.fillRect(x+i*z,oy+l*z,z,z);}}}
+function draw(){const s=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,500);text(c,'top of the picture',44,18,COL.dim,'13px system-ui,sans-serif');text(c,'time, two TV frames',744,200,COL.dim,'13px system-ui,sans-serif','right');
+ c.strokeStyle='#444';c.lineWidth=1;c.strokeRect(44,28,700,147);const line=(f,col)=>{c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(X(f(0)),YY(0));c.lineTo(X(f(127)),YY(127));c.stroke();};
+ c.save();c.beginPath();c.rect(44,28,700,147);c.clip();line(l=>beam(0,l),COL.c);line(l=>beam(1,l),COL.c);line(l=>cp(s,l),COL.y);line(l=>co(s,l/8-1),COL.g);c.restore();
+ let lx=44;for(const[t,col]of[['TV beam',COL.c],['pixels',COL.y],['colours',COL.g]]){c.fillStyle=col;c.fillRect(lx,190,14,10);text(c,t,lx+20,200,'#ccc','13px system-ui,sans-serif');lx+=95;}
+ const msg=[];for(const k of[0,1]){const ox=30+k*368;text(c,k?'Second sweep':'First sweep',ox,232,COL.dim);let a=0,b=0;for(let l=0;l<128;l++){const np=cp(s,l)<=beam(k,l),nc=co(s,l>>3)<=beam(k,l);a+=np;b+=nc;mixLine(l,np,nc,ox,244,1.5);}
+  msg.push((k?'Second':'First')+' sweep: '+(a===0&&b===0?'complete old picture':a===128&&b===128?'complete new picture':a>0&&a<128?'torn, '+a+' new lines and '+(128-a)+' old':b<a?'new pixels, but '+(128-b)+' lines in old colours':'mixed'));}
+ text(c,'Start at cycle '+s.toLocaleString('en'),30,470,'#eee');$('#t').textContent=msg.join('. ')+'.';}
+$('#s').oninput=draw;$('#z').onclick=()=>{$('#s').value=15400;draw();};draw();
+</script></html>

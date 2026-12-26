@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: the painter fires the gun</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The painter fires the gun</h1>
+<p class="lead">The Spectrum's speaker needs attention all the time. RoboCop gives that job to a routine that is busy with something else.</p>
+<h2>A click every few tiles</h2>
+<p>The speaker is a single bit. To make a sound, a program must flip it again and again at the right moments. While it waits for the next flip, it can do nothing else.</p>
+<p>But one part of the game is as regular as a clock. The background painter draws 112 tiles, and each takes the same time, about 640 processor cycles. So the painter counts tiles. When its counter reaches zero, it flips the speaker and takes the next number from a list.</p>
+<pre><code>9478  DJNZ $9484      <i>; counter not at zero yet?</i>
+947A  EX AF,AF'
+947B  XOR C           <i>; flip the speaker bit</i>
+947C  OUT ($FE),A
+947E  EX AF,AF'
+947F  INC IX          <i>; next number in the list</i>
+9481  LD B,(IX+0)     <i>; so many tiles until the next flip</i></code></pre>
+<p>A shot is a list of 30 numbers. They are irregular, so you hear a noise and not a note. The sum is 135 tiles, more than one picture has. The painter remembers its place in the list and finishes the shot in the next picture.</p>
+<div class="lab"><b>Painting one shot</b>
+<canvas id="c" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="n">Fire again</button><button id="h">Hear it at real speed</button></div>
+<p id="t"></p>
+<p class="cap">The real list. A yellow tile is one where the speaker flips. The line below shows the position of the speaker. The painter goes down column by column in this drawing only to keep it simple; the counting is the same.</p></div>
+<p>I logged the speaker while firing. The gaps, counted in tiles, were exactly the numbers in the list. A list ends with 255, which means silence.</p>
+<p>In <a href="../flying-shark/notes.html#sound">Flying Shark</a>, two loops that pass by also click the speaker. There the pitch depends on how long each object takes. Here, every step is the same length, so a sound can be written down as a list.</p>
+<h2>Catching up with the music</h2>
+<p>The 128K Spectrum has a sound chip, which holds a note by itself. The music only needs a short call 50 times per second. That normally comes from the interrupt, a signal at the start of every TV picture.</p>
+<p>But drawing uses the stack pointer to read data quickly, and an interrupt in that moment would write into the graphics. So interrupts are off for long stretches, and two out of three are lost. The game knows that an update always takes three TV pictures. It calls the music once in the interrupt and twice more from the main loop. The clock on the screen is handled the same way, so its seconds are real seconds.</p>
+<h2 id="two">Speech, and the other machine</h2>
+<p>The 128K version also speaks. The recordings are four bits per sample, two samples in a byte. The sound chip has a volume setting for each of its three channels, and the game sends each sample to all three. By my count that is about 7,800 samples per second. During speech, the game stands still.</p>
+<p>The four recordings that I saw in use are between 0.6 and 1.4 seconds long. A fifth one of 1.1 seconds is in memory too, with a correct length in front. I found nothing that plays it.</p>
+<p>One byte decides whether all this happens. If it says "48K", speech is skipped, and the stages come from tape. The call to the music turns into an empty loop. It takes 3,377 cycles, and the real music took 3,748 on average. So the game has the same speed on both machines.</p>
+<footer>Painter <code>$9362</code>, list of the shot <code>$664C</code>, music calls <code>$6155</code>, music in bank 3 at <code>$C000</code>, speech player <code>$9BE7</code>, machine byte <code>$615A</code>. The sample rate was calculated without the slowdown of shared memory. I haven't identified the spoken words by ear.</footer>
+</main>
+<script>
+const S=RC.snd.filter(v=>v<255).slice(0,30),flips=[];S.reduce((a,v)=>{flips.push(a+v);return a+v;},0);
+const c=$('#c').getContext('2d');let k=0;const END=224;
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,380);const pic=k>112?1:0;
+ for(let i=0;i<112;i++){const n=pic*112+i+1,done=n<=k,x=12+(i>>3)*36,y=10+(i&7)*30;c.fillStyle=!done?'#23262f':flips.includes(n)?COL.y:'#5b6275';c.fillRect(x,y,33,27);}
+ text(c,'Picture '+(pic+1),530,34,'#eee','18px system-ui,sans-serif');text(c,'Tile '+(k-pic*112)+' of 112',530,62,COL.dim);
+ const j=flips.findIndex(f=>f>k);text(c,j<0?'List finished':'Next flip in '+(flips[j]-k),530,90,COL.y);
+ S.forEach((v,i)=>text(c,String(v),540+i%8*26,124+(i>>3)*24,i===j?COL.y:flips[i]<=k?'#666':'#ccc','15px ui-monospace,monospace','center'));
+ text(c,'Speaker',12,278,COL.dim);c.strokeStyle=COL.c;c.lineWidth=2;c.beginPath();let y=340;c.moveTo(12,y);for(let n=1;n<=k;n++){const x=12+n*3.28;c.lineTo(x,y);if(flips.includes(n)){y=y===340?295:340;c.lineTo(x,y);}}c.stroke();
+ c.strokeStyle='#555';c.beginPath();c.moveTo(12+112*3.28,288);c.lineTo(12+112*3.28,350);c.stroke();text(c,'other work',12+112*3.28-6,370,COL.dim,'13px system-ui,sans-serif','right');text(c,'next picture',12+112*3.28+6,370,COL.dim,'13px system-ui,sans-serif');
+ $('#t').textContent=`${flips.filter(f=>f<=k).length} of 30 flips done.`;}
+let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a<55)return;a=0;if(k<END){k++;draw();}});
+$('#n').onclick=()=>{k=0;draw();};
+let ac;$('#h').onclick=()=>{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=ac||new C();const sr=ac.sampleRate,b=ac.createBuffer(1,Math.ceil(sr*.12),sr),d=b.getChannelData(0),tm=flips.map(f=>f<=112?f*643/3546900:.06+(f-112)*643/3546900);
+ for(let i=0;i<d.length;i++){const t=i/sr,n=tm.filter(q=>q<=t).length;d[i]=n&1?.15:0;}const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();};draw();
+</script></html>

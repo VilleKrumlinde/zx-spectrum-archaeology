@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: people made of two halves</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>People made of two halves</h1>
+<p class="lead">Legs walk, arms aim, and the two have nothing to do with each other. So the game stores them separately.</p>
+<h2>Any legs, any arms</h2>
+<p>RoboCop can walk and aim in several directions at the same time. As complete figures, 8 walking poses with 5 ways to aim would make 40 pictures. As halves they are 13. With crouching, turning and the rest, his whole set is 19 pictures and 2,718 bytes.</p>
+<p>Every half starts with two small numbers: how far up and how far to the left it begins, seen from the feet. So the parts always meet at the belt, whatever their size.</p>
+<div class="lab"><b>RoboCop's parts</b>
+<canvas id="c" width="720" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label style="flex:1">Place on the street <input type="range" id="x" min="0" max="31" value="0"></label></div>
+<div class="row"><label>Arms <select id="a"><option value="0">Straight ahead</option><option value="1">Up ahead</option><option value="2">Down ahead</option><option value="3">Straight up</option><option value="4">Up behind</option></select></label>
+<label><input type="checkbox" id="f"> Look left</label><label><input type="checkbox" id="s"> Apart</label></div>
+<p id="t"></p>
+<p class="cap">Real pictures. Black belongs to the figure, and blue is where the background shows through.</p></div>
+<h2>The street moves his legs</h2>
+<p>There is no counter for the walk. The legs are chosen by the position in the map: one drawing for every 4 pixels, and after 32 pixels it starts again. If you stop, the legs stop. If you go back, they run backwards. His feet always fit the ground.</p>
+<p>RoboCop also never needs shifted pictures. He stays in one column while the street moves behind him. The enemies do move freely, so they are stored four times, 2 pixels apart.</p>
+<h2>A mirror with 256 entries</h2>
+<p>All pictures look to the right. To look left, the rows are read from the other end, and the eight bits of each byte must be swapped as well. A table holds the mirrored version of every byte. By my count this costs 50 cycles for a byte instead of 36, and it saves half of the pictures.</p>
+<p>The same table appears in many games. There aren't many ways to do this well.</p>
+<h2>Ploughing, and jumping in</h2>
+<p>A picture holds pairs of bytes. One is the mask, which cuts a hole into the background, and one is the drawing. The rows run alternately to the right and to the left, like a plough on a field. So there is never a way back to the start of the row.</p>
+<p>There is no counting inside a row either. The code for one byte is written out seven times in a line. For a figure three bytes wide, the game jumps in at the fifth copy. If a figure is cut off by the edge of the screen, the jump addresses are changed so that the hidden bytes are skipped.</p>
+<h2 id="dissolve">Dissolving into static</h2>
+<p>When an enemy is beaten, the game changes two of these jump addresses, draws this one figure, and changes them back. For that moment, the drawing goes through other code. It takes the mask as usual, but instead of the picture it uses noise.</p>
+<pre><code>8CBA  POP HL          <i>; mask and picture</i>
+8CBB  LD A,R          <i>; a number that changes all the time</i>
+8CBD  OR L            <i>; only inside the outline</i>
+8CBE  CPL
+8CBF  LD C,A
+8CC0  LD A,(DE)
+8CC1  AND L           <i>; cut out the background</i>
+8CC2  OR C            <i>; fill with noise</i>
+8CC3  LD (DE),A</code></pre>
+<p>The noise comes from the register <code>R</code>. The processor uses it to refresh the memory chips, and it counts up with every instruction. That is not really random, but good enough for static.</p>
+<div class="lab"><b>A gunman, beaten</b>
+<canvas id="d" width="720" height="230" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><label><input type="checkbox" id="z" checked> Noise</label></div>
+<p class="cap">From left to right: a complete gunman, the same figure drawn by the noise routine, and his legs in the four stored positions. The demo uses the browser's random numbers.</p></div>
+<footer>Drawing <code>$8B4F</code>, mirrored <code>$8D58</code>, noise <code>$8CAD</code> and <code>$8D02</code>, mirror table <code>$8000</code>. RoboCop's parts are listed at <code>$9CCE</code> and <code>$9CF2</code>, the enemies' at <code>$AF00</code>. The noise is switched on at <code>$9879</code>.</footer>
+</main>
+<script>
+const T=RC.hero.map(grid),L=RC.legs.map(grid),c=$('#c').getContext('2d'),d=$('#d').getContext('2d');
+function part(c,G,cx,foot,s,flip,noise){const col=flip?8+G.dx*8+8-G.w*8:-G.dx*8;sprite(c,G,cx+col*s,foot-G.dy*s,s,flip,noise);}
+function draw(){const x=+$('#x').value,k=x>>2,s=6,fl=$('#f').checked,t=T[+$('#a').value],gap=$('#s').checked?30:0,l=L[fl?7-k:k];c.fillStyle='#22303a';c.fillRect(0,0,720,330);
+ c.fillStyle='#52606b';for(let i=-1;i<13;i++){const p=(i*64-(x*2)%64)|0;c.fillRect(p,306,32,8);}
+ part(c,l,200,302,s,fl);part(c,t,200,302-l.dy*s-gap,s,fl);
+ L.slice(0,8).forEach((g,i)=>{const on=g===l;const X=420+i%4*74,Y=112+(i>>2)*110;if(on){c.fillStyle='#3d5160';c.fillRect(X-10,Y-70,72,84);}part(c,g,X+4,Y,2,false);text(c,String(i+1),X+26,Y+28,on?COL.y:COL.dim,'13px system-ui,sans-serif','center');});
+ $('#t').textContent=`Legs ${L.indexOf(l)+1} of 8, ${l.w*8} by ${l.h} pixels, with an upper body of ${t.w*8} by ${t.h}.`;}
+let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a<60)return;a=0;const s=$('#x');s.value=(+s.value+($('#f').checked?31:1))%32;draw();});
+$('#x').oninput=()=>{pl.pause();draw();};$('#a').onchange=$('#f').onchange=$('#s').onchange=draw;draw();
+const E=RC.el.map(grid),U=grid(RC.et[0x28]),H=RC.shift.map(grid);
+function dr(){d.fillStyle='#22303a';d.fillRect(0,0,720,230);const n=$('#z').checked;[[60,false],[210,n]].forEach(([x,q])=>{part(d,E[1],x,210,4,false,q);part(d,U,x,210,4,false,q);});H.forEach((g,i)=>part(d,g,370+i*90,210,3,false));}
+let b=0;player($('#q'),dt=>{b+=dt;if(b>60){b=0;dr();}});$('#z').onchange=dr;dr();
+</script></html>

@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painting with angles</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script><script src="js/view.js"></script>
+<main>
+<h1>Painting with angles</h1>
+<p class="lead">Solid hills, trees and towers, with nothing in front that should be behind. The order of the work does most of it.</p>
+<h2>Direction is position</h2>
+<p>Hold up your thumb and look at a far hill. How far must you turn your head to look at it? That angle is all the game needs. It works out two for every corner of the land: how far to the side, and how far up or down.</p>
+<p>A full circle has 256 steps. The picture is 20 steps wide, and one step is 12 pixels. One step up or down is 16 pixels. There is no other projection. To look 8 steps to the right, the game subtracts 8 from all the side angles, and the same picture is 96 pixels further left.</p>
+<p>The price is that straight lines should look slightly bent. The game draws them straight between two corners. With a view of only 28 degrees, you won't notice.</p>
+<h2>Far first, then near</h2>
+<p>The game never asks if something is hidden while it paints. It starts at the far side of the land and comes closer, row by row. What is near is painted over what is far. Within a row it starts at both ends and works towards the column in front of you, because the middle is nearest.</p>
+<div class="lab"><b>A real view, square by square</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Painted <input type="range" id="s" min="0" max="100" value="100"></label></div>
+<div class="row"><button id="l">Turn left</button><button id="r">Turn right</button><label><input type="checkbox" id="o"> Start with the nearest instead</label><label>Landscape <select id="n"><option value="207">207</option><option value="449">449</option><option value="359">359</option><option value="588">588</option><option value="217">217</option></select></label></div>
+<p class="cap" id="t"></p></div>
+<p>The demo is my version of the game's routines, including its rounding. I compared 24 views from random landscapes with the real game. Out of a million pixels, 99.86% were the same, and seven of the pictures were identical. The rest are single dots along very long edges, which the game cuts into parts.</p>
+<p>The same order works in all four directions. The game turns the map by quarter turns, so that you always look "north".</p>
+<h2 id="fill">Two columns</h2>
+<p>All shapes have three or four corners. The game goes around the corners in order and draws each edge into a list, not on the screen. The list has two columns with one entry for every line of the picture.</p>
+<ul><li>If the edge goes <b>up</b>, its position goes into the left column.</li><li>If it goes <b>down</b>, it goes into the right column.</li></ul>
+<p>Then it fills every line from left to right. Now imagine the back of a tower. You see its corners in the opposite order. The left edge lands in the right column and the other way round. The first line has its left side to the right of its right side, so the routine stops at once.</p>
+<div class="lab"><b>Drag a corner across the shape</b>
+<canvas id="d" width="760" height="360" style="width:100%;touch-action:none"></canvas>
+<div class="row"><button id="f">See it from behind</button></div>
+<p class="cap" id="u"></p></div>
+<p>In those 24 views, 303 of 666 object faces that were on the screen were dropped this way.</p>
+<h2 id="dots">Three greys that never clash</h2>
+<p>The screen has only two colours, so the game mixes dots. One pattern is a chequerboard, one is two pixels wide, one is solid. For a chequerboard every second line must be shifted by one pixel. The fill loop has two empty instructions. Before a shape is drawn, the game overwrites none, one or both of them with "rotate by one bit". So the pattern shifts itself as it goes down.</p>
+<p>The ends of a line come from a small table that holds each possible byte, already mixed with a dark or bright outline. Objects 15 or more squares away get no outline, because it would turn them into a blob.</p>
+<h2>Turning without turning</h2>
+<p>A tree or a sentry is a list of corners. But a corner isn't stored as left, forward and up. It is stored as an angle, a distance and a height. To turn the Sentinel, the game adds one number to all angles. For comparison: with ordinary positions, every corner would need four multiplications.</p>
+<footer>Order <code>$9DA5</code>, angles <code>$A071</code>, edges <code>$A7EA</code> and <code>$A975</code>, filling <code>$98FD</code>, objects <code>$B7CD</code>, patterns <code>$C2F1</code>, edge bytes <code>$6F00</code>. The projection, the order and the two columns are from the original, see <a href="https://thesentinel.bbcelite.com/deep_dives/drawing_the_landscape_view.html">Moxon's article</a>. The dot patterns are made for the Spectrum screen.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),START={207:[144,253],449:[232,1],359:[152,1],588:[128,253],217:[240,253]};let L,w,yaw,pit,list,n=207;
+function load(){n=+$('#n').value;L=generate(n);w=world(L);[yaw,pit]=START[n];look();}
+function look(){list=paintList(w,62,yaw,pit);draw();}
+function draw(){const k=Math.round(+$('#s').value/100*list.length),s=screen(),q=$('#o').checked?list.slice().reverse():list;for(let i=0;i<k;i++)fill(s,q[i].pts,q[i].col,q[i].far);
+ c.fillStyle='#15171c';c.fillRect(0,0,760,420);showBits(c,s,14,26,2,INK[L.watchers-1]);text(c,'What you see',14,18,COL.dim,'13px system-ui,sans-serif');text(c,'The map',512,18,COL.dim,'13px system-ui,sans-serif');
+ const seen=new Set(q.slice(0,k).map(a=>a.z*32+a.x)),z=7.4,x0=512,y0=26,me=w.o[62];drawMap(c,L,x0,y0,z,(x,zz)=>seen.has(zz*32+x)?'#c9971c':null);
+ c.strokeStyle='#fff';for(const e of[-10,10]){const a=(yaw+e)/128*Math.PI;c.beginPath();c.moveTo(x0+(me.x+.5)*z,y0+(30.5-me.z)*z);c.lineTo(x0+(me.x+.5+Math.sin(a)*12)*z,y0+(30.5-me.z-Math.cos(a)*12)*z);c.stroke();}
+ text(c,'yellow: painted so far',512,276,COL.y,'13px system-ui,sans-serif');text(c,'red: the Sentinel',512,296,COL.r,'13px system-ui,sans-serif');text(c,'white: you',512,316,'#fff','13px system-ui,sans-serif');
+ $('#t').textContent=`${k} of ${list.length} shapes. You look at ${(yaw*360/256).toFixed(0)} degrees.`+($('#o').checked?' In the wrong order, far things cover near ones.':'');}
+$('#s').oninput=()=>{pl.pause();draw();};$('#o').oninput=draw;$('#n').oninput=load;$('#l').onclick=()=>{yaw=yaw-8&255;look();};$('#r').onclick=()=>{yaw=yaw+8&255;look();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<60)return;t=0;$('#s').value=(+$('#s').value+1)%101;draw();},false);load();
+const d=$('#d').getContext('2d'),cv=$('#d');let Q=[[8,0x3c],[14,0x4e],[34,0x4b],[29,0x3a]],hot=-1;const Z=14,OX=20,OY=40,TOP=0x50,px=p=>[OX+p[0]*Z+7,OY+(TOP-p[1])*Z+7];
+function shape(){d.fillStyle='#15171c';d.fillRect(0,0,760,360);const o=outline(Q),wd=38;text(d,'The shape',OX,26,COL.dim);text(d,'line',576,26,COL.dim,'13px system-ui,sans-serif');text(d,'left',632,26,COL.g,'13px system-ui,sans-serif');text(d,'right',690,26,COL.r,'13px system-ui,sans-serif');let ok=0;
+ for(let y=TOP;y>TOP-22;y--){const yy=OY+(TOP-y)*Z;d.fillStyle='#1b1d24';d.fillRect(OX,yy,wd*Z,Z-1);if(!o||y>o.hi||y<o.lo)continue;const l=o.L[y],r=o.R[y];if(r>=l){ok++;d.fillStyle='#7a6a1c';d.fillRect(OX+l*Z,yy,(r-l+1)*Z,Z-1);}
+  d.fillStyle=COL.g;d.fillRect(OX+l*Z,yy,Z-1,Z-1);d.fillStyle=COL.r;d.fillRect(OX+r*Z+(l===r?Z/2:0),yy,l===r?Z/2-1:Z-1,Z-1);const f='13px ui-monospace,monospace';text(d,TOP-y,600,yy+12,'#888',f,'right');text(d,l,656,yy+12,COL.g,f,'right');text(d,r,718,yy+12,COL.r,f,'right');}
+ d.strokeStyle='#fff';d.lineWidth=1.5;Q.forEach((p,i)=>{const[a,b]=px(p),[e,f]=px(Q[(i+1)%4]),m=[(a+e)/2,(b+f)/2],g=Math.atan2(f-b,e-a);d.beginPath();d.moveTo(a,b);d.lineTo(e,f);d.moveTo(m[0]-9*Math.cos(g-.5),m[1]-9*Math.sin(g-.5));d.lineTo(m[0],m[1]);d.lineTo(m[0]-9*Math.cos(g+.5),m[1]-9*Math.sin(g+.5));d.stroke();d.beginPath();d.arc(a,b,6,0,7);d.fillStyle='#fff';d.fill();});
+ $('#u').textContent=ok?'Green comes from edges that go up, red from edges that go down. '+ok+' lines are filled.':'Every line starts to the right of where it ends. Nothing is painted: this is a back side.';}
+const at=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;return[Math.max(0,Math.min(37,Math.round(((e.clientX-r.left)*k-OX-7)/Z))),Math.max(TOP-21,Math.min(TOP,Math.round(TOP-((e.clientY-r.top)*k-OY-7)/Z)))];};
+cv.onpointerdown=e=>{const p=at(e);let b=5;hot=-1;Q.forEach((q,i)=>{const g=Math.hypot(q[0]-p[0],q[1]-p[1]);if(g<b){b=g;hot=i;}});if(hot>=0)cv.setPointerCapture(e.pointerId);};cv.onpointermove=e=>{if(hot<0)return;Q[hot]=at(e);shape();};cv.onpointerup=()=>hot=-1;
+$('#f').onclick=()=>{Q.reverse();shape();};shape();
+</script></html>

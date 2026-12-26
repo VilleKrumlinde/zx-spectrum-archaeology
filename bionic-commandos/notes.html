@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, developer leftovers, a comparison with a later game, and what I don't know.</p>
+<h2 id="memory">A stage that remembers</h2>
+<p>Stage one has a list of 41 enemies and boxes, six bytes each: a state, a type, the place now and the place at the start. When a new part of the map comes into view, the game looks through the list and brings to life what is there.</p>
+<p>When the view scrolls, the game writes the current map square of each of these enemies into its note. I let one soldier fall, scrolled away, and found the new square in the list. A defeated enemy keeps the mark "in use", so it is not made again. Losing a life doesn't reset the list, but starting the stage does: the second pair of numbers is copied over the first.</p>
+<p>A few other enemies are not in any list. They are made at random at the edges, and are forgotten when they leave.</p>
+<h2 id="dice">Dice inside the jump table</h2>
+<p>A standing soldier draws a number from 0 to 15 every 16 updates. It picks one of 16 entries in a table of actions:</p>
+<div class="scroll"><table><tr><th>Action</th><th>Entries of 16</th><th>Seen in 151 draws</th></tr>
+<tr><td>walk</td><td>7</td><td>73</td></tr><tr><td>stand, turn around</td><td>5</td><td>39</td></tr><tr><td>drop to a lower floor</td><td>2</td><td>17</td></tr><tr><td>shoot</td><td>1</td><td>16</td></tr><tr><td>throw something in an arc</td><td>1</td><td>6</td></tr></table></div>
+<p>Dropping only happens if you are not above the soldier. Otherwise he goes back to standing. Before a shot he takes aim for 17 updates, about 0.7 seconds, and chooses between straight, up and down by comparing your height with his.</p>
+<h2 id="random">Random numbers that count</h2>
+<p>The random number routine keeps two bytes. I ran it until it repeated: that took 65,536 calls, the longest possible for two bytes. But the routine hands out only the lower byte, and that one simply grows by 137 each time. The well mixed upper byte is never given out.</p>
+<p>It still works in the game. Many enemies share the routine, and how often it is called depends on what happens. Nobody would notice, but the next number is always the last one plus 137.</p>
+<h2>Weapons</h2>
+<p>There are four weapons, described by three short tables: how many shots may fly at once (2, 1, 4 or 1), how long they fly (10 updates, or 100 for the second), and how much they hurt (1, 1, 1 or 5). The second weapon also passes through enemies. You must let go of the button before you can shoot again.</p>
+<p>The boxes come down by parachute and can be collected with the arm from a distance. Your own hero arrives by parachute too, at the start of each life, and you can steer him.</p>
+<h2>An arm that stuns</h2>
+<p>If the arm touches an enemy, it does not kill him. It sets a "hit by the arm" bit, turns him around and starts to come back. What happens then is up to each enemy type. I read that part in the code. Some soldiers have an arm of their own. The code lets them pull themselves up by a chain, drawn with the same routine as yours.</p>
+<h2>Blinking</h2>
+<p>After a hit, figures blink because they are drawn in only one update out of three. There is one shared counter for all of them.</p>
+<h2 id="sound">Sound from the ROM</h2>
+<p>The speaker is moved by the processor, with a delay between the clicks. For a rough noise, the delays must be uneven. The game reads them from the Spectrum's ROM: a shot is 26 clicks, with lengths taken from program bytes of the ROM. The game stands still while a sound plays. My emulator has no ROM, so I know this from the code and did not hear it.</p>
+<p>I found no music in this copy, and no code that uses the sound chip of the 128K machine. Spectrum Computing lists Tim Follin for the music, so other versions may have had it.</p>
+<h2>Text in the middle of the program</h2>
+<p>Messages are written directly after the call that prints them. The print routine takes its own return address, reads letters from there until a zero, and then jumps to the byte after it. No list of messages is needed.</p>
+<h2 id="left">Left by the developers</h2>
+<ul><li><b>A cable to another computer?</b> At the start of the program sits an unused routine. It waits for the number 3, receives an address and a length, and stores what follows, all through a routine at <code>$3A00</code>. In a normal Spectrum that part of the ROM is empty. My guess is that it loaded the game from a development machine with special hardware.</li>
+<li><b>A trap.</b> If a patch would be put back in the wrong place, the game flashes the border in random colours until you press U. It should never happen.</li>
+<li><b>A check that checks nothing.</b> After each figure the code compares how full the patch memory is. Then it says "return if there is room", followed by "return".</li>
+<li><b>A correction in passing.</b> When a stage has its lists at an address 32 bytes too high, the game moves the five pointers back. This stage doesn't need it.</li></ul>
+<h2>Loading the other stages</h2>
+<p>There are five stages, and one fits in memory. Each brings its own map, tiles, enemy pictures and lists from tape, 9,984 bytes in two blocks. The game has its own fast loader for this. The bytes on tape are scrambled with a running code, and a stage that is already in memory is not loaded again.</p>
+<h2>Compared with Ghouls 'n' Ghosts</h2>
+<p>Mike Follin programmed <a href="../ghouls-n-ghosts/index.html">Ghouls 'n' Ghosts</a> a year later, so I compared the two. Eleven pieces of code or data are identical, 286 bytes in total. About 210 of them belong to choosing and reading the controls. The rest saves the registers at an interrupt, looks up tables, finds a colour on the screen and draws three special characters. Nothing of the drawing engine is shared.</p>
+<div class="scroll"><table><tr><th></th><th>Bionic Commandos (1988)</th><th>Ghouls 'n' Ghosts (1989)</th></tr>
+<tr><td>Picture</td><td>hidden copy, shown in one go</td><td>painted directly on the screen</td></tr>
+<tr><td>Scrolling</td><td>four steps of a whole tile</td><td>two pixels at a time</td></tr>
+<tr><td>Map</td><td>one byte per tile, 32 tiles</td><td>half a byte per tile, turned into instructions</td></tr>
+<tr><td>PUSH is used</td><td>to copy the hidden picture</td><td>to paint the tiles</td></tr>
+<tr><td>Start of painting</td><td>about 15,400 cycles into the frame</td><td>14,400 to 16,900 cycles into the frame</td></tr>
+<tr><td>Until then</td><td>an empty copy</td><td>writes the row programs</td></tr>
+<tr><td>Scenery behind figures</td><td>saved and put back</td><td>painted again</td></tr>
+<tr><td>Objects</td><td>16 places of 16 bytes</td><td>16 places of 16 bytes</td></tr></table></div>
+<p>So the earlier game has the same timing, the same object layout and the same speed of 25 updates. The famous part of the later one, the map made of instructions, is not here yet. With <a href="../bubble-bobble/index.html">Bubble Bobble</a>, his game from 1987, I found only four short pieces in common: saving registers, one sound loop and a few bytes of the score.</p>
+<h2 id="how">How I worked</h2>
+<p>I read the program from $8000 to $C970, ran it in an emulator, and changed single bytes to see what they are for. To reach other parts of stage one I changed the starting place of the camera. For long runs the hero could not be hurt.</p>
+<p>The snapshot was saved with the wrong interrupt mode. As it is, the game runs but its clock stands still. The scripts switch to mode 2, which the game's own table is made for. The numbers in the score panel use the letters of the ROM, which my emulator doesn't have. For the screenshot I supplied simple digits of my own.</p>
+<h2 id="limits">Limits and open questions</h2>
+<ul><li>Only stage one is in the snapshot. I read the code for enemies of later stages, but could not see them.</li>
+<li>I did not play the stage from start to finish without help, and did not see the ending.</li>
+<li>Times were measured without memory contention, unless noted.</li>
+<li>The soldiers' own arms, the effect of the hero's arm on each enemy, and the weapon tables were read in the code and not tested one by one.</li>
+<li>The purpose of the unused loader at the start is a guess.</li></ul>
+<footer>Enemy list <code>$C9FA</code>, new enemies <code>$88BA</code>, notes written at <code>$B34B</code>. Soldier actions <code>$C2A0</code>. Random numbers <code>$8B42</code>. Weapons <code>$BCE3</code> and <code>$BFCA</code>. Arm against enemies <code>$99F4</code>. Blinking <code>$B71E</code>. Sounds <code>$BCCF</code>, <code>$BC42</code>, <code>$9FFE</code>. Printing <code>$AC8C</code>. Unused loader <code>$8003</code>, trap <code>$B9FA</code>, empty check <code>$B76E</code>, pointer correction <code>$8CE9</code>. Tape loader <code>$C6DE</code> and <code>$C839</code>. Release details: <a href="https://spectrumcomputing.co.uk/entry/9309/ZX-Spectrum/Bionic_Commando">Spectrum Computing</a>.</footer>
+</main>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: walking to where the shot fits</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Walking to where the shot fits</h1>
+<p class="lead">The gunmen can only shoot in eight directions. They make up for it by choosing where to stand.</p>
+<h2>One subtraction</h2>
+<p>An enemy who has nothing to do compares his height with RoboCop's. If both are on the same floor, he wants to be 58 pixels away, and then shoots straight ahead. If he is too close, he walks off for 27 steps and thinks again.</p>
+<p>On different floors, he needs a diagonal. A diagonal shot goes equally far sideways and down. So the right place is where the sideways distance equals the difference in height. The game subtracts one from the other, and the result is the number of steps to walk. One step is two pixels, so the height difference is halved first.</p>
+<pre><code>97AC  SUB $0A
+97AE  LD D,A          <i>; half the difference in height</i>
+97AF  LD A,E          <i>; where the enemy is</i>
+97B0  SUB $3E         <i>; minus where RoboCop is</i>
+      ...
+97BC  SUB D           <i>; the rest is the way to go</i>
+97BD  LD C,4          <i>; then shoot down to the left</i>
+97BF  JP NC,$984E</code></pre>
+<p>RoboCop always stays in the same column of the screen, so his position is simply a constant.</p>
+<div class="lab"><b>Place a gunman</b>
+<canvas id="c" width="720" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label style="flex:1">Gunman's place <input type="range" id="x" min="12" max="110" value="110"></label></div>
+<div class="row"><label>Floors <select id="f"><option value="d">Gunman above</option><option value="s">Same floor</option><option value="u">Gunman below</option></select></label>
+<label><input type="checkbox" id="l"> From the factory stage on</label></div>
+<p id="t"></p>
+<p class="cap">The decision is a copy of the game's routine, with the game's own figures. The shot is drawn slower than in the game, and RoboCop doesn't move or shoot back. The gunman stops at the edge of the picture.</p></div>
+<h2>He doesn't track you</h2>
+<p>The plan is made once. While the enemy walks his steps, he doesn't look again. If you keep moving, he arrives at a place that was right a moment ago. That makes the gunmen dangerous but not perfect, and it costs almost no time.</p>
+<p>Then comes a burst of three shots with a fixed pose. A table gives the upper body, the legs, the position of the gun's muzzle and the direction for each kind of shot.</p>
+<h2>Getting smarter</h2>
+<p>What if a gunman above you is already too close for the diagonal? In the first street stages he walks away from you and shoots back over the edge. From the factory on, the same routine takes another branch. He walks until he is directly above you, and shoots straight down.</p>
+<p>That is one comparison with the number of the stage. A gunman below you never does this. If he is too close, he walks away and thinks again.</p>
+<h2>A gunman who runs away</h2>
+<p>The rule for a gunman below you and to your right looks like a mistake. On the left side, he walks up to the diagonal and shoots. On the right side, the same test is the wrong way round. He runs away even when he is far enough, and shoots only if he happens to stand within a step or two of the right place. Choose "Gunman below" in the demo and try both sides.</p>
+<pre><code>982E  SUB D           <i>; sideways distance minus height</i>
+982F  ADD A,2         <i>; carry only for -2 and -1</i>
+9831  JR NC,$9800     <i>; everything else: walk away</i></code></pre>
+<h2>Did I read it correctly?</h2>
+<p>I placed an enemy at 4,000 random positions, let the game decide, and compared the results with my copy. In 3,985 cases the game reached a decision in the normal way, and all agreed. In the other 15 my measurement was disturbed. In normal play, too, diagonal shots came from the right distance: 62 to 90 pixels to the side for a height difference of 81.</p>
+<footer>Decision <code>$979D</code>, poses <code>$5E28</code>, burst <code>$9711</code>, directions <code>$842D</code>. The five enemies are records of 11 bytes at <code>$8473</code>. Each record contains the address of the routine for what the enemy is doing now.</footer>
+</main>
+<script>
+function decide(ex,ey,py,lv,rb){const c=py<ey?1:0,a=((((py-ey)&255)>>1|c<<7)+10)&255;let q;
+ if(a<20){let C=5+rb;q=(ex-0x3d)&255;if(q&128){C=(C-1)&~4;q=((0x3d-ex)&255)-0x20;return q>=0?['R',q+4,C]:['L',0x1c,255];}q-=0x20;return q>=0?['L',q+4,C]:['R',0x1c,255];}
+ if(!(a&128)){const d=a-10;q=(ex-0x3e)&255;if(!(q&128)){const z=q-d;return z>=0?['L',z+4,4]:lv<3?['R',0x24,4]:['L',q+4,3];}q=(0x3e-ex)&255;const z=q-d;return z>=0?['R',z+4,2]:lv<3?['L',0x1c,2]:['R',q+4,3];}
+ const d=(-(a-10))&255;q=(ex-0x3d)&255;if(!(q&128)){const z=(q-d)&255;return z>=254?['L',((z+2)&255)+4,8]:['R',0x1c,255];}
+ q=(0x3d-ex)&255;return q<d?['L',0x1c,255]:['R',((q-d-2)&255)+4,7];}
+const G={};for(const k in RC.et)G[k]=grid(RC.et[k]);const EL=RC.el.map(grid),HT=RC.hero.map(grid),HL=RC.legs.map(grid);
+// aim code -> torso, legs, looks left, muzzle, direction (from the table at $5E28)
+const POSE=[[0x2c,0x30,0,-23,8,0],[0x28,4,0,-35,8,0],[0x1c,4,0,-30,6,6],[0x20,0x24,0,-18,0,8],[0x1c,4,1,-30,-6,6],[0x28,4,1,-35,-8,0],[0x2c,0x30,1,-23,-8,0],[0x50,4,0,-36,6,-6],[0x50,4,1,-36,-6,-6]];
+const c=$('#c').getContext('2d'),s=3,OX=36,TOP=14;let e,py,ey,plan,wait,shots,walk,msg;
+function start(){e=+$('#x').value;const f=$('#f').value;py=f==='u'?45:126;ey=f==='d'?45:126;shots=[];walk=0;think();draw();}
+function think(){plan=decide(e,ey,py,$('#l').checked?4:0,Math.random()<.5?1:0);wait=0;const w=plan[0]==='R'?'right':'left';msg=`Plan: ${plan[1]-1} steps to the ${w}, `+(plan[2]===255?'then think again.':'then shoot '+['ahead','ahead','down','straight down','down','ahead','ahead','up','up'][plan[2]]+(plan[2]>=1&&plan[2]!==6?'':', crouching')+'.');}
+function put(G0,E,foot,flip){const x=flip?2*E-14+8*G0.dx-G0.w*8:2*E-16-8*G0.dx;sprite(c,G0,OX+x*s,TOP+(foot-G0.dy)*s,s,flip);}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,420);c.fillStyle='#22303a';c.fillRect(OX,TOP,216*s,128*s);c.fillStyle='#52606b';c.fillRect(OX,TOP+126*s,216*s,6);if(ey!==py)c.fillRect(OX,TOP+45*s,216*s,6);
+ const hx=13*8-HT[0].dx*8,aim=$('#f').value==='d'?1:$('#f').value==='u'?2:0;sprite(c,HL[1],OX+(13-HL[1].dx)*8*s,TOP+(py-HL[1].dy)*s,s);sprite(c,HT[aim],OX+(13-HT[aim].dx)*8*s,TOP+(py-22-HT[aim].dy)*s,s);
+ if(plan[1]>1||plan[2]===255){const fl=plan[0]==='L';put(EL[walk>>2&3],e,ey,fl);put(G[0x10],e,ey,fl);}else{const P=POSE[plan[2]];put(P[1]===4?EL[1]:G[P[1]],e,ey,!!P[2]);put(G[P[0]],e,ey,!!P[2]);}
+ c.fillStyle=COL.y;for(const q of shots)c.fillRect(OX+q.x*s-4,TOP+q.y*s-4,9,9);$('#t').textContent=msg;}
+function step(){shots.forEach(q=>{q.x+=q.dx/2;q.y+=q.dy/2;});shots=shots.filter(q=>q.x>0&&q.x<214&&q.y>0&&q.y<126);
+ if(plan[1]>1){plan[1]--;e+=plan[0]==='R'?1:-1;walk++;if(e<10||e>110){e=Math.max(10,Math.min(110,e));plan[1]=1;}}
+ else if(plan[2]===255)think();else{wait++;const P=POSE[plan[2]];if(wait%6===1&&wait<16)shots.push({x:2*e-10+(P[4]>0?14:P[4]<0?-14:0),y:ey+P[3],dx:P[4],dy:P[5]});if(wait>75)think();}draw();}
+let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a>=60){a=0;step();}});
+$('#x').oninput=$('#f').onchange=$('#l').onchange=start;start();
+</script></html>

@@ -1,0 +1,1 @@
+siteNav([['index.html','The Sentinel'],['landscape.html','Landscapes'],['code.html','Secret code'],['view.html','Drawing'],['turn.html','Turning'],['sight.html','Being seen'],['port.html','Translation'],['notes.html','Field notes']]);

@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four yes or no questions</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Four yes or no questions</h1>
+<p class="lead">Can I stand on it? Can I hook it? Does it stop me? Does it hurt? One byte per tile answers all of this, for two halves of the tile.</p>
+<h2>A map of 64 by 64 numbers</h2>
+<p>A stage is a grid of 64 by 64 tiles. Each tile is 32 pixels wide and 16 high, so the whole stage measures 2,048 by 1,024 pixels. The map is not compressed: one byte per tile, 4,096 bytes. There are up to 32 different tiles. Their pictures take 2,048 bytes and their colours 256.</p>
+<p>I drew the complete first stage from this data. While playing I also compared the game's hidden picture with my decoding, in 1,493 updates at 28 camera positions. Every pixel and colour was the same.</p>
+<h2>What the tiles mean</h2>
+<p>A second list has one byte for each of the 32 tiles. Four bits belong to the left half and four to the right half:</p>
+<div class="scroll"><table><tr><th>Bit in each half</th><th>Meaning</th><th>Example in stage one</th></tr>
+<tr><td>3</td><td>a floor to stand on</td><td>branches, grass</td></tr><tr><td>2</td><td>the arm can hold it</td><td>branches, grass, thorns</td></tr><tr><td>1</td><td>solid, can't walk in</td><td>rock</td></tr><tr><td>0</td><td>hurts</td><td>thorns, the coloured fence</td></tr></table></div>
+<p>So a rule in the game is one lookup and one <code>AND</code>. The man's feet ask for floor bits, the arm asks for hook bits. The artist can make a tile that looks like anything and decide separately how it behaves.</p>
+<div class="lab"><b>A corner of stage one, 24 by 24 tiles</b>
+<canvas id="c" width="768" height="384" style="width:100%;cursor:pointer"></canvas>
+<div class="row"><button id="l">Arm up left</button><button id="u">Arm up</button><button id="r">Arm up right</button><label>Show <select id="o"><option value="">nothing</option><option value="3">floor</option><option value="2">can be hooked</option><option value="1">solid</option><option value="0">hurts</option></select></label></div>
+<p id="t" class="mono"></p>
+<p class="cap">Click to put the man on the next floor below. The map, tiles and property bytes are the game's own. After a straight hit he climbs up, as in the game.</p></div>
+<h2>Only every other link looks</h2>
+<p>The arm moves eight pixels per update, but tiles are 16 pixels high. So the game only looks at the map when the tip is exactly at the top line of a tile. After twelve links without a hit, the arm comes back.</p>
+<p>To test the bytes I changed them in the running game. With hook bits on the empty sky, the arm got stuck in thin air after one link. Without hook bits on the branches, it went through them to its full length. With the floor bit removed, the man began to fall through the grass. With the hurt bit on the sky, he was hit at once.</p>
+<h2>Floors you can come through from below</h2>
+<p>Climbing up through a branch works because floors only count from above. The game looks at two places, one tile apart. There must be a floor at the feet and no floor in the tile above it. Inside a branch both are not true at once, so he passes through.</p>
+<h2>Walls you can shoot away</h2>
+<p>The fences in stage one hurt, but have no hook bit. That combination means "can be destroyed". After four shots the game writes tile 0, the sky, into the map. On two branches the tip breaks when you stand on it, in the same way. A list of 14 map places puts everything back when the stage starts again.</p>
+<footer>Lookup <code>$BDB7</code>, map <code>$7000</code>, tiles <code>$6800</code>, colours <code>$6700</code>, property bytes for each stage from <code>$92FB</code>. Floor test <code>$BCED</code>, arm test <code>$9991</code>, fence <code>$C073</code>, repair list <code>$C97A</code>. The bits 5 and 1, 6 and 2 and so on are the same question for the left and the right half. Reproduce the decoding with <code>tools/stage.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),BITC=[COL.r,'#c79bf2',COL.y,'#fff'];let mx=112,my=344,arm0=null,say='';
+const prop=(x,y)=>PR[tileAt(x>>5,y>>4)],half=(x,y)=>x&16?prop(x,y)&15:prop(x,y)>>4;
+function floorBelow(x,y){for(let r=Math.max(1,y>>4);r<24;r++)if(half(x+12,r*16)&8&&!(half(x+12,r*16-16)&8))return r*16-24;return 384-24;}
+function draw(){mapArea(c,0,0,24,24,0,0,1);const o=$('#o').value;if(o!=='')for(let r=0;r<24;r++)for(let h=0;h<48;h++)if(half(h*16,r*16)>>o&1){c.globalAlpha=.6;c.fillStyle=BITC[o];c.fillRect(h*16,r*16,16,16);c.globalAlpha=1;c.strokeStyle='#000';c.lineWidth=1;c.strokeRect(h*16+.5,r*16+.5,15,15);}
+ c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect((mx&~7)-4,my-4,32,32);if(arm0)drawArm(c,arm(arm0.dir,arm0.cx,arm0.cy,arm0.n),0,0,1);figure(c,arm0?(arm0.dir===1?8:11):0,!arm0||arm0.dir!==4,mx&~7,my,1);$('#t').textContent=say;}
+function shoot(dir){mx&=~7;arm0={dir,cx:dir===5?mx+8>>3:mx>>3,cy:my>>3,n:0,st:0};say='The arm goes out.';pl.play();}
+let t=0;const pl=(()=>{let on=false,last=0;const f=q=>{const dt=Math.min(100,q-last);last=q;if(on){t+=dt;if(t>90){t=0;step();}}requestAnimationFrame(f);};requestAnimationFrame(f);return{play(){on=true;},stop(){on=false;}};})();
+function step(){const a=arm0;if(!a){pl.stop();return;}
+ if(a.st===0){a.n++;const x=(a.cx+(a.dir===5?a.n:a.dir===4?-a.n:0))*8,y=(a.cy-a.n)*8,p=prop(x,y);if(!(y&15)&&!(p&0x22)&&p&0x44){a.st=a.dir===1?1:3;say='Hooked after '+a.n+' links.'+(a.dir===1?' He climbs.':' Now he could swing.');}
+  else if(a.n>=12||y<8||x<8||x>752){a.st=2;say='Nothing to hold. The arm comes back.';}}
+ else if(a.st===1){my-=8;a.cy--;a.n--;if(a.n<=0){my=((a.cy*8)>>4)*16-24;arm0=null;my=Math.max(0,my);say='He stands on the branch.';}}
+ else if(a.st===2){a.n--;if(a.n<=0)arm0=null;}else{a.st++;if(a.st>16)a.st=2;}
+ draw();}
+$('#l').onclick=()=>shoot(4);$('#u').onclick=()=>shoot(1);$('#r').onclick=()=>shoot(5);$('#o').onchange=draw;
+$('#c').onclick=e=>{const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)*768/b.width,y=(e.clientY-b.top)*384/b.height;arm0=null;mx=Math.max(8,Math.min(736,x-12))&~7;my=floorBelow(mx,y);say='';draw();};
+say='Pick a spot, then shoot the arm.';draw();
+</script></html>

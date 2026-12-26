@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ten thousand places from one short routine</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Ten thousand places from one short routine</h1>
+<p class="lead">A landscape has 32 by 32 corners. Stored as they are, 10,000 of them would fill ten megabytes. The game has room for one, so it makes them.</p>
+<h2>A number that shuffles itself</h2>
+<p>The random numbers come from a row of 40 bits. To get a new number, the row moves one place to the left, eight times. The empty place on the right is filled with a mix of two bits further along. The first eight bits are the result.</p>
+<p>That is not real chance. If you begin with the same 40 bits, you get the same numbers forever. The game begins with the four digits of the landscape number, followed by a 1 and zeros. So landscape 1234 is the same on every computer.</p>
+<h2>From noise to hills</h2>
+<div class="lab"><b>Build a landscape with the game's own steps</b>
+<canvas id="c" width="760" height="470" style="width:100%"></canvas>
+<div class="row"><label>Landscape <input type="number" id="n" min="0" max="9999" value="207" style="width:6em"></label><button id="r">Any other</button><button id="p"></button></div>
+<div class="row"><label>Step <input type="range" id="s" min="0" max="8" value="8"></label></div>
+<p class="cap" id="t"></p></div>
+<ol>
+<li><b>Noise.</b> Every corner gets a random height.</li>
+<li><b>Smooth, twice.</b> Each row is replaced by averages of four neighbours, then each column. It all happens again. The rows wrap around at the edges.</li>
+<li><b>Stretch.</b> Averages are all close to the middle, so the differences are multiplied and cut off. Heights now go from 1 to 11. How strong the stretch is, is random too.</li>
+<li><b>Remove spikes, twice.</b> If a corner is higher or lower than both neighbours, it moves to the closer one. This is a small idea with a big effect: it makes flat ground, and you can only stand on flat ground.</li>
+</ol>
+<p>The first pair of passes makes the land soft, and the second pair makes it playable. One routine does both, with a switch for the arithmetic in the middle.</p>
+<h2 id="place">Who stands where</h2>
+<p>The map is divided into 64 blocks of 4 by 4 squares. For each block, the game notes the highest flat square. The Sentinel gets one of the highest of all. Then that block and its eight neighbours are crossed out, and the first sentry gets one of the highest that are left. In this way the watchers stand high and keep their distance, and no distances are calculated.</p>
+<p>You and the trees must be placed lower than the lowest watcher. The game tries random squares until one fits. After 255 failures it raises the limit by one.</p>
+<p>The number of watchers is random, but the landscape number sets the odds and the limit. Landscapes 1 to 9 have one watcher, 10 to 19 at most two, and so on up to eight.</p>
+<h2>What is in all of them</h2>
+<div class="scroll"><table><tr><th>In 10,000 landscapes</th><th>Result</th></tr>
+<tr><td>Watchers, including the Sentinel</td><td>1 to 8. All eight in 2,603 landscapes, only one in 286</td></tr>
+<tr><td>Trees</td><td>10 to 32, on average 20.6</td></tr>
+<tr><td>Random numbers used</td><td>1,253 to 1,921</td></tr>
+<tr><td>Highest corner</td><td>7 to 11</td></tr></table></div>
+<p>These numbers come from my own version, not from playing. To check it, I let the game build 308 landscapes and compared all 961 squares and every object, including the direction it looks. There was no difference.</p>
+<h2>Packing it</h2>
+<p>Each square needs a height and a shape, such as "flat", "slope to the north" or "one corner up". There are 16 shapes and 11 heights, so both fit in one byte. A square with an object on it holds the number of the object instead, and the object remembers the ground. The map takes one kilobyte.</p>
+<footer>Random numbers <code>$AD1F</code>, seed <code>$607B</code>, landscape <code>$A406</code>, passes <code>$A54B</code>, shapes <code>$A659</code>, watchers <code>$8B50</code>, you and the trees <code>$8530</code>. The method is Geoff Crammond's, see <a href="https://thesentinel.bbcelite.com/deep_dives/generating_the_landscape.html">the original version explained</a>. Reproduce with <code>tools/landscape.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),NM=[['noise','Noise: 1,024 random heights'],['smooth1','Smoothed once'],['smooth2','Smoothed twice: soft, but nearly flat'],['scaled','Stretched, and cut to the heights 1 to 11'],['spikes1','Spikes removed once'],['spikes2','Spikes removed twice: now there is flat ground'],[0,'The Sentinel (red) and its sentries (yellow)'],[1,'You (white), always lower than the watchers'],[2,'Trees (green). The landscape is ready']];
+let n=207,S={},L;
+function make(){S={};L=generate(n,(k,m)=>S[k]=m);draw();}
+function draw(){const k=+$('#s').value,key=NM[k][0],M=typeof key==='string'?S[key]:L.h,raw=k<3;c.fillStyle='#15171c';c.fillRect(0,0,760,470);
+ const H=(x,z)=>raw?M[z][x]/255*11:M[z][x],X=(x,z)=>380+(x-z)*11.4,Y=(x,z,h)=>96+(x+z)*5.4-(h-5)*9;
+ const who=typeof key==='string'?[]:L.objs.filter(o=>o.type===5||o.type===1||key>=1&&o.type===0||key>=2&&o.type===2);
+ for(let s=0;s<61;s++)for(let x=Math.max(0,s-30);x<=Math.min(30,s);x++){const z=s-x,a=H(x,z),b=H(x+1,z),d=H(x,z+1),e=H(x+1,z+1),flat=a===b&&b===d&&d===e,m=(a+b+d+e)/4;
+  c.fillStyle=flat?((x^z)&1?'#1c7a45':'#16603a'):`hsl(205 30% ${Math.max(12,30+m*2+(b+a-d-e)*4)}%)`;c.strokeStyle='#0008';c.lineWidth=.6;c.beginPath();c.moveTo(X(x,z),Y(x,z,a));c.lineTo(X(x+1,z),Y(x+1,z,b));c.lineTo(X(x+1,z+1),Y(x+1,z+1,e));c.lineTo(X(x,z+1),Y(x,z+1,d));c.closePath();c.fill();c.stroke();
+  for(const o of who)if(o.x===x&&o.z===z){const px=X(x+.5,z+.5),py=Y(x+.5,z+.5,o.h);c.fillStyle={0:'#fff',1:COL.y,2:'#35d07f',5:COL.r}[o.type];const h=o.type===5?26:o.type===2?13:16;if(o.type===5){c.fillRect(px-6,py-12,12,12);c.fillRect(px-3,py-h-6,6,h-4);}else{c.beginPath();c.moveTo(px-5,py);c.lineTo(px+5,py);c.lineTo(px,py-h);c.fill();}}}
+ text(c,`${k+1}. ${NM[k][1]}`,16,28);text(c,'Landscape '+String(n).padStart(4,'0'),744,28,COL.dim,'15px system-ui,sans-serif','right');
+ const fl=k<5?0:L.shape.flat().filter((v,i)=>!v&&i%32<31&&i<992).length;
+ $('#t').textContent=k===8?`${L.watchers} watcher${L.watchers>1?'s':''}, ${L.trees} trees, ${fl} flat squares of 961. ${L.draws} random numbers were used.`:k===3?`The stretch of this landscape is ${L.scale}. It can be 14 to 36.`:'Green squares are flat. The picture is my own drawing, and the numbers are the game\'s.';}
+$('#s').oninput=()=>{pl.pause();draw();};$('#n').oninput=()=>{n=Math.max(0,Math.min(9999,Math.floor(+$('#n').value)||0));make();};$('#r').onclick=()=>{n=Math.floor(Math.random()*10000);$('#n').value=n;make();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<1200)return;t=0;$('#s').value=(+$('#s').value+1)%9;draw();},false);make();
+</script></html>

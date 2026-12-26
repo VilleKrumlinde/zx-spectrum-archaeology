@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The next eight digits</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>The next eight digits</h1>
+<p class="lead">You can only enter a landscape if you know its code. The game knows all 10,000 codes, but they are not in it.</p>
+<p><img src="img/code.png" alt="The screen after winning: the secret entry code for landscape 1238 in large solid letters, with the Sentinel on its tower at the right" width="512"></p>
+<h2>Keep the tap running</h2>
+<p>The <a href="landscape.html">landscape generator</a> uses up more than a thousand random numbers. When the last tree stands, the game takes some more. It throws 38 pairs away and compares the next four pairs with the eight digits you typed. That's all.</p>
+<p>It means that the code depends on everything before it. If a landscape has one tree more or less, or one watcher tries one more square, the generator stops at another place and the code is different.</p>
+<div class="lab"><b>The generator, bit by bit</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><label>Landscape <input type="number" id="n" min="0" max="9999" value="7" style="width:6em"></label><button id="one">One bit</button><button id="eight">One number</button><button id="p"></button></div>
+<div class="row"><label>What happens at the end <select id="m"><option value="0">A fair win</option><option value="1">No watcher ever looked around</option><option value="2">You are not on the tower</option></select></label></div>
+<p class="cap" id="t"></p></div>
+<p>I checked this with 308 landscapes. The game accepted every code that my version predicted. When I changed one digit, it refused every time.</p>
+<p>Eight digits allow a hundred million codes, so you would expect hardly any repeats. Still, nine pairs of landscapes share a code. For example, 728 and 1527 have the same one. The digits are not evenly spread: 4 to 9 come up twice as often as 0 to 3, because a value above 9 is simply reduced by 6.</p>
+<h2 id="traps">Traps</h2>
+<p>In 1987 people changed games to get infinite energy, or to jump straight to the end. The program has several surprises for them. They come from the original version, and the Spectrum version keeps them.</p>
+<h3>The return address that changes</h3>
+<p>A subroutine remembers where to go back to. That address is on the stack, a pile of numbers in memory. The routine that removes spikes from the hills has two extra lines that have nothing to do with hills. They replace the address at the bottom of the pile.</p>
+<pre><code>A5CF  LD HL,($C253)    <i>; where the stack began</i>
+A5D2  DEC HL
+A5D3  LD A,$BB
+A5D5  LD (HL),A
+A5D6  DEC HL
+A5D7  LD A,$7A
+A5D9  LD (HL),A        <i>; the caller will now "return" to $BB7A</i></code></pre>
+<p>If you read the main program, you see a call to the landscape routine. Next comes the message WRONG SECRET CODE. It looks as if no code could ever be right. The real path, with watchers, trees and the start of the game, is never mentioned.</p>
+<h3>A start address that nobody wrote down</h3>
+<p>When the code is right, the game must start. That address isn't in the program either. It is made from a byte that says what the Sentinel is standing on. The tower is always object 63, which makes the byte <code>$7F</code>. Add <code>$32</code> and you get <code>$B1</code>. Subtract one and you get <code>$B0</code>. The game starts at <code>$B1B0</code>. If the Sentinel isn't on its tower, the program jumps into nowhere.</p>
+<h3>You win, but the code is wrong</h3>
+<p>The last two traps are quiet. When you move into a new body, the game walks down the pile of objects under your feet and notes if it ends at the tower. And when a watcher looks around for the first time, it leaves a mark. Both are read much later, when you have won and the next code is shown.</p>
+<p>I put the player on the winning square by changing memory, before anybody had looked around. The game congratulated me and showed a code for landscape 130. It was wrong after the second digit. When I let the watchers wake up first, the code was right. With the other mark missing, all eight digits were wrong. In the demo you can choose both cases.</p>
+<footer>Code check <code>$8592</code>, code display <code>$AF87</code>, hidden return address <code>$A5CF</code>, tower mark <code>$7671</code> and <code>$60E6</code>, watcher mark <code>$6075</code> set at <code>$9048</code> and read at <code>$AD9F</code>. Mark Moxon describes <a href="https://thesentinel.bbcelite.com/deep_dives/anti-cracker_checks.html">the same checks in the original</a>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let b,log,bit,num,n=7;
+function reset(){const d=String(n).padStart(4,'0');b=[...[parseInt(d.slice(2),16),parseInt(d.slice(0,2),16),1,0,0].reduceRight((a,v)=>a+v.toString(2).padStart(8,'0'),'')].map(Number);log=[];bit=0;num=0;draw();}
+function one(){const v=b[20]^b[7];b.shift();b.push(v);if(++bit%8===0){log.push(parseInt(b.slice(0,8).join(''),2));num++;}}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);const X=i=>22+i*18;text(c,'40 bits. Every step moves them one place to the left.',22,26,COL.dim);
+ b.forEach((v,i)=>{c.fillStyle=i<8?'#4a3f10':'#1b1d24';c.fillRect(X(i),62,16,30);c.strokeStyle=i===20||i===7?COL.c:'#444';c.lineWidth=i===20||i===7?2:1;c.strokeRect(X(i),62,16,30);text(c,v,X(i)+8,83,v?COL.y:'#888','15px ui-monospace,monospace','center');});c.lineWidth=1;
+ c.strokeStyle=COL.c;for(const i of[7,20]){c.beginPath();c.moveTo(X(i)+8,94);c.lineTo(X(i)+8,116);c.stroke();}c.beginPath();c.moveTo(X(7)+8,116);c.lineTo(X(39)+26,116);c.lineTo(X(39)+26,78);c.stroke();
+ text(c,'the two blue bits are compared: equal gives 0, different gives 1',X(8),134,COL.c,'13px system-ui,sans-serif');text(c,'result',X(0),54,COL.y,'13px system-ui,sans-serif');
+ text(c,`Numbers so far: ${num}`,22,166,COL.dim);text(c,log.slice(-14).join('  ')||'none yet',22,190,'#eee','15px ui-monospace,monospace');
+ const m=+$('#m').value,g=generate(n),f=generate(n,()=>{},m===2?61:0,m===1?2:0);
+ text(c,`After ${g.draws-84} numbers landscape ${String(n).padStart(4,'0')} is finished. 76 more are thrown away.`,22,234,COL.dim);
+ text(c,'The next eight digits:',22,280,COL.dim);[...f.code].forEach((d,i)=>{const ok=d===g.code[i];c.fillStyle=ok?'#14532d':'#7f1d1d';c.fillRect(200+i*40,254,34,40);text(c,d,217+i*40,283,'#fff','24px ui-monospace,monospace','center');});
+ $('#t').textContent=m===0?'This is the code that lets you in.':m===1?'Each digit that is shown costs one extra random number. The first two digits are right, the others are off.':'The game throws away 61 pairs too many. Digits that are green match only by chance.';}
+$('#one').onclick=()=>{one();draw();};$('#eight').onclick=()=>{do one();while(bit%8);draw();};$('#m').oninput=draw;$('#n').oninput=()=>{n=Math.max(0,Math.min(9999,Math.floor(+$('#n').value)||0));reset();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<90)return;t=0;one();draw();},false);reset();
+</script></html>

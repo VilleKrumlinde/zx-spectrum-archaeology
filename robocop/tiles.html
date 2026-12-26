@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: a store of ready-made tiles</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A store of ready-made tiles</h1>
+<p class="lead">Shifting pictures is slow. Storing every shifted picture takes too much memory. RoboCop keeps only what the screen needs right now.</p>
+<h2>Why shifting is a problem</h2>
+<p>The Spectrum's screen is made of bytes, and each byte holds eight pixels in a row. A picture is quick to draw at positions 0, 8, 16 and so on. Anywhere else, all its bits must be shifted first.</p>
+<p>RoboCop's streets are built from tiles of 16 by 16 pixels and scroll in steps of 2. A shifted tile no longer fills its space. A strip of its right neighbour comes into view. So what you need is not a shifted tile but a shifted <b>pair</b>.</p>
+<p>The third stage contains 210 different pairs. Each takes 128 bytes with all its shifts. That would be 26 kilobytes, more than half of the memory of a normal Spectrum.</p>
+<h2>A store with a counter</h2>
+<p>The game sets aside 6 kilobytes for 48 pairs. When a new tile comes in at the edge, it looks for the pair in the store. If it is there, the game adds one to its counter. If not, it builds the pair, which takes about 4,850 processor cycles. When a tile leaves the picture, its counter goes down. At zero, the place is free again.</p>
+<div class="lab"><b>A piece of the first street</b>
+<canvas id="c" width="208" height="128" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label style="flex:1">Position <input type="range" id="x" min="0" max="256" value="0"></label></div>
+<div class="row"><label><input type="checkbox" id="m" checked> Treat nearly empty edges as empty</label></div>
+<canvas id="d" width="760" height="246" style="width:100%"></canvas>
+<p id="t"></p>
+<p class="cap">Real map and tiles. Below the street are the 48 places in the store. The number is the counter. A yellow frame marks the pair that was built last. The strip at the bottom is explained further down.</p></div>
+<p>I counted this in five stages with random play. Of 1,122 arriving tiles, 864 found their pair already made. That is 77%, and between 57 and 86% in the single stages. The store gets nearly full: in the first stage I saw 47 of the 48 places in use. The game doesn't check for an overflow, so the maps had to be designed with this limit in mind.</p>
+<h2>A small lie that saves space</h2>
+<p>Only the left half of the right neighbour can ever come into view. The artist put the tiles whose left half is empty, or nearly so, at the start of the list. If the neighbour is one of them, the game always uses the first, completely empty one.</p>
+<p>So a few loose specks of dirt appear a moment late, when the tile itself moves in. In return, many pairs become the same pair. In the factory stage this brings the total down from 160 to 114. Without it, the busiest view would need 69 places, and there are only 48.</p>
+<p>How many tiles count as "nearly empty" is set for each part of the game. I tried the factory's number in the office tower. White teeth appeared all along the floor.</p>
+<h2 id="ring">The ring</h2>
+<p>Which place in the store belongs to which tile on screen? That is a table of 15 columns with 10 rows. Normally, scrolling means moving such a table. Here it lies in a page of exactly 256 bytes. One step to the right adds 10 to the start address, and one step down adds 1. An address with one byte wraps from 255 to 0 by itself, so the table can go round for ever, and nothing is ever copied.</p>
+<p>The new column doesn't come in all at once either. A tile is 16 pixels wide, so there are eight steps before the next column is needed. Each step prepares one or two of its tiles. I never saw more than two pairs built in one update, and usually there was nothing to build.</p>
+<h2>Painting</h2>
+<p>With the pairs ready, painting is only copying. The game reads each tile with <code>POP</code>, two bytes at a time, into a hidden picture. Every second line goes from right to left, so the position is always in the right place for the next line.</p>
+<pre><code>93CA  POP DE          <i>; two bytes of the ready-made tile</i>
+93CB  LD (HL),E       <i>; left</i>
+93CC  INC L
+93CD  LD (HL),D       <i>; right</i>
+93CE  INC H           <i>; next line of the picture</i>
+93CF  POP DE
+93D0  LD (HL),D       <i>; right</i>
+93D1  DEC L
+93D2  LD (HL),E       <i>; left</i></code></pre>
+<p>All 112 tiles take about 72,000 cycles, or one TV picture. Sprites are added next, then the finished picture is copied to the screen in another 52,388 cycles. The whole game runs at a steady one update in three TV pictures.</p>
+<p>Other games found other answers to the same question. <a href="../uridium/scroll.html">Uridium</a> lists its pairs in advance, <a href="../zynaps/chain.html#tiles">Zynaps</a> makes them on arrival, and <a href="../ghouls-n-ghosts/tiles.html">Ghouls 'n' Ghosts</a> guesses the neighbour.</p>
+<footer>Look-up <code>$89FD</code>, building <code>$8A98</code>, release <code>$8F10</code>, painter <code>$9362</code>, copy to the screen <code>$94B1</code>. The ring is the page at <code>$8100</code>, the names and counters are at <code>$8200</code>, the store is at <code>$D800</code> to <code>$EFFF</code>, the hidden picture at <code>$F000</code>. The limit for "nearly empty" tiles is written into <code>$8A1C</code> and <code>$8AED</code>.</footer>
+</main>
+<script>
+const map=unb64(RC.map),TT=unb64(RC.tiles),W=RC.w,at=(c,r)=>{const t=map[r*W+c];return t<16?0x30:t;},tl=t=>RC.used.indexOf(t);
+const word=(t,y)=>{const i=tl(t)*32+y*2;return TT[i]<<8|TT[i+1];};
+let slots,ring,x,built,hits,last;
+const cell=(c,r)=>(c*10+r+1)&255;
+function load(c,r){const a=at(c,r);let b=c+1<W?at(c+1,r):0x30;if($('#m').checked&&b<0x19)b=0x10;let i=slots.findIndex(s=>s.n&&s.a===a&&s.b===b);
+ if(i>=0){slots[i].n++;hits++;}else{i=slots.findIndex(s=>!s.n);if(i<0){i=slots.length;slots.push({});}slots[i]={a,b,n:1};built++;last=i;}ring[cell(c,r)]=i;}
+function drop(c,r){const i=ring[cell(c,r)];slots[i].n--;ring[cell(c,r)]=-1;}
+function reset(to){slots=Array.from({length:48},()=>({n:0}));ring=Array(256).fill(-1);x=0;built=hits=0;last=-1;for(let c=0;c<15;c++)for(let r=0;r<8;r++)load(c,r);built=hits=0;go(to);}
+function go(to){while(x<to){const k=x%8,c=x>>3;drop(c,k);load(c+15,k);x++;}while(x>to){x--;const k=x%8,c=x>>3;drop(c+15,k);load(c,k);}draw();}
+const c=$('#c').getContext('2d'),d=$('#d').getContext('2d');
+const bits24=(s,y)=>word(s.a,y)<<8|word(s.b,y)>>8;
+function draw(){const im=c.createImageData(208,128),k=x%8,col=x>>3,off=k>3?8:0,sh=(k%4)*2;
+ for(let r=0;r<8;r++)for(let q=0;q<14;q++){const s=slots[ring[cell(col+1+q,r)]];if(!s)continue;for(let y=0;y<16;y++){const v=bits24(s,y);for(let i=0;i<16;i++){const px=q*16-off+i;if(px<0||px>207)continue;const o=((r*16+y)*208+px)*4,b=v>>(23-i-sh)&1?235:0;im.data[o]=im.data[o+1]=im.data[o+2]=b;im.data[o+3]=255;}}}
+ c.putImageData(im,0,0);
+ d.fillStyle='#15171c';d.fillRect(0,0,760,246);const n=Math.max(48,slots.length);
+ for(let i=0;i<Math.min(n,64);i++){const s=slots[i],px=12+i%16*46,py=8+(i>>4)*46;d.fillStyle='#000';d.fillRect(px,py,32,32);
+  if(s.n){for(let y=0;y<16;y++){const v=word(s.a,y);for(let j=0;j<16;j++)if(v>>(15-j)&1){d.fillStyle=i>47?COL.r:'#ddd';d.fillRect(px+j*2,py+y*2,2,2);}}}
+  if(i===last){d.strokeStyle=COL.y;d.lineWidth=3;d.strokeRect(px-1.5,py-1.5,35,35);}text(d,s.n?String(s.n):'',px+16,py+43,COL.c,'11px system-ui,sans-serif','center');}
+ for(let i=0;i<256;i++){d.fillStyle=ring[i]>=0?COL.c:'#30333d';d.fillRect(12+i*2.85,204,2.3,14);}
+ text(d,'The ring: 256 bytes, the ones in use are blue',12,236,COL.dim,'13px system-ui,sans-serif');
+ const u=slots.filter(s=>s.n).length;$('#t').textContent=`In use: ${u} pairs${u>48?' (too many for the 48 places)':''}. Found in the store: ${hits}. Built: ${built}.`;}
+$('#x').oninput=()=>{pl.pause();go(+$('#x').value);};$('#m').onchange=()=>reset(x);
+let t=0,dir=1;const pl=player($('#p'),dt=>{t+=dt;if(t<90)return;t=0;if(x>=256)dir=-1;if(x<=0)dir=1;$('#x').value=x+dir;go(x+dir);});reset(0);
+</script></html>

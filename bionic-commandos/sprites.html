@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Figures on a hidden picture</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Figures on a hidden picture</h1>
+<p class="lead">Walking without shifting, mirror images made when he turns, and a pile of patches that puts the scenery back.</p>
+<h2>Small steps on a coarse grid</h2>
+<p>The screen stores eight pixels in a byte. The game only draws figures at whole bytes, which is fast but coarse. Yet the men walk in steps of two pixels. The solution is in the drawings: there are four walking pictures, and each one stands two pixels further along inside its box. When the fourth is done, the box moves on by one byte.</p>
+<p>Two bits of the position choose the picture, so there is no animation counter. For some pictures the box moves on early, and the man stands further left inside it. That way a box of 24 pixels is enough.</p>
+<div class="lab"><b>Walk along the bytes</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Position <input type="range" id="x" min="16" max="60" step="2" value="16"></label><button id="m">Turn around</button></div>
+<p id="t" class="mono"></p>
+<p class="cap">The game's own four pictures. The yellow box is what is copied. Turning mirrors the pictures in memory.</p></div>
+<p>I measured the middle of the figure at every step. Compared with its position it stays within half a pixel, in both directions. So the walk is smooth although nothing is ever shifted. Several games in this collection use the same idea, for example <a href="../cobra/walk.html">Cobra</a> and <a href="../bubble-bobble/walk-cycle.html">Bubble Bobble</a>.</p>
+<h2 id="mirror">Mirrored only when he turns</h2>
+<p>The hero has 15 pictures of 144 bytes. Only one direction is in memory. When he turns, the game mirrors the picture he needs <b>in place</b> and notes the new direction. As long as he doesn't turn again, that picture costs nothing extra.</p>
+<p>It mirrors one picture at a time, just before it is shown. One takes 5,938 cycles. In 2,030 frames of random play it happened 36 times. Storing both directions would have cost another 2,160 bytes.</p>
+<p>There is a nice detail. A walking picture that stands two pixels to the right stands two pixels to the left after mirroring. So the four pictures must be used in the opposite order. A small table takes care of that. Most enemies don't use this method: both directions are stored, because several enemies may share a picture while facing different ways.</p>
+<h2 id="undo">A pile of patches</h2>
+<p>Before a figure covers the scenery, the game saves what is there, in the same loop that draws it. After the picture has been shown, the patches are put back. The order matters. If two figures overlap, the second patch contains a piece of the first figure. So the last patch must go back first, like taking plates from a pile.</p>
+<div class="lab"><b>Draw three, then clean up</b>
+<canvas id="c2" width="760" height="300" style="width:100%"></canvas>
+<div class="row"><button id="d">Draw next</button><button id="r">Put back the last</button><button id="f">Put back the first</button><button id="z">Start again</button></div>
+<p id="t2" class="mono"></p></div>
+<p>I turned the order around in the running game, at a spot where men overlap. All 306 updates left wrong pixels in the scenery. With the right order there were none. The arm has its own pile for up to twelve links and the hook. It is drawn before the figures and cleaned up after them, so the rule holds for both.</p>
+<h2 id="room">No room, no enemy</h2>
+<p>All patches go into one piece of memory with room for 768 bytes. Right behind it is a table that the machine needs at every interrupt. If the pile grew too high, the game would crash.</p>
+<p>The game does not check this while drawing. It checks when something new wants to appear. Would its patch still fit? If not, the enemy is simply not made. I forced one new enemy after another into the game: 18 were accepted, 12 refused, and the pile stopped at 744 bytes. Then I switched the check off. The pile ran over the table, and the game froze after 23 updates.</p>
+<p>In my normal play the pile never got above 336 bytes, so this is mostly insurance.</p>
+<footer>Drawing <code>$B790</code> and its versions for other widths, putting back <code>$B9A5</code>, patch memory <code>$E600</code>, list of patches <code>$8B8B</code>, check <code>$BDFA</code>. Mirroring <code>$C186</code> with the table of mirrored bytes at <code>$E500</code>, directions <code>$C1E4</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let right=true;
+function draw(){const x=+$('#x').value,z=8,f=x>>1&3,col=((right?x+(x&4):x+((x&6)===6?8:0))>>3);c.fillStyle='#15171c';c.fillRect(0,0,760,330);
+ text(c,'The four pictures',20,22,COL.dim);for(let k=0;k<4;k++){const bx=20+k*92;c.fillStyle='#cdcdcd';c.fillRect(bx,32,72,72);figure(c,k,right,bx,32,3);c.strokeStyle=k===f?COL.y:'#444';c.lineWidth=2;c.strokeRect(bx-2,30,76,76);}
+ c.fillStyle='#cdcdcd';c.fillRect(20,122,720,192);c.strokeStyle='#999';c.lineWidth=1;for(let b=0;b<=11;b++){c.beginPath();c.moveTo(20+b*64,122);c.lineTo(20+b*64,314);c.stroke();}
+ figure(c,f,right,20+(col-1)*64,122,z);c.strokeStyle='#d9a400';c.lineWidth=3;c.strokeRect(20+(col-1)*64,123,192,190);
+ text(c,'Position '+x+', in binary '+x.toString(2).padStart(6,'0'),410,52,'#eee');text(c,'picture '+(f+1)+', box at byte '+col,410,78,COL.y);
+ $('#t').textContent='Position '+x+': bits 1 and 2 give picture '+(f+1)+', the box starts at byte '+col+'.';}
+$('#x').oninput=()=>{pl.pause();draw();};$('#m').onclick=()=>{right=!right;draw();};
+let a=0;const pl=player($('#p'),dt=>{a+=dt;if(a<110)return;a=0;const x=$('#x');let v=+x.value+(right?2:-2);if(v>60||v<16){right=!right;v=Math.max(16,Math.min(60,v));}x.value=v;draw();},false);draw();
+const c2=$('#c2').getContext('2d'),W=96,H=40;let scr,pile,nx,wrong;const BG=[],POS=[[24,8,8,true],[36,10,0,false],[46,6,2,true]];
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=y>=32?9:0,v=TL[t*64+(y&15)*4+(x>>3&3)]>>(7-(x&7))&1;BG.push(y>=32?(v?0:6):5);}
+function reset(){scr=BG.slice();pile=[];nx=0;draw2('An empty scene.');}
+function put(){if(nx>2)return;const[px,py,id,rt]=POS[nx],sv=[];for(let y=0;y<24;y++)for(let x=0;x<24;x++)sv.push(scr[(py+y)*W+px+x]);pile.push({n:nx+1,px,py,sv});const n=BC.figId.indexOf(id),flip=!!BC.figRight[n]!==rt;
+ for(let y=0;y<24;y++)for(let x=0;x<24;x++){const q=flip?23-x:x,o=n*144+y*6+(q>>3)*2,b=7-(q&7);if(FG[o+1]>>b&1)scr[(py+y)*W+px+x]=0;else if(!(FG[o]>>b&1))scr[(py+y)*W+px+x]=7;}
+ nx++;draw2('Figure '+nx+' drawn, patch '+nx+' saved.');}
+function back(first){if(!pile.length)return;const p=first?pile.shift():pile.pop();for(let y=0;y<24;y++)for(let x=0;x<24;x++)scr[(p.py+y)*W+p.px+x]=p.sv[y*24+x];
+ if(!pile.length){const n=scr.reduce((s,v,i)=>s+(v!==BG[i]),0);draw2(n?n+' wrong pixels are left in the scenery.':'The scenery is clean again.');}else draw2('Patch '+p.n+' put back.');}
+const run=(g,a,w,x,y,s)=>{for(let r=0;r*w<a.length;r++)for(let i=0;i<w;){const v=a[r*w+i];let n=1;while(i+n<w&&a[r*w+i+n]===v)n++;g.fillStyle=PAL[v];g.fillRect(x+i*s,y+r*s,n*s,s);i+=n;}};
+function draw2(m){c2.fillStyle='#15171c';c2.fillRect(0,0,760,300);text(c2,'Hidden picture',20,24,COL.dim);run(c2,scr,W,20,36,5);text(c2,'Pile of patches',540,24,COL.dim);pile.forEach((p,i)=>{const y=212-i*86;run(c2,p.sv,24,560,y,3);c2.strokeStyle='#777';c2.strokeRect(559,y-1,74,74);text(c2,'patch '+p.n,648,y+42,'#ccc');});$('#t2').textContent=m;$('#d').disabled=nx>2;$('#r').disabled=$('#f').disabled=!pile.length;}
+$('#d').onclick=put;$('#r').onclick=()=>back(false);$('#f').onclick=()=>back(true);$('#z').onclick=reset;reset();
+</script></html>

@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: 15,625 faces from five halves</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>15,625 faces from five halves</h1>
+<p class="lead">In the fourth stage nobody shoots. You build a suspect's face from parts.</p>
+<h2>Five drawings, six stencils</h2>
+<p>A face has six parts: hair, eyes, nose, mouth, chin and ears. Each comes in five versions. You might expect a collection of thirty small pictures. There isn't one.</p>
+<p>The game has five complete drawings, each of only half a face, and six stencils. To show the nose of the third man, it takes his whole drawing and lets only the nose through the stencil. All drawings are made to the same plan, so any nose fits any face.</p>
+<p>The right half is the left one in a mirror, made with the same table that turns the figures around. A half takes 480 bytes, so all the faces together need 2,400 bytes. With six choices of five, that gives 15,625 different people.</p>
+<div class="lab"><b>Build a suspect</b>
+<canvas id="c" width="720" height="400" style="width:100%"></canvas>
+<div class="row" id="b"></div>
+<div class="row"><button id="r">Random suspect</button><label><input type="checkbox" id="s"> Show the stencils in colour</label><label><input type="checkbox" id="m" checked> Mirror</label></div>
+<p id="t"></p>
+<p class="cap">Three of the game's five half faces with its real stencils. That still makes 729 faces. The small pictures on the right are the three drawings.</p></div>
+<h2>Who is the suspect?</h2>
+<p>The wanted face is different every time. The game chooses the six parts with its random numbers, and they have an odd source: the program itself. The generator walks through the game's own code and takes one byte after the other.</p>
+<p>That alone would give the same sequence every time. So where it starts depends on you. While the game waits for a key, the position keeps running, and it stops when you press. I started the puzzle with four different waiting times, and got a different suspect each time, even when the key came just one TV picture later.</p>
+<h2>The match</h2>
+<p>Left and right change a part, and fire goes on to the next. After the last one, the two sets of six numbers are compared. The pictures are not needed for that. If all are equal, your face slides over the wanted one, and the police file appears. It always shows the same name.</p>
+<p>This stage has no map and needs little speed, so its code is not in the way of the others. It loads into the memory where the action stages keep their hidden picture.</p>
+<footer>Half faces from <code>$EECC</code>, 5 bytes by 96 lines each, with an empty one before them. List of parts <code>$FD4F</code>, wanted face <code>$ECE0</code>, chosen face <code>$ECE6</code>, random numbers <code>$61A2</code>, waiting for a key <code>$61AB</code>.</footer>
+</main>
+<script>
+const F=RC.faces.map(unb64),PT=RC.parts.map(p=>({off:p[0],y:p[1],h:p[2],w:p[3],m:unb64(p[4])})),N=['Eyes','Mouth','Nose','Ears','Chin','Hair'],K=['#22b8cf','#ff6b6b','#ffd43b','#c79bf2','#4ade80','#ff9f43'];
+const c=$('#c').getContext('2d');let pick=[0,1,2,0,1,2];
+const btn=N.map((n,i)=>{const b=document.createElement('button');b.onclick=()=>{pick[i]=(pick[i]+1)%3;draw();};$('#b').append(b);return b;});
+function half(sel){const o=new Uint8Array(480),w=new Int8Array(3840).fill(-1);PT.forEach((p,i)=>{const f=F[sel[i]];for(let r=0;r<p.h;r++)for(let k=0;k<p.w;k++){const a=(p.y+r)*5+p.off+k,m=p.m[r*p.w+k];o[a]=o[a]&~m|f[a]&m;for(let b=0;b<8;b++)if(m>>(7-b)&1)w[a*8+b]=i;}});return[o,w];}
+function face(o,w,x,y,s,mir){const col=$('#s').checked;for(let r=0;r<96;r++)for(let q=0;q<40;q++){const a=r*5+(q>>3),v=o[a]>>(7-(q&7))&1,i=w?w[a*8+(q&7)]:-1;if(!v&&!(col&&i>=0))continue;c.fillStyle=v?'#111':K[i];c.globalAlpha=v?1:.55;c.fillRect(x+q*s,y+r*s,s,s);if(mir)c.fillRect(x+(79-q)*s,y+r*s,s,s);}c.globalAlpha=1;}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,400);c.fillStyle='#d8dce2';c.fillRect(20,6,336,388);const[o,w]=half(pick);face(o,w,28,8,4,$('#m').checked);
+ F.forEach((f,i)=>{const x=390+i*108;c.fillStyle='#d8dce2';c.fillRect(x,40,96,204);face(f,null,x+8,46,2,false);text(c,'Drawing '+(i+1),x+48,268,COL.dim,'14px system-ui,sans-serif','center');});
+ N.forEach((n,i)=>{btn[i].textContent=`${n}: ${pick[i]+1}`;c.fillStyle=K[i];c.fillRect(392+i%3*108,300+(i>>1>>1)*0+Math.floor(i/3)*34,14,14);text(c,n+' '+(pick[i]+1),412+i%3*108,312+Math.floor(i/3)*34);});
+ $('#t').textContent='This is face '+(1+pick.reduce((a,v)=>a*3+v,0))+' of 729.';}
+$('#r').onclick=()=>{pick=pick.map(()=>Math.random()*3|0);draw();};$('#s').onchange=$('#m').onchange=draw;draw();
+</script></html>

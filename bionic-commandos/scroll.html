@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrolling in four big steps</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Scrolling in four big steps</h1>
+<p class="lead">Smooth scrolling costs time in every update. This game hardly ever scrolls, and then it does it all at once.</p>
+<h2>Stand still, then rush</h2>
+<p>You can walk freely in the middle of the screen. When you come close to an edge, the game stops everything else. It moves the whole scene by half a screen in four steps, and then goes on. A sideways step is 32 pixels, an up or down step is 16. That is exactly one tile.</p>
+<div class="lab"><b>The hidden picture, with the part you see</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Steps in one go <select id="k"><option value="4">4, as in the game</option><option value="2">2</option><option value="1">1</option></select></label><label><input type="checkbox" id="s"> slow motion</label></div>
+<p id="t" class="mono"></p>
+<p class="cap">Real map and tiles from the start of stage one. The dimmed columns are drawn but never shown.</p></div>
+<h2>One step in detail</h2>
+<ol><li>Move the hidden picture by four bytes, and the hidden colours too. No bits are shifted, because the step is a whole number of bytes.</li><li>Draw one new column of eight tiles at the edge. For up and down it is a new row of eight.</li><li>Add 32 to the position of everything on the screen. What falls off the edge is removed.</li><li>Draw the figures and show the picture.</li></ol>
+<p>The copy loop is written out as a long row of <code>LDI</code> instructions, so there is no counting between the bytes. One step takes three TV frames, a little under 0.06 seconds. Four steps move the view by 128 pixels in about a quarter of a second.</p>
+<h2>Why not one step at a time?</h2>
+<p>Try it in the demo. With single steps the man walks 16 updates, the picture jerks, he walks again, and so on. With four steps he gets half a screen of rest. The game does use single steps while you swing or while the arm is flying, because then the view must follow quickly but not lose the hook.</p>
+<h2>Two spare columns on each side</h2>
+<p>The hidden picture is 32 bytes wide, but only 28 are copied to the screen. A figure can walk out through the edge into the hidden columns, so the drawing code needs no special case for the sides. The colours of the hidden columns are not copied either, and the screen stays black there.</p>
+<footer>Limits <code>$B167</code>: scroll left at x 48 or less, right at 192 or more, up at 24, down at 96. Steps <code>$B1B1</code>, <code>$B1FF</code>, <code>$B241</code>, <code>$B2B4</code>, number of steps at <code>$8BF8</code>. Moving the picture <code>$B455</code> to <code>$B545</code>, new column <code>$B59D</code>. Frame counts measured without memory contention.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let cam=0,wx=60,dir=1,left=0,tick=0,acc=0,jumps=0,walk=0,last=0;
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);text(c,'Hidden picture, 8 by 8 tiles',10,22,COL.dim);mapArea(c,cam,16,8,8,10,34,1.75);const s=1.75,x=wx-cam*32;c.save();c.beginPath();c.rect(10,34,448,224);c.clip();figure(c,x>>1&3,dir>0,10+((dir>0?x+(x&4):x+((x&6)===6?8:0))&~7)*s,34+88*s,s);c.restore();
+ c.fillStyle='rgba(0,0,0,.65)';c.fillRect(10,34,16*s,224);c.fillRect(10+240*s,34,16*s,224);
+ c.strokeStyle=COL.r;c.lineWidth=1;for(const q of[48,192]){c.beginPath();c.moveTo(10+q*s,34);c.lineTo(10+q*s,258);c.stroke();}
+ text(c,'red: the limits for the man',10,282,COL.r,'13px system-ui,sans-serif');text(c,'Map, 24 by 8 tiles of it',490,22,COL.dim);mapArea(c,0,16,24,8,490,34,.33);c.strokeStyle=COL.y;c.lineWidth=2;c.strokeRect(490+cam*32*.33,34,256*.33,128*.33);c.fillStyle=COL.r;c.fillRect(490+wx*.33,34+88*.33,6,9);
+ text(c,left?'SCROLLING':'walking',490,130,left?COL.y:'#aaa','bold 18px system-ui,sans-serif');text(c,'last walk: '+last+' updates',490,158,'#ccc');text(c,'scrolls: '+jumps,490,182,'#ccc');
+ $('#t').textContent='View starts at tile '+cam+'. The man is '+x+' pixels from the left edge of the hidden picture.';}
+function step(){if(left){left--;cam+=dir;return 60;}
+ wx+=2*dir;walk++;if(wx>350)dir=-1;if(wx<20)dir=1;const x=wx-cam*32,k=+$('#k').value;
+ if(dir>0&&x>=192&&cam<6)left=Math.min(k,6-cam);else if(dir<0&&x<=48&&cam>0)left=Math.min(k,cam);if(left){jumps++;last=walk;walk=0;}return 40;}
+let wait=40;const pl=player($('#p'),dt=>{acc+=dt/($('#s').checked?5:1);if(acc<wait)return;acc=0;wait=step();draw();});$('#k').onchange=()=>{last=walk=0;draw();};draw();
+</script></html>

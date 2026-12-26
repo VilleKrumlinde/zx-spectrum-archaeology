@@ -63,5 +63,12 @@ Run them from the project folder, with your snapshot as the first argument.
 | `ghouls-n-ghosts/tools/maps.py SNAPSHOT` | Draws the maps of all five levels and compares them with the game |
 | `ghouls-n-ghosts/tools/music.py SNAPSHOT` | Decodes the tunes |
 | `ghouls-n-ghosts/tools/timing.py SNAPSHOT` | How long each part of an update takes |
+| `bionic-commandos/tools/stage.py SNAPSHOT` | Decodes the first stage and compares it with the game |
+| `bionic-commandos/tools/swing.py SNAPSHOT` | Compares the swing with its table of ten poses |
+| `bionic-commandos/tools/beam.py SNAPSHOT` | Tearing with other waiting times |
+| `robocop/tools/maps.py SNAPSHOT [STAGE]` | Decodes the maps, orders and enemies |
+| `robocop/tools/timing.py SNAPSHOT` | Speed with and without the pause |
+| `the-sentinel/tools/landscape.py SNAPSHOT [COUNT]` | Grows landscapes and codes and compares them with the game |
+| `the-sentinel/tools/costs.py SNAPSHOT [LANDSCAPE ...]` | What the two tables cost and save |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

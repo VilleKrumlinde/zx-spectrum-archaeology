@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCop: a map that gives orders</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A map that gives orders</h1>
+<p class="lead">Most numbers in the map are pictures. The first sixteen are instructions to the program itself.</p>
+<h2>A street in 1,168 bytes</h2>
+<p>A map is a plain grid with one byte for each tile. The first street is 146 tiles long and 8 high, almost eleven screens. All eight maps together take 6,158 bytes. The ninth stage, the photo search, has no map.</p>
+<p>A tile is read when it comes in at the edge of the picture. That is the perfect moment for a surprise. So if the number is below 16, the game draws plain background and does something else:</p>
+<div class="scroll"><table><tr><th>Number</th><th>What happens</th></tr>
+<tr><td>0</td><td>The next group of enemies arrives.</td></tr>
+<tr><td>1, 2</td><td>The same, but only if RoboCop is on the upper (1) or lower (2) floor. If he isn't, the order stays in the map and waits.</td></tr>
+<tr><td>7, 8</td><td>A lift appears in this shaft.</td></tr>
+<tr><td>9, 10</td><td>Walking left is blocked, or allowed again.</td></tr>
+<tr><td>11, 12</td><td>The same for walking right.</td></tr>
+<tr><td>13, 14</td><td>On stairs and lifts, RoboCop moves (13) or the picture moves (14).</td></tr>
+<tr><td>15</td><td>The stage may end once no enemy is left.</td></tr></table></div>
+<p>The map doesn't say which enemies come. There is a separate list with one entry per group, and the program simply takes the next one. The first street has 24 groups with 58 enemies. All stages together have 210.</p>
+<div class="lab"><b>The first third of the first street</b>
+<div class="scroll"><canvas id="c" width="768" height="330" style="width:100%;min-width:560px"></canvas></div>
+<div class="row"><label style="flex:1">RoboCop's position <input type="range" id="x" min="0" max="34" value="0"></label><button id="r">Lose a life</button></div>
+<p id="t"></p>
+<p class="cap">Real map and enemy lists. The coloured squares are orders, and the light frame is the picture you see. An order is carried out when it enters the frame. Going back doesn't undo it.</p></div>
+<h2>Rewriting the walk</h2>
+<p>The orders for blocking a direction are the boldest. There is no variable called "blocked". The map writes directly into the program. The routine that scrolls to the right starts with an instruction that loads the speed. Order 11 replaces it with <code>RET</code>, which means "go back at once". Order 12 puts the old one back.</p>
+<pre><code>89AA  LD HL,$9122     <i>; first instruction of "scroll right"</i>
+89AD  CP $FC
+89AF  JR NC,$89B4
+89B1  LD HL,$8FC0     <i>; or of "scroll left"</i>
+89B4  RRA             <i>; the lowest bit: block or allow?</i>
+89B5  LD (HL),$C9     <i>; RET</i>
+89B7  JR NC,$89F1
+89B9  LD (HL),$3E     <i>; LD A,... again</i></code></pre>
+<p>The walk doesn't lose any time asking. It just finds itself shorter than before.</p>
+<h2 id="diary">A diary in the margin</h2>
+<p>When a group has arrived, its order is replaced by background, so it can't happen twice. Pickups go the same way when you take them. But after losing a life you start the stage again, and everything must be back in its place. Loading the map again isn't possible, because it is changed in the only copy that is ready for use.</p>
+<p>So the game walks through the map once before the stage starts. For every order for enemies and every pickup it notes the number and the address, three bytes in all. And where does it keep the notes? On the screen. The game picture is only 29 characters wide, and the last three columns are never used. Their colour is set to black on black.</p>
+<p><img src="img/diary.png" alt="The first street with the panel below. In the top right corner, outside the frame, a small patch of yellow dots is visible" width="512"></p>
+<p>I gave the margin a colour. The yellow dots at the top right are the diary: 29 lines, one per note. I compared the notes with the maps of five stages, and each was complete. As a test, I erased the notes and then lost a life. The group that had already come was missing from the map afterwards. With the notes, it was back.</p>
+<p>Hiding things as black on black also helps <a href="../zynaps/chain.html">Zynaps</a>, where it saves erasing.</p>
+<footer>Orders are handled at <code>$894B</code> to <code>$89FA</code>, new groups at <code>$858B</code>. The diary is written at <code>$6422</code> and read back at <code>$6511</code>. The first map is at <code>$7513</code>, with its enemy lists right behind it at <code>$79A3</code>.</footer>
+</main>
+<script>
+const map0=unb64(RC.map),TT=unb64(RC.tiles),W=RC.w,c=$('#c').getContext('2d');let map,ev,log;
+const list=[];for(let k=0;k<W;k++)for(let r=0;r<8;r++){const v=map0[r*W+k];if(v<16||v>=93)list.push([k,r,v]);}
+const diary=[];for(let r=0;r<8;r++)for(let k=0;k<W;k++){const v=map0[r*W+k];if(v<5||v>=93)diary.push([v,0x7513+r*146+k]);}
+const say=v=>v===0?'enemies':v===9?'block left':v===10?'allow left':v===13?'move the figure':v>=93?'pickup':'order '+v;
+function reset(){map=map0.slice();ev=0;log='';$('#x').value=0;step();}
+function step(){const p=+$('#x').value;let s='';list.forEach(([k,r,v])=>{if(k>=p&&k<p+14&&map[r*W+k]===v&&v<16){if(v===0){const g=RC.ev[ev++]||[];s+=`Group ${ev}: ${g.length} ${g.length===1?'enemy':'enemies'}. `;map[r*W+k]=0x30;}}});if(s)log=s;draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,768,330);const p=+$('#x').value;
+ for(let r=0;r<8;r++)for(let k=0;k<W;k++){let v=map[r*W+k];if(v<16)v=0x30;const i=RC.used.indexOf(v)*32;c.fillStyle='#000';c.fillRect(k*16,r*16,16,16);c.fillStyle=k>=p&&k<p+14?'#ddd':'#777';
+  for(let y=0;y<16;y++){const w=TT[i+y*2]<<8|TT[i+y*2+1];for(let x=0;x<16;x++)if(w>>(15-x)&1){let e=x;while(e<16&&w>>(15-e)&1)e++;c.fillRect(k*16+x,r*16+y,e-x,1);x=e;}}}
+ c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(p*16+1,1,14*16-2,126);
+ list.forEach(([k,r,v])=>{const live=map[r*W+k]===v,K=v===0?COL.y:v>=93?COL.g:COL.r;c.fillStyle=K;c.globalAlpha=live?.9:.25;c.fillRect(k*16+2,r*16+2,12,12);c.globalAlpha=1;});
+ [[COL.y,'enemies'],[COL.r,'other orders'],[COL.g,'pickup']].forEach(([K,t],i)=>{c.fillStyle=K;c.fillRect(12+i*130,142,12,12);text(c,t,30+i*130,153,'#ccc','14px system-ui,sans-serif');});
+ text(c,'Diary entries for this part of the street, as dots on the screen',12,186,COL.dim,'14px system-ui,sans-serif');
+ diary.forEach(([v,a],i)=>{const y=200+i*17;[v,a&255,a>>8].forEach((b,q)=>{for(let j=0;j<8;j++){c.fillStyle=b>>(7-j)&1?COL.y:'#2a2d36';c.fillRect(12+(q*8+j)*14,y,12,12);}});text(c,`${say(v)} at $${hex(a,4)}`,366,y+11,'#ccc','13px ui-monospace,monospace');});
+ $('#t').textContent=log||'Nothing has happened yet.';}
+$('#x').oninput=step;$('#r').onclick=()=>{reset();log='The diary has been copied back. '+log;draw();};reset();
+</script></html>

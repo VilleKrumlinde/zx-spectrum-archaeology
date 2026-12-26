@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Translated almost word for word</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Translated almost word for word</h1>
+<p class="lead">The BBC Micro has a 6502 processor, the Spectrum a Z80. They speak different languages. This program still has an accent.</p>
+<h2>Side by side</h2>
+<p>Here is a small routine from both versions. It finds one square in the map and tells if an object stands there. The original is from Mark Moxon's documented source code, the other one from the Spectrum's memory.</p>
+<div class="lab"><b>One routine, two processors</b>
+<div class="scroll"><table id="tb"></table></div>
+<div class="row"><button id="b">Back</button><button id="a">Next</button><label>x <input type="range" id="x" min="0" max="31" value="13"></label><label>z <input type="range" id="z" min="0" max="31" value="6"></label></div>
+<p class="cap" id="t"></p></div>
+<p>The map has a strange order, too. Four rows are mixed together, so that neighbours in memory aren't neighbours in the land. That was also kept.</p>
+<h2>Saving a flag from a helpful instruction</h2>
+<p>The 6502 can read "the table plus X" in one instruction. The Z80 has to add the two first. But adding changes the carry flag, the little memory that says if the last sum was too big for a byte. If the next instruction needs that flag, the result is wrong.</p>
+<pre><code>LD HL,$F840       <i>; the table</i>
+RL D              <i>; push the carry flag into D, which is 0</i>
+ADD HL,BC         <i>; this destroys the flag</i>
+SRL D             <i>; take it back, D is 0 again</i>
+SBC A,(HL)        <i>; now subtract with the right carry</i></code></pre>
+<p>This works because two halves of registers, <code>B</code> and <code>D</code>, are always zero in the translated parts. They are there so that the 8 bit counters of the 6502 can be used as 16 bit numbers. So they are free to hold a flag for a moment. I found the trick at 19 places.</p>
+<h2>Fossils</h2>
+<p>If you translate line by line, you also translate the habits.</p>
+<ul>
+<li><b>Testing a number that was just written.</b> The 6502 has no short jump that always jumps. Programmers load a number that isn't zero, and then "jump if not zero". The Spectrum version has six such places. It loads the number, tests it with <code>AND $FF</code>, and jumps if it isn't zero, though a Z80 could just jump.</li>
+<li><b>Testing after loading.</b> Loading a value sets the flags on a 6502 but not on a Z80. So 85 loads are followed by <code>AND $FF</code>, which changes nothing but the flags.</li>
+<li><b>Writing into the ROM.</b> Two instructions store a number at address <code>$0093</code>. On the BBC that is a variable in the fastest part of memory. On the Spectrum it is in the ROM, where writing has no effect.</li>
+</ul>
+<h2>Where the accent stops</h2>
+<p>The busiest routines sound like a native speaker. They use the 16 bit registers, the second register set, and instructions that change themselves:</p>
+<ul><li>the division that every angle needs (<code>$93B4</code>)</li><li>drawing an edge (<code>$A9E0</code>)</li><li>filling a shape (<code>$98FD</code>)</li><li>random numbers (<code>$AD1F</code>)</li><li><a href="turn.html">sliding the screen</a> and the table of angles, which the original doesn't have</li></ul>
+<p>That is a sensible way to move a program that nobody but its author fully understands. First make it work the same, then find out where the time goes, and rewrite only that. The order of the work is my guess. The result is in the code.</p>
+<p>There is no sign of a translation tool. The same 6502 instruction is translated in several ways, sometimes on the same page.</p>
+<footer>The routine is at <code>$A528</code>. Original: <a href="https://thesentinel.bbcelite.com/source/main/subroutine/gettiledata.html">GetTileData</a>, by Geoff Crammond, documented by Mark Moxon. The counts cover 9,271 instructions in 18,743 bytes that I could follow from the parts that ran. Some rarely used parts may be missing.</footer>
+</main>
+<script>
+const hx=v=>'$'+hex(v,v>255?4:2),ROWS=[['LDA xTile','LD A,($6524)','Take the column.',(x,z)=>[x,x]],['ASL A (three times)','SLA A (three times)','Multiply by 8. Bits that fall out are lost.',(x,z)=>[x*8&255,x*8&255]],['AND #%11100000','AND $E0','Keep three bits.',(x,z)=>[x*8&224,x*8&224]],['ORA zTile','LD HL,$6526\nOR (HL)','Add the row. The Z80 can only do this through HL.',(x,z)=>[x*8&224|z,x*8&224|z]],['TAY','LD E,A','Y is a register for positions. E takes its job.',(x,z)=>[x*8&224|z,x*8&224|z]],['LDA xTile','LD A,($6524)','The column again.',(x,z)=>[x,x]],['AND #%00000011','AND $03','Two bits choose one of four pages of memory.',(x,z)=>[x&3,x&3]],['CLC\nADC #HI(tileData)','ADD A,$61','The 6502 can\'t add without the carry, so it is cleared first. The Z80 can.',(x,z)=>[(x&3)+4,(x&3)+0x61]],['STA tileDataPage+1','LD ($655F),A','Half of the address is stored in memory. On the Z80 this isn\'t needed.',(x,z)=>[(x&3)+4,(x&3)+0x61]],['LDA (tileDataPage),Y','LD HL,($655E)\nADD HL,DE\nLD A,(HL)','Read the map.',()=>['the square','the square']],['CMP #%11000000','CP $C0','Is it an object?',()=>['the square','the square']],['','CCF','After a comparison, the 6502 sets the carry the other way round. This line turns it.',()=>['the square','the square']],['RTS','RET','Done.',()=>['the square','the square']]];let k=0;
+function draw(){const x=+$('#x').value,z=+$('#z').value,br=s=>s.replace(/\n/g,'<br>');$('#tb').innerHTML='<tr><th>BBC Micro (6502)</th><th>A</th><th>Spectrum (Z80)</th><th>A</th></tr>'+ROWS.map((r,i)=>{const v=r[3](x,z).map(q=>i>k?'':typeof q==='number'?hx(q):q);return`<tr${i===k?' style="background:var(--code)"':''}><td class="mono">${br(r[0])}</td><td class="mono">${r[0]?v[0]:''}</td><td class="mono">${br(r[1])}</td><td class="mono">${v[1]}</td></tr>`;}).join('');
+ $('#t').textContent=`${k+1} of ${ROWS.length}. ${ROWS[k][2]} Column ${x}, row ${z} is at ${hx(0x6100+(x&3)*256+(x*8&224|z))} in the Spectrum.`;}
+$('#a').onclick=()=>{k=(k+1)%ROWS.length;draw();};$('#b').onclick=()=>{k=(k+ROWS.length-1)%ROWS.length;draw();};$('#x').oninput=draw;$('#z').oninput=draw;draw();
+</script></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Being seen</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Being seen</h1>
+<p class="lead">In most old games, an enemy knows where you are. The Sentinel has to look, and a hill can save you.</p>
+<h2>Walking along a line</h2>
+<p>The game takes the direction from the watcher's eye to you. With a sine and a cosine it makes a small step from it, a sixteenth of a square long. Then it walks. After every step it compares the height of the line with the height of the ground at that place. If the ground is higher, the line is blocked.</p>
+<p>On a slope the ground height is worked out inside the square, from the corners at its edge. Trees block the line if it hits them, and they are treated as cones. So you can hide behind a tree.</p>
+<h2>Two lines, three answers</h2>
+<p>The walk is done twice. The first line goes to your eyes, which are seven eighths of a unit above the ground. The second goes to your square.</p>
+<div class="lab"><b>Choose a square and look at the two lines</b>
+<canvas id="c" width="760" height="560" style="width:100%"></canvas>
+<div class="row"><label>Landscape <input type="number" id="n" min="0" max="9999" value="207" style="width:6em"></label><button id="r">Any other</button><label><input type="checkbox" id="f"> Only where it looks now</label><button id="q">Next turn of the Sentinel</button></div>
+<p class="cap" id="t"></p></div>
+<ul><li><b>Square visible:</b> you lose one unit of energy every few seconds.</li><li><b>Only your head visible:</b> it can't drain you, but it knows where you are. It looks for a tree near you, within ten squares, that it can see completely. That tree becomes a <b>meanie</b>, a small creature that turns until it faces you and then forces you to jump to a random place.</li><li><b>Nothing visible:</b> you are safe.</li></ul>
+<p>I asked the game itself 766 times if a watcher in eight landscapes sees a certain object. My version gave the same answer every time. With it I tested the flat squares of 200 landscapes. From the Sentinel's place it can see 70% of them completely, and only the head on another 18%. About one in eight is safe, as long as no sentry is there.</p>
+<h2>The turning head</h2>
+<p>A watcher sees only 28 degrees at a time, just like you. Every 15 seconds it turns by the same 28 degrees, some to the left and some to the right. When it sees you, it waits nine seconds before the first drain. This gives you time to leave, if you notice the warning.</p>
+<p>Nobody moves before you do. In landscape 4321 I waited 40 seconds, and all eight watchers stood still. They woke up after my first action.</p>
+<h2>The same routine for you</h2>
+<p>When you point at a square to absorb something or build there, the game sends out the same kind of line, from your eye through the cursor. The rule "you must see the square" therefore needs no code of its own. The Sentinel and you play by the same rules because you use the same routine.</p>
+<h2 id="sine">Sine without a table</h2>
+<p>The step needs a sine and a cosine. The program works them out with a short formula. For small angles it is <code>x - x*x*x/6</code>. For larger ones the game uses <code>1 - y*y/2</code>, where <code>y</code> is the rest up to the right angle. Each formula is good at one end, and the game picks the better one.</p>
+<footer>Can A see B <code>$900D</code>, the step <code>$77A3</code>, the walk <code>$7835</code>, height inside a square <code>$7936</code>, sine and cosine <code>$944A</code>, turning <code>$8F5D</code>, meanies <code>$915C</code>. The idea is from the original, see <a href="https://thesentinel.bbcelite.com/deep_dives/following_the_gaze_vector.html">Following the gaze vector</a>. In the demo, a sentry's view is not included.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d');let L,w,V,head,sel,n=207;const Z=11,X0=12,Y0=30;
+function load(){L=generate(n);w=world(L);head=w.o[0].a;V=new Map();for(let z=0;z<31;z++)for(let x=0;x<31;x++)if(!L.shape[z][x]&&!w.tile.has(z*32+x))V.set(z*32+x,ask(x,z));const me=w.o[62];sel=[me.x,me.z];draw();}
+function ask(x,z,tr){const k=z*32+x,old=w.tile.get(k),own=old===62;if(!own){w.o[61]={type:0,x,z,h:L.h[z][x],f:0xE0};w.tile.set(k,61);}const r=sees(w,0,own?62:61,tr);if(!own)w.tile.delete(k);return r;}
+const inView=r=>((r.yaw>>8)-head+10&255)<20;
+function draw(){const only=$('#f').checked;c.fillStyle='#15171c';c.fillRect(0,0,760,560);text(c,'The land from above. Click a flat square.',X0,20,COL.dim,'14px system-ui,sans-serif');
+ drawMap(c,L,X0,Y0,Z,(x,z)=>{const r=V.get(z*32+x);if(!r)return L.shape[z][x]?`hsl(210 15% ${12+L.h[z][x]*3}%)`:null;if(only&&!inView(r))return'#26303a';return r.behind?'#1f7a3d':r.foot?'#8c2f2f':r.eye?'#b08416':'#1f7a3d';});
+ const e=w.o[0],PX=x=>X0+x*Z,PY=z=>Y0+(31-z)*Z;c.strokeStyle='#fff9';for(const a of[-10,10]){const q=(head+a)/128*Math.PI;c.beginPath();c.moveTo(PX(e.x+.5),PY(e.z+.5));c.lineTo(PX(e.x+.5+Math.sin(q)*9),PY(e.z+.5+Math.cos(q)*9));c.stroke();}
+ const[x,z]=sel;c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(X0+x*Z-1,Y0+(30-z)*Z-1,Z+1,Z+1);c.lineWidth=1;
+ const lg=[['#8c2f2f','square visible'],['#b08416','only the head visible'],['#1f7a3d','hidden'],['hsl(210 15% 30%)','slope, you can\'t stand here']];lg.forEach(([a,b],i)=>{c.fillStyle=a;c.fillRect(380,40+i*26,16,16);text(c,b,404,53+i*26,'#ddd','14px system-ui,sans-serif');});
+ [[COL.r,'the Sentinel'],['#fff','you, at the start'],[COL.y,'sentries'],['#1fae5b','trees']].forEach(([a,b],i)=>{c.fillStyle=a;c.beginPath();c.arc(388,162+i*26,5,0,7);c.fill();text(c,b,404,167+i*26,'#ddd','14px system-ui,sans-serif');});
+ // the ground along the line
+ const tr=[],r=ask(x,z,tr),D=Math.hypot(x-e.x,z-e.z)||1,gx=t=>30+t/D*700,gy=h=>545-h*11.5;text(c,'The ground under the lines, from the side',X0,392,COL.dim,'14px system-ui,sans-serif');
+ const G=t=>{const a=Math.min(30.99,e.x+.5+(x-e.x)*t/D),b=Math.min(30.99,e.z+.5+(z-e.z)*t/D),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j;return L.h[j][i]*(1-u)*(1-v)+L.h[j][i+1]*u*(1-v)+L.h[j+1][i]*(1-u)*v+L.h[j+1][i+1]*u*v;};
+ c.fillStyle='#2f4a3a';c.beginPath();c.moveTo(gx(0),552);for(let t=0;t<=D;t+=D/200)c.lineTo(gx(t),gy(G(t)));c.lineTo(gx(D),552);c.fill();
+ c.fillStyle=COL.r;c.fillRect(gx(0)-4,gy(e.h+e.f/256),8,gy(G(0))-gy(e.h+e.f/256));c.fillStyle='#fff';c.fillRect(gx(D)-4,gy(L.h[z][x]+.875),8,.875*11.5);
+ tr.forEach((q,i)=>{if(!q)return;const ok=i?r.foot:r.eye;c.strokeStyle=i?COL.y:COL.c;c.lineWidth=2;c.beginPath();c.moveTo(gx(0),gy(e.h+e.f/256));let end;for(const p of q){const t=Math.hypot(p[0]-e.x-.5,p[2]-e.z-.5);if(t>D+.4)break;end=[gx(t),gy(p[1])];c.lineTo(...end);}c.stroke();if(!ok&&end)text(c,'x',end[0],end[1]+6,'#fff','bold 18px system-ui,sans-serif','center');});c.lineWidth=1;text(c,'to the head',610,392,COL.c,'14px system-ui,sans-serif');text(c,'to the square',610,410,COL.y,'14px system-ui,sans-serif');
+ const v=[...V.values()],k=v.length,a=v.filter(q=>q.foot&&!q.behind).length,b=v.filter(q=>!q.foot&&q.eye&&!q.behind).length;$('#t').textContent=(r.behind?'A tree is in the way, so it can\'t see you.':r.foot?'It sees your square and can take your energy.':r.eye?'It sees only your head. Beware of trees near you.':'It can\'t see you here.')+(inView(r)?'':' At the moment it looks elsewhere.')+` In this landscape it can see ${a} of ${k} free flat squares, and only the head on ${b} more.`;}
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width,x=Math.floor(((e.clientX-r.left)*k-X0)/Z),z=30-Math.floor(((e.clientY-r.top)*k-Y0)/Z);if(x<0||z<0||x>30||z>30)return;if(L.shape[z][x]||w.tile.has(z*32+x)&&w.tile.get(z*32+x)!==62)return;sel=[x,z];draw();};
+$('#f').oninput=draw;$('#q').onclick=()=>{head=head+20&255;draw();};$('#n').oninput=()=>{n=Math.max(0,Math.min(9999,Math.floor(+$('#n').value)||0));load();};$('#r').onclick=()=>{n=Math.floor(Math.random()*10000);$('#n').value=n;load();};load();
+</script></html>

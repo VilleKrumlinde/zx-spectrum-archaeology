@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Think once, turn many times</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script><script src="js/view.js"></script>
+<main>
+<h1>Think once, turn many times</h1>
+<p class="lead">You jump into a new body, and the game does nothing for several seconds. It is preparing for the moment when you look around.</p>
+<h2>All directions in advance</h2>
+<p>Each corner of the land needs two <a href="view.html">angles</a>. That takes two divisions and a look at a table each time. The original version works them out while it draws. The Spectrum has more memory, and Mike Follin used it. As soon as you arrive, his version calculates both angles for all 1,024 corners and keeps them in a table of 4,096 bytes.</p>
+<p>The angles only depend on where you stand. While you turn, they stay the same. Each turn just looks them up and subtracts.</p>
+<h2>What can't be seen</h2>
+<p>A second table has one bit for each square: can it be seen at all from here? The game follows a line from you to each corner of the land. If all four corners of a square are hidden, it is never drawn. The original has this too.</p>
+<h2>Is it worth it?</h2>
+<p>I ran the same drawing four times from the same moment: normal, without the angle table, without the hidden squares, and without both. All 78 pictures were the same to the last pixel. So both tables only save time. This is what they cost and save:</p>
+<div class="lab"><b>Total drawing time, from your arrival</b>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><label>Landscape <select id="n"></select></label><label>Turns <input type="range" id="s" min="0" max="60" value="12"></label></div>
+<p class="cap" id="t"></p></div>
+<p>The result surprised me. In five of the six places, you must turn between 4 and 38 times before the tables have paid for themselves. In the sixth it takes about 200 turns. But the total isn't what matters. The wait at the start comes when you have just moved and nothing else happens. A slow turn comes when you search for the Sentinel, and it feels worse. That last part is my opinion, not something the code can tell.</p>
+<h2 id="strip">Only the new part</h2>
+<p>When you turn by 8 steps, most of the picture is still right. It only has to move by 96 pixels. So the game paints just the missing strip, 12 columns wide, in a hidden place. Then it slides everything along in 12 small moves, and each move brings in one more column.</p>
+<div class="lab"><b>One turn to the right</b>
+<canvas id="d" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Move <input type="range" id="m" min="0" max="12" value="4"></label></div>
+<p class="cap" id="u"></p></div>
+<p>There is no hardware for this in the Spectrum. Every byte must be copied, 5,520 of them per move. A move takes about 109,000 processor cycles, a little more than one and a half TV pictures. The copy loops are written out in full, 30 single copy instructions in a row, because a repeat instruction takes 21 cycles per byte and a single one only 16.</p>
+<h2>Copying like a lawn mower</h2>
+<p>To look up or down, all lines move by 8. Here the loop has a nice detail. It copies the first line from left to right. For the next line it doesn't go back to the start. It steps down and copies from right to left, with the instruction that counts backwards.</p>
+<pre><code>LDI               <i>; 30 times: copy a byte, step right</i>
+DEC L             <i>; back onto the last column</i>
+DEC E
+INC H             <i>; one line down, source and target</i>
+INC D
+LDD               <i>; 30 times: copy a byte, step left</i>
+INC L
+INC E
+INC H
+INC D</code></pre>
+<p>It works because the next line in Spectrum memory is always 256 bytes further on, within a row of characters. The hidden strip has the same strange line order as the screen itself, so one loop can copy between both.</p>
+<h2>Why 11?</h2>
+<p>The number of moves starts at 16. One step later the program finds a 15 and replaces it with 11. My guess is that 16 is a leftover from the original, whose columns have a different width.</p>
+<footer>Angle table <code>$9685</code> (written) and <code>$978D</code> (read), at <code>$E800</code>. Hidden squares <code>$9AEB</code>. Sliding <code>$B43F</code>, <code>$B4B1</code>, <code>$B599</code>. Times are for a 3.5 MHz processor, without the slowdown from shared video memory and with interrupts off. The averages come from 12 random turns in each of six landscapes. For the original, see <a href="https://thesentinel.bbcelite.com/deep_dives/drawing_the_landscape_view.html">Mark Moxon's article</a>. Reproduce with <code>tools/costs.py</code>.</footer>
+</main>
+<script>
+const R={'0000':[2.75,1.75,[1.15,1.49,2.17,2.51],[.457,.698,.696,.936]],'0777':[1.73,1.74,[1.03,1.2,1.26,1.42],[.476,.591,.548,.663]],'2500':[1.88,1.75,[.86,1.32,1.53,1.98],[.506,.813,1.026,1.331]],'4321':[1.84,1.75,[.31,.35,.31,.35],[.17,.187,.171,.188]],'5150':[1.83,1.76,[1.05,1.18,1.37,1.5],[.56,.629,.602,.671]],'9999':[2.71,1.75,[.09,.15,.09,.15],[.393,.481,.422,.509]]};
+for(const k in R){const o=document.createElement('option');o.value=o.textContent=k;$('#n').append(o);}
+const c=$('#c').getContext('2d'),WAY=[['both tables',COL.y,r=>r[0]+r[1]],['no angle table',COL.c,r=>r[0]],['no hidden squares',COL.g,r=>r[1]],['neither',COL.r,r=>0]];
+function cost(){const r=R[$('#n').value]||R['0000'],n=+$('#s').value;c.fillStyle='#15171c';c.fillRect(0,0,760,330);const tot=(i,k)=>WAY[i][2](r)+r[2][i]+k*r[3][i],mx=Math.max(tot(0,60),tot(3,60)),X=k=>50+k*9.2,Y=v=>285-v/mx*250;
+ c.strokeStyle='#444';c.beginPath();c.moveTo(50,30);c.lineTo(50,285);c.lineTo(602,285);c.stroke();for(let k=0;k<=60;k+=10)text(c,k,X(k),303,COL.dim,'13px system-ui,sans-serif','center');text(c,'turns',326,322,COL.dim,'13px system-ui,sans-serif','center');text(c,mx.toFixed(0)+' s',44,40,COL.dim,'13px system-ui,sans-serif','right');text(c,'0',44,289,COL.dim,'13px system-ui,sans-serif','right');
+ WAY.forEach((w,i)=>{c.strokeStyle=w[1];c.lineWidth=i===0?3:1.6;c.beginPath();c.moveTo(X(0),Y(tot(i,0)));c.lineTo(X(60),Y(tot(i,60)));c.stroke();text(c,w[0],618,60+i*46,w[1],'14px system-ui,sans-serif');text(c,tot(i,n).toFixed(1)+' s',618,78+i*46,'#eee','15px ui-monospace,monospace');});c.lineWidth=1;c.strokeStyle='#fff';c.beginPath();c.moveTo(X(n),30);c.lineTo(X(n),285);c.stroke();
+ const g=r[3][3]-r[3][0],be=Math.ceil((r[0]+r[1]+r[2][0]-r[2][3])/g);$('#t').textContent=`After ${n} turns. Here both tables together save ${g.toFixed(2)} seconds per turn, and pay off after ${be} turns.`;}
+$('#n').oninput=cost;$('#s').oninput=cost;$('#n').value='0000';cost();
+const d=$('#d').getContext('2d'),L=generate(207),w=world(L),A=screen(),B=screen();for(const[s,y]of[[A,136],[B,144]])for(const q of paintList(w,62,y,253))fill(s,q.pts,q.col,q.far);
+function slide(){const m=+$('#m').value,s=new Uint8Array(32*192),k=2;for(let y=8;y<192;y++)for(let x=1;x<31;x++)s[y*32+x]=x+m<31?A[y*32+x+m]:B[y*32+x+m-12];d.fillStyle='#15171c';d.fillRect(0,0,760,420);
+ showBits(d,s,14,28,k,INK[0]);text(d,'The screen',14,19,COL.dim,'13px system-ui,sans-serif');text(d,'The hidden strip',530,19,COL.dim,'13px system-ui,sans-serif');showBits(d,B,530,28,k,INK[0],19,31);
+ if(m){d.strokeStyle=COL.y;d.lineWidth=2;d.strokeRect(14+(30-m)*16,28,m*16,368);d.strokeRect(530,28,m*16,368);d.lineWidth=1;}
+ $('#u').textContent=`After ${m} of 12 moves. The yellow part has come from the strip. The sliding has taken about ${Math.round(m*1.56)} TV pictures.`;}
+$('#m').oninput=()=>{pl.pause();slide();};let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<130)return;t=0;$('#m').value=(+$('#m').value+1)%13;slide();},false);slide();
+</script></html>

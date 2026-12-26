@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A swing without a pendulum</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A swing without a pendulum</h1>
+<p class="lead">The bionic arm hooks a branch, and the hero swings below it. A real pendulum needs heavy maths. This one needs one subtraction and ten steps.</p>
+<h2>No jumping, only the arm</h2>
+<p>The hero can't jump. Fire together with up shoots the arm straight up. Add left or right and it goes out diagonally. While crouching he can also shoot it sideways along the ground. The arm grows by one link of eight pixels in every update, up to twelve links, and stops early if it meets something to hold.</p>
+<h2>One number</h2>
+<p>When the arm has caught something and you start to swing, the game stores two positions: where the man is, and where the hook is. The difference sideways is the only number the swing needs. Call it the distance. The swing is then a list of ten poses. Each pose moves the man by 0, half, one, one and a half, or two distances.</p>
+<div class="lab"><b>The ten poses, with the game's own pictures</b>
+<canvas id="c" width="768" height="384" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="n">Next pose</button><label>Distance <input type="range" id="d" min="16" max="80" step="16" value="48"></label><label><input type="checkbox" id="f"> with the arm power-up</label></div>
+<p id="t" class="mono"></p>
+<p class="cap">Three times the size of the game. Pale marks show where the man will be in the ten poses. Links and figures are drawn at the places the game's own code gives.</p></div>
+<div class="scroll"><table><tr><th>Pose</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr>
+<tr><th>Sideways, in distances</th><td>0</td><td>&frac12;</td><td>1</td><td>1&frac12;</td><td>2</td><td>2</td><td>1&frac12;</td><td>1</td><td>&frac12;</td><td>0</td></tr>
+<tr><th>Up, in pixels</th><td>8</td><td>4</td><td>0</td><td>4</td><td>8</td><td>8</td><td>4</td><td>0</td><td>4</td><td>8</td></tr></table></div>
+<h2>Why it still looks right</h2>
+<p>The five places match the three ways a link can lean. At the ends the chain is a perfect diagonal. Halfway it moves one step sideways for every two steps up. In the middle it hangs straight. So the chain always ends at the hook, with the same number of links, and nothing has to be calculated.</p>
+<p>In the real world a swinging man moves on a circle. With a long arm he would rise far more than eight pixels at the ends. Here the height is the same for every length. The end poses come twice in a row, once in each direction, so he seems to slow down there, as a pendulum does.</p>
+<p>I hung a branch at five different distances in the running game, from 16 to 80 pixels. In every pose of all five swings the man was exactly where the table says. I also compared the list of links with my own version of it for one swing, and all ten poses were the same.</p>
+<h2>Letting go</h2>
+<p>A pose lasts four TV frames, so a full swing takes 40 frames or 0.8 seconds. If you press nothing, he drops after four full swings. Hold a direction and he lets go at that end, and keeps moving that way while he falls. Press up to climb the arm, or down to drop.</p>
+<h2>Twice as fast, for almost no code</h2>
+<p>One of the boxes you can collect makes the arm twice as fast. The game has no second set of rules for it. It runs the whole arm routine twice in each update. The first time, it puts a <code>RET</code> at the start of the two routines that draw a link, so that nothing is drawn.</p>
+<pre><code>979D  LD A,C9        <i>; the code for RET</i>
+979F  LD (9EB6),A    <i>; switch off drawing</i>
+97A2  LD (9F2E),A
+97A5  CALL 97B2      <i>; move the arm once, unseen</i>
+97A8  CALL B10D      <i>; scroll if needed</i>
+97AB  XOR A          <i>; the code for NOP</i>
+97AC  LD (9EB6),A    <i>; drawing works again</i>
+97AF  LD (9F2E),A
+97B2  ...            <i>; move the arm again, and draw it</i></code></pre>
+<p>With the power-up I measured two links per update instead of one, and two frames per pose instead of four.</p>
+<footer>Arm states <code>$97CD</code>, flight <code>$994E</code>, swing <code>$9B64</code>, the ten poses <code>$9C10</code>, stored positions <code>$9D11</code> and <code>$9D13</code>, link drawing <code>$9EB3</code> and <code>$9F2B</code>. Reproduce the test with <code>tools/swing.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),X=[0,.5,1,1.5,2,2,1.5,1,.5,0],Y=[8,4,0,4,8,8,4,0,4,8],FIG=[13,14,14,14,15,13,14,14,14,15];
+const DIR=[[5,8,8],[7,0,8],[1,0,0],[6,-8,8],[4,-16,8],[4,-16,8],[6,-8,8],[1,0,0],[7,0,8],[5,8,8]];let i=0,acc=0;
+function draw(){const d=+$('#d').value,s=3,bx=128-d,by=88,n=d/8-1;c.fillStyle=PAL[5];c.fillRect(0,0,768,384);
+ const hy=by-(d-8);for(const k of[0,1,2])tile(c,[8,9,11][k],(128+k*32)*s,hy*s,s);
+ c.fillStyle='#8fe6e6';for(let k=0;k<5;k++)c.fillRect((bx+X[k]*d+8)*s,(by-Y[k]+10)*s,8*s,s);
+ const x=bx+X[i]*d,y=by-Y[i],[dir,ex,ey]=DIR[i];drawArm(c,arm(dir,(x+ex)>>3,(y+ey)>>3,n),0,0,s);
+ figure(c,FIG[i],i<5,(x&~7)*s,y*s,s,'#000',PAL[5]);
+ $('#t').textContent='Pose '+(i+1)+': '+X[i]+' x '+d+' = '+X[i]*d+' pixels sideways, '+Y[i]+' up';}
+$('#d').oninput=draw;$('#n').onclick=()=>{pl.pause();i=(i+1)%10;draw();};
+const pl=player($('#p'),dt=>{acc+=dt;const T=$('#f').checked?40:80;if(acc<T)return;acc%=T;i=(i+1)%10;draw();});draw();
+</script></html>

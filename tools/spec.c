@@ -63,6 +63,8 @@ static void step(){ ixp=0; u8 op=nx(); R=(R&128)|((R+1)&127);
    case 7:if(y==0){I=A;T++;}else if(y==1){R=A;T++;}else if(y==2||y==3){A=y==2?I:R;F=(F&CF)|(szp[A]&~PF)|(iff?PF:0);T++;}else if(y==4){u8 v=rd(HL);wr(HL,A<<4|v>>4);A=(A&0xf0)|(v&15);F=(F&CF)|szp[A];T+=10;}else if(y==5){u8 v=rd(HL);wr(HL,v<<4|(A&15));A=(A&0xf0)|v>>4;F=(F&CF)|szp[A];T+=10;}}}
   else if(x==2&&y>3&&z<2){int d=(y&1)?-1:1;T+=8; if(z==0){wr(DE,rd(HL));sHL(HL+d);sDE(DE+d);sBC(BC-1);F=(F&(SF|ZF|CF))|(BC?PF:0);if(y>5&&BC){PC-=2;T+=5;}}
    else{u8 v=rd(HL);u8 r=A-v;F=(F&CF)|NF|(szp[r]&~PF)|((A^v^r)&HF);sHL(HL+d);sBC(BC-1);if(BC)F|=PF;if(y>5&&BC&&r){PC-=2;T+=5;}}}
+  else if(x==2&&y>3&&z<4){int d=(y&1)?-1:1;T+=8; if(z==2){wr(HL,in(BC));sBC(BC-0x100);}else{u8 v=rd(HL);sBC(BC-0x100);out(BC,v);}
+   sHL(HL+d);F=(F&CF)|NF|(BC>>8&SF)|(BC>>8?0:ZF);if(y>5&&BC>>8){PC-=2;T+=5;}}   /* INI OUTI and family */
   else nbad++;return;}
  T+=4;
  if(x==0)switch(z){

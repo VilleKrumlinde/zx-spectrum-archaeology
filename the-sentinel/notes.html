@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Sentinel: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="energy">Energy is never lost</h2>
+<p>Everything is worth something: a tree 1, a boulder 2, a robot or a sentry 3, the Sentinel 4. Building costs that much and absorbing gives it back. A watcher that drains you counts what it has taken. When it is its turn again, it puts a new tree on a random square and counts down by one. It also turns robots into boulders, and boulders into trees, one unit at a time.</p>
+<p>I let a sentry find me in landscape 4321 and added up my energy, all objects and what the watchers were holding. It was 51 at the start and 51 when I was out of energy, 110 seconds later. The landscape had ten more trees. Once I read 50, in the middle of planting a tree (<code>$920D</code>, <code>$927B</code>, prices at <code>$7ED2</code>).</p>
+<h2 id="letters">Letters made of land</h2>
+<p>The title and the secret codes are drawn by the landscape engine. The game clears the map. Then it reads the letters from its normal font and raises a square where the font has a dot. Two dots across become one square with a sloping or straight edge. The camera looks at it from the side. The Sentinel next to it is the normal object (<code>$AD5F</code>, <code>$AE0A</code>).</p>
+<h2>The colour shows the danger</h2>
+<p>The whole view has one colour pair, so there are no clashes between colours. The pair depends on the number of watchers: green for one, then yellow, red, magenta, white, cyan, and a blue background for seven and eight. If you don't like it, press <kbd>C</kbd> or <kbd>V</kbd> for another, and <kbd>X</kbd> to go back (<code>$B9A1</code>, <code>$BD98</code>).</p>
+<h2>Seven keys at once</h2>
+<p>Hold 1, 2, 3, 4, 5, E and V together, and the game saves the current screen to tape. The first file is called SENTINEL with an A at the end, the next one ends with B. I think it was made for taking pictures of the game. It is still in there (<code>$C305</code>).</p>
+<h2>Sound off with one bit pattern</h2>
+<p>The key <kbd>Z</kbd> turns the longer tunes off. The routine that plays them has an empty instruction near its start. The key changes it into "return", and the next press changes it back (<code>$BC47</code>).</p>
+<h2>Asking the same question twice</h2>
+<p>Before a sound, the game must know if interrupts are switched on, to restore that later. The Z80 can tell, but some of these processors give a wrong answer if an interrupt arrives during the question. So the game asks twice and combines the answers (<code>$BC8D</code>).</p>
+<h2>Four tones from one bit</h2>
+<p>The longer tunes have four voices, though the speaker can only be on or off. Each voice counts down on its own and then gives a very short click. The width of the click grows or shrinks during a note, and this makes it sound softer or louder. It takes all the processor's time, so nothing moves meanwhile (<code>$E600</code>). The small effects are three short loops at <code>$FD00</code>.</p>
+<h2>Fading in and out</h2>
+<p>When a thing appears or disappears, the new picture is painted in the hidden area. Then random pixels are copied to the screen for a while, and at last the rest follows. The random numbers for this come from a second generator. The first one must not be disturbed, because <a href="code.html">the secret code</a> depends on it (<code>$B9F3</code>, <code>$8719</code>).</p>
+<h2>The wrong way out of a pile</h2>
+<p>You can stack boulders and stand on top. To paint a stack in the right order, the game compares each part with the height of your eyes. Parts below your eyes are painted from the bottom up. Those above are painted from the top down (<code>$7F43</code>).</p>
+<h2>How I worked</h2>
+<p>I read the code from scratch and ran it in a small emulator. Later I used Mark Moxon's description of the BBC version to see which ideas are Crammond's. I wrote my own versions of the landscape generator, the line of sight and the drawing, and compared the results with the game's memory. The demos on these pages run that code.</p>
+<div class="scroll"><table><tr><th>What</th><th>Compared with the running game</th><th>Same</th></tr>
+<tr><td>Landscapes with all objects</td><td>308</td><td>308</td></tr>
+<tr><td>Secret codes accepted</td><td>308</td><td>308</td></tr>
+<tr><td>Secret codes with one wrong digit</td><td>308</td><td>308 refused</td></tr>
+<tr><td>Can A see B</td><td>766</td><td>766</td></tr>
+<tr><td>Pixels in 24 random views</td><td>1,059,840</td><td>1,058,312</td></tr></table></div>
+<h2>Limits</h2>
+<ul>
+<li>The snapshot has a small damage. Ten bytes in the shape of the Sentinel are overwritten, and three of its faces have wrong corners. A second copy of the table was still in memory, and I repaired the shape from there.</li>
+<li>To test hundreds of landscapes, I set the landscape number and the code directly in memory, and skipped the slow preview picture. For the views I set the direction directly. A player can turn to the same directions.</li>
+<li>I didn't win a landscape by playing. I moved the player to the last square in memory and pressed the key for the final jump. That is also how the picture of the secret code was made.</li>
+<li>I read the code for meanies and saw the game prefer them when only the head is visible, but I didn't meet one in my tests.</li>
+<li>The small gap in the line of sight: my version doesn't include every detail for objects on a stack that were built during play. I tested landscapes at their start.</li>
+<li>All times ignore the slowdown from shared video memory.</li>
+<li>The game needs two services from the ROM, a clock and a table of keys. I supplied my own.</li>
+<li>I didn't write down the tunes, and I didn't study the loader.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. The original version: <a href="https://thesentinel.bbcelite.com/deep_dives/">articles by Mark Moxon</a>.</footer>
+</main>
+</html>
