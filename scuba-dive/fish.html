@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: a sea full of fish</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>A sea full of fish</h1>
+<p class="lead">No leader, no paths, no plan. A fish makes one small decision every eight dots.</p>
+<h2>Look, look again, throw a die</h2>
+<p>When a fish is in the middle of a character cell, it looks at the cells in front of its nose:</p>
+<ol><li>Is there rock on the map? Then turn round.</li><li>Is that place on the screen, and is its colour not the colour of water? Then turn round.</li><li>One time in 128, turn round for no reason.</li><li>Otherwise swim on. Perhaps drift a little up or down, but stay between two depths.</li></ol>
+<p>Turning is a small film. A shark comes round with its face towards you, and it moves at half speed while it does.</p>
+<div class="lab"><b>The hall below the sea</b>
+<canvas id="c" width="720" height="600" style="width:100%"></canvas>
+<div class="row"><label style="flex:1">Look at <input type="range" id="v" min="0" max="232" value="100"></label><button id="p"></button></div>
+<div class="row"><label><input type="checkbox" id="f" checked> Fish see colours</label><label><input type="checkbox" id="g"> Show invisible walls</label><label>Animals <input type="range" id="n" min="8" max="60" value="34"></label></div>
+<p id="t"></p>
+<p class="cap">Top: the window. Bottom: the whole hall, and all its animals. The decisions are the game's rule. Four of its eight kinds are shown, and the octopuses are left out. The game has 26 to 50 animals in this hall.</p></div>
+<h2>Fear of colours</h2>
+<p>The second question is the clever one. Each animal paints the cells it covers with its own ink. The painting is needed anyway, to give it a colour. But it also makes the screen a map of who is where. A fish doesn't have to go through a list of 200 others. It reads one byte.</p>
+<p>The rule also has gaps. It checks only one cell in front of the nose, so animals still cross each other. It doesn't work off screen, where there are no colours. And the diver is yellow, the same ink that empty water has. The fish can't see you. They never hunt, they just happen to be there.</p>
+<h2 id="gates">Walls you can't see</h2>
+<p>Tile number 50 is completely empty, just like water. But water is number 0, and the map test only asks "is it zero?". So number 50 is a wall for animals and nothing at all for the diver. It fills narrow corners where a big shark would stick into the rock.</p>
+<p>It also closes the mouths of the tunnels, in unbroken columns. Behind them live the worms and eels. I replaced these columns with real water in three worlds. After two minutes, 18, 26 and 31 of them had left for the shaft. With the walls in place it was 0, 2 and 0.</p>
+<h2>Round the corner</h2>
+<p>Four kinds live in the tunnels and can turn corners. When the way ahead is closed, such an animal tries both sides. If there is room, it curls up, and uncurls in the new direction. The game stores each of these animals twice, lying and standing. At the corner it swaps the two offsets inside the cell and changes to the other description.</p>
+<h2 id="alive">Always alive</h2>
+<p>All animals are created before the dive: 88 at skill 1, and 128, 168 and 208 at the others. Each has a record of 21 to 28 bytes with its place, colour, direction, state, and a countdown to the next step. The main program goes round and counts down. An animal moves when its number reaches zero.</p>
+<p>An animal out of sight runs the same program without the drawing. That costs about 1,100 to 1,800 cycles per step instead of 16,000 to 57,000. So sharks can swim out of the picture, turn round somewhere, and come back.</p>
+<p>The records are sorted by depth: surface, sea, hall, caves. Only the group around you is moved, or two where groups meet.</p>
+<p>At skill 4 the records end 13 bytes before the program begins. The programmer remembers that he wanted air bubbles too, but had run out of memory.</p>
+<h2 id="pace">The same pace for everyone</h2>
+<p>More animals mean more work, and there is no clock in this game. The interrupt is switched off. Without a remedy, the easy levels would run fastest. So each round ends with a wait, and the length of the wait depends on the skill.</p>
+<div class="scroll"><table><tr><th>Skill</th><th>Animals</th><th>Rounds a second</th><th>Without the wait</th></tr>
+<tr><td>1</td><td>88</td><td>183</td><td>480</td></tr><tr><td>2</td><td>128</td><td>186</td><td>315</td></tr><tr><td>3</td><td>168</td><td>184</td><td>232</td></tr><tr><td>4</td><td>208</td><td>185</td><td>187</td></tr></table></div>
+<p>These are averages of eight measurements per level, in four depths of two worlds. Single places differ a lot, from 119 to 271 rounds. A big shark on screen still slows everything down.</p>
+<p>The wait itself is odd. The game copies the first bytes of the machine's fixed memory onto themselves. Nothing can be changed there, so nothing happens. But the copy instruction takes 21 cycles for each byte, and that is easy to dose.</p>
+<footer>Fish rule <code>$B885</code>, tunnel animals <code>$BA64</code>, records from <code>$C4F0</code>, main program <code>$D9C0</code>, wait <code>$C4D5</code>. I compared this page's rule with 4,390 decisions in the running game. All were the same. Memory quote: <a href="http://www.wizwords.net/on-the-zx-spectrum-newsletter">Wizwords</a>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),S=2.6,OX=110,OY=10,M=cave(SD.start,1234,4).M,INK=['#fff','#ff0000','#cd00cd','#ff00ff','#00cd00','#00ff00','#00cdcd'];let F=[],acc=0,cnt={rock:0,colour:0,whim:0};
+const solid=(x,y)=>tileAt(M,x,y)!==0;
+function covers(f,x,y){const k=SD.fish[f.k],u=x-f.x&255;return u<k.w1&&y>=f.y&&y<=f.y+k.h/8;}
+function stock(){F=[];const n=+$('#n').value;while(F.length<n){const k=Math.random()*4|0,x=Math.random()*128+64|0,y=43+Math.random()*13|0;const w=15+(Math.random()*16|0);F.push({k,x,y,ox:4,oy:2,dx:2,dy:0,speed:2,deep:0x3b,shallow:0x2a,turning:0,next:0,wait:w,cnt:1+Math.random()*30|0,fr:0,face:1,ink:INK[Math.random()*7|0]});}cnt={rock:0,colour:0,whim:0};}
+function move(f){f.cnt=f.wait;f.fr++;f.ox=f.ox+f.dx&7;f.oy=f.oy+f.dy&7;if(!f.ox)f.x=f.x+(f.dx>0?1:-1)&255;if(f.dy&&!f.oy)f.y+=f.dy;
+ if(f.ox!==4)return;const vx=+$('#v').value,k=SD.fish[f.k],was=f.dx,col=(x,y)=>{if(!$('#f').checked)return 6;const u=x-vx&255;if(u>=24||y<40||y>=64)return 6;for(const o of F)if(o!==f&&covers(o,x,y))return 1;return 6;};
+ const r=swimRule(f,k,solid,col,Math.random()*128|0);if(r in cnt){cnt[r]++;f.face=was<0?-2:2;f.fr=0;f.wait*=2;}else if(r==='turned'){f.face=f.dx<0?-1:1;f.wait/=2;f.fr=0;}}
+function draw(){const vx=+$('#v').value;c.fillStyle='#15171c';c.fillRect(0,0,720,600);paintWorld(c,M,vx,40,24,24,OX,OY,S,$('#g').checked);c.save();c.beginPath();c.rect(OX,OY,192*S,192*S);c.clip();
+ for(const f of F){let u=f.x-vx&255;if(u>128)u-=256;if(u<-7||u>24)continue;const k=SD.fish[f.k],d=f.face===-1?k.left:f.face===1?k.right:f.face===2?k.turnR:k.turnL,sz=k.w*k.h,X=u*8+(f.ox||(f.face<0?8:0)),Y=(f.y-40)*8+(f.oy||(f.dy<0?8:0));dots(c,d,(f.fr%(d.length/sz))*sz,k.w,k.h,OX+X*S,OY+Y*S,S,f.ink);}c.restore();
+ const q=720/256,y0=522;c.fillStyle='#000';c.fillRect(0,y0,720,24*q);for(let y=0;y<24;y++)for(let x=0;x<256;x++){const t=tileAt(M,x,40+y);if(t&&t!==50){c.fillStyle=RED;c.fillRect(x*q,y0+y*q,q+.3,q+.3);}}for(const f of F){c.fillStyle=f.ink;c.fillRect(f.x*q,y0+(f.y-40)*q,SD.fish[f.k].w*q,Math.max(3,SD.fish[f.k].h/8*q));}c.strokeStyle=COL.c;c.lineWidth=2;c.strokeRect(vx*q,y0,24*q,24*q);
+ $('#t').textContent=`Turned because of rock: ${cnt.rock}. Because of a colour: ${cnt.colour}. On a whim: ${cnt.whim}.`;}
+player($('#p'),dt=>{acc+=dt*.185;while(acc>=1){acc--;for(const f of F)if(--f.cnt<=0)move(f);}draw();});$('#v').oninput=$('#f').onchange=$('#g').onchange=draw;$('#n').oninput=()=>{stock();draw();};stock();draw();
+</script></html>

@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One record for everything</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>One record for everything</h1>
+<p class="lead">A ring, a door, a drawer, a hobbit and a pony all have the same kind of record. There are 133 of them in 3,272 bytes.</p>
+<h2>What is in a record</h2>
+<p>The first byte says where the thing is: in which place, or in which other thing. The next one says how: inside, on top, worn, carried. Then come size, weight and strength. People also have energy. After that comes a short list of special verbs, and at last the name and a description.</p>
+<div class="lab"><b>Read a record</b>
+<div class="row"><label>Thing <select id="s"></select></label></div>
+<div id="b" class="mono" style="line-height:2;word-spacing:.2em"></div><div id="o" class="scroll"></div><p class="cap" id="t"></p></div>
+<p>The kitchen in the first place shows how this adds up. The drawer is in the dresser, the matchbox is in the drawer, and ten matches are in the matchbox. The sentence "Pinned over the group of photographs is a note" isn't stored either. The game makes it from the byte that says "how".</p>
+<h2>Things that know their own verbs</h2>
+<p>What happens when you open something? The general script for OPEN doesn't know. It says that you can't. But the drawer has a pair of numbers in its record: for the verb <i>open</i>, use script 65. So has the door. When a character does something to a thing, the game looks in the thing's list first.</p>
+<p>Today this is known as object-oriented programming. In this file it is just a list of pairs. There are 148 pairs, and they lead to only 31 different scripts. Every container and every door shares script 65.</p>
+<h2>Copies in four bytes</h2>
+<p>There are ten matches. Only the last one has a full record. The others are four bytes each: where, how, "I am like thing 31", and a few marks of their own. If you ask a copy for its size, its name or its special verbs, the game reads the original.</p>
+<p>39 of the 133 things are such copies. I lit one match in the game. One mark changed in that match only, and the others stayed as they were. The strength is a different matter: it is stored in the original, so all matches share it. That fits, because you rarely burn two at once.</p>
+<h2>A door is one thing in two places</h2>
+<p>The 100 places have 248 exits. 51 of them name a thing that is in the way. The two sides of a door name the same thing, so there is nothing to keep in step. The <a href="machine.html#forest">moving trees</a> work the same way: an exit is open or closed because of the thing it names.</p>
+<h2 id="part2">What goes to part two</h2>
+<p>When you finish this part, the game offers to save the ending. I made it happen by moving the hobbits to the last place in memory. The file has 276 bytes. That is exactly the size of the changeable bytes of things 1 to 52: where they are, their size, weight, strength and energy. No names are saved, and no scripts. People and small things come first in the list, the furniture comes later and stays behind.</p>
+<footer>Records <code>$B2F0</code>, places <code>$A30F</code>. Finding the original of a copy <code>$EEF1</code>, looking for a special verb <code>$FA11</code>. The file for part two is written by verb 257. My decoder read all 133 things and 100 places and used exactly their bytes. The names "size" and "weight" are my reading of what the scripts do with the bytes.</footer>
+</main>
+<script>
+const NAME={1:'Frodo',19:'an old wooden pipe',22:'a match (a copy)',31:'a match (the original)',33:'a matchbox',38:'a small gold ring',86:'a green door',101:'a drawer'},VERB={34:'open',31:'close',33:'put something in',40:'take',36:'light',37:'light with',39:'wear',41:'take off',32:'drop',49:'fill',50:'fill with',48:'empty',35:'put out',43:'smoke',54:'knock on',47:'go through',29:'strike',30:'strike with'},IN={100:'thing 100, the kitchen dresser',101:'thing 101, the drawer',33:'thing 33, the matchbox',1:'thing 1, Frodo'},HOW={0:'simply there',1:'carried',2:'inside'};
+const C=['#0e7490','#b45309','#7e22ce','#1f7a3d','#b3261e','#6d6455'];
+for(const[i]of OBJ){const e=document.createElement('option');e.value=i;e.textContent=NAME[i];$('#s').append(e);}
+function show(){const id=+($('#s').value||OBJ[0][0]),[,h]=OBJ.find(x=>x[0]===id)||OBJ[0],d=h.match(/../g).map(x=>parseInt(x,16)),rows=[];let n=0;
+ const add=(len,what)=>{rows.push([d.slice(n,n+len),what]);n+=len;};const room=d[1]>>7,copy=d[1]&64;
+ add(1,'Where: '+(room?(d[0]?`place ${d[0]}`:'no place of its own. The exits name it'):IN[d[0]]||`thing ${d[0]}`));add(1,'How: '+(HOW[d[1]&63]||`way ${d[1]&63}`)+(copy?'. This is a copy':''));
+ if(copy){add(1,`Like thing ${d[2]}. Everything else is read there`);add(1,'Marks of its own');}
+ else{const person=d[5]&64;add(1,`Size ${d[2]&63}`);add(1,(d[3]&63)===63?'Weight 63: too heavy to move':`Weight ${d[3]&63}`);add(2,`Strength: at most ${d[4]&63}, now ${d[5]&63}`+(!person&&d[4]&64?'. One more bit says: it is open':''));if(person)add(2,`Energy: at most ${d[6]&63}, now ${d[7]&63}. Only people have these two bytes`);
+  const k=d[n];add(1+2*k,k?'Special verbs: '+Array.from({length:k},(_,j)=>`${VERB[d[n+1+2*j]]||'verb '+d[n+1+2*j]} (script ${d[n+2+2*j]})`).join(', '):'No special verbs');add(d.length-n,'Name and description, as words from the dictionary');}
+ const b=$('#b'),o=$('#o');b.textContent='';o.textContent='';const tb=document.createElement('table');
+ rows.forEach(([x,w],i)=>{const s=document.createElement('span');s.textContent=x.map(v=>hex(v)).join(' ');s.style.cssText=`background:${C[i%6]};color:#fff;padding:2px 6px;margin-right:4px;border-radius:3px`;b.append(s,' ');const tr=document.createElement('tr'),a=document.createElement('td'),c=document.createElement('td'),q=document.createElement('span');q.className='sw';q.style.background=C[i%6];a.append(q,` ${x.length}`);c.textContent=w;tr.append(a,c);tb.append(tr);});o.append(tb);
+ $('#t').textContent=copy?`4 bytes. The original match has ${OBJ.find(x=>x[0]===31)[1].length/2}.`:`${d.length} bytes in all, as they are at the start of the game. The number before each line is how many bytes it takes.`;}
+$('#s').onchange=show;$('#s').oninput=show;show();
+</script></html>

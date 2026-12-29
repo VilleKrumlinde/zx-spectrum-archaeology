@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: growing the caves</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Growing the caves</h1>
+<p class="lead">Under the sea floor lies a shaft with side tunnels. Nobody drew it.</p>
+<h2>Thirty blocks</h2>
+<p>The world is a grid of 32 by 32 blocks. A block is 64 by 64 dots, and there are only 30 kinds: open water, solid rock, floors, ceilings, corners, and pieces of tunnel. A block is a square of 8 by 8 tiles, and there are 51 tiles. All of it takes 2,328 bytes, plus one byte per block for the map.</p>
+<p>The open sea at the top and the hall below it are always nearly the same. Only the holes in their floors move. Below the hall, a program digs.</p>
+<div class="lab"><b>Dig a cave</b>
+<canvas id="c" width="720" height="720" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="n">New number</button><label>Skill <select id="k"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></div>
+<div class="row"><label style="flex:1">Start number <input type="range" id="s" min="0" max="65535" value="1234"></label></div>
+<p id="t"></p>
+<p class="cap">This is a copy of the game's builder. The yellow squares are treasure chests, the white dots are shells. The shaded block was dug last. The game shows nothing of this. It digs before the picture appears.</p></div>
+<h2>The digger</h2>
+<p>For every row, the digger rolls dice for the left wall and then for the right one. Each wall has four choices:</p>
+<ul><li>go straight down</li><li>step outwards, so the shaft gets wider</li><li>step inwards, unless the shaft is only one block wide</li><li>open a side tunnel</li></ul>
+<p>A side tunnel is dug at once, all the way to its end. At each block it can go straight on, or bend up or down if the rock there is untouched. It stops when it runs into something, or at the edge of the world.</p>
+<h2>Two small rules make it interesting</h2>
+<p><b>Neighbours connect.</b> If a tunnel passes right below a straight piece of another tunnel, the dice may replace both blocks with a pair that has an opening between them. Simple branches become a maze.</p>
+<p><b>The world is round.</b> A tunnel that ends at the left edge looks across at the right edge. If another tunnel ended there in the same row, both dead ends are replaced by open pieces. You can swim out on one side and come in on the other. That happened between 0.8 and 2 times per world on average, more often in the deeper ones.</p>
+<h2>Three chests where nobody went on</h2>
+<p>A tunnel that ends at the edge without a partner is a real dead end, far from the shaft. That is where the chests go. The program reads the finished map from the bottom up and uses the first three such places. So the most valuable things are at the end of the longest tunnels, without any measuring of distance.</p>
+<p>In 400 test worlds, six had fewer than three chests. The game still works then. The counter that hands out the chests starts at three and is left at the number that didn't fit. Later the same counter goes up when you take a chest, and the level is finished when it says three again.</p>
+<h2>The random numbers</h2>
+<pre><code>next = previous x 1509 + 41     <i>; keep 16 bits</i></code></pre>
+<p>It is a multiplication made of a few additions and doublings. The first number comes from the machine's clock when the program starts. After that, every use changes it, so each new game digs a new cave.</p>
+<footer>Builder <code>$9DAA</code>, left tunnel <code>$9F81</code>, right tunnel <code>$A03B</code>, treasure <code>$A193</code>, random numbers <code>$9D84</code>. Map <code>$AC5D</code>, blocks <code>$A4DD</code>, tiles <code>$9134</code>. I compared this page's builder with the game for 400 start numbers in all four skills. All maps, chests and shells were the same.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),B=720/32;let g,cur,shown=[],acc=0,done=0,gold=null;
+function tiny(M,i){const b=M[i],x=i%32,y=i>>5,u=B/8;c.fillStyle='#000';c.fillRect(x*B,y*B,B+.5,B+.5);if(b===0)return;c.fillStyle=RED;if(b===1){c.fillRect(x*B,y*B,B+.5,B+.5);return;}for(let j=0;j<64;j++){const t=SD.blocks[b*64+j];if(t&&t!==50){c.fillRect(x*B+(j&7)*u,y*B+(j>>3)*u,u+.4,u+.4);}}}
+function draw(){for(let i=0;i<1024;i++)tiny(cur.M,i);const L=cur.log;if(!gold&&L.length){const a=L[L.length-1][0];c.fillStyle='#ffd43b66';c.fillRect(a%32*B,(a>>5)*B,B,B);}
+ if(gold)for(const o of gold.list){const big=o.f===0x40;c.fillStyle=big?AIR:'#fff';const r=big?9:3;c.fillRect(o.x*B/8-(big?3:0),o.y*B/8-(big?3:0),r,r);}
+ $('#t').textContent=gold?`Done. ${gold.list.filter(o=>o.f===0x40).length} chests and ${gold.n} shells. The world is 2,048 dots wide. The shaft ends at a depth of ${(+$('#k').value*4+16)*64}, but tunnels can go deeper. Eight of the deeper shells will be swapped for air bottles.`:cur.phase==='tunnel'?`Row ${cur.h}: a side tunnel is being dug.`:`Row ${cur.h}: digging the shaft.`;}
+function start(){g=growCave(SD.start,+$('#s').value,+$('#k').value);gold=null;done=0;acc=0;cur=g.next().value;draw();}
+function step(){if(gold)return;const r=g.next();if(!r.done)cur=r.value;if(cur.phase==='done')gold=treasure(cur.M,SD.blocks,cur.seed);draw();}
+const pl=player($('#p'),dt=>{acc+=dt;if(gold){if(acc>5000){$('#s').value=Math.random()*65536|0;start();}return;}if(acc>110){acc=0;step();}});
+$('#n').onclick=()=>{$('#s').value=Math.random()*65536|0;start();};$('#s').oninput=start;$('#k').onchange=start;start();
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)while(!gold)step();
+</script></html>

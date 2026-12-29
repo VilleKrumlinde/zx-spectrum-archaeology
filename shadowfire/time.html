@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: two clocks</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Two clocks in one machine</h1>
+<p class="lead">The game divides its work into hands and head. The hands are never late.</p>
+<p>The Spectrum's video chip interrupts the program 50 times a second. Most games use this moment for music or timing. Shadowfire puts everything there that must feel alive: the clock, the scrolling message, the cursor, the coloured frame around an icon, the pictures that roll in, and the small people on the map. This takes between a quarter and a half of the whole time.</p>
+<p>The rest belongs to the main loop. It looks for the icon under the cursor, updates the lists, and gives the characters their turns. It never waits for the interrupt. It just runs as often as it can.</p>
+<div class="lab"><canvas id="c" width="720" height="250" style="width:100%"></canvas>
+<div class="row"><button id="go"></button><label>You look at <select id="scr"><option value="39.2,27">the team</option><option value="41.5,43">directions</option><option value="46.3,48">health</option><option value="47.5,43">battle</option><option value="56.6,45">inventory</option></select></label></div>
+<div class="row"><label><input type="checkbox" id="fr"> Time delay unit is on</label></div>
+<p id="say" class="mono" role="status"></p><p class="cap">Measured values for each screen. Top: one TV picture, divided between interrupt and main loop. Below: the clock of the player and the wheel of 50 turns.</p></div>
+<p>This is a good deal. The cursor stays smooth, whatever happens in the ship. The price is that the speed of the ship depends on what you look at. On the inventory screen the guards need 1.13 seconds for a round, on the team screen 0.78. I don't think a player can notice it.</p>
+<h2>Holding the world still</h2>
+<p>One object on the ship is a time delay unit. Whoever uses it can act while all others are frozen. In the code, this is one extra test in the wheel: if it's not the owner's turn, skip the turn. The clock on the panel has the same test. The effect lasts for 64 of the owner's turns, which was about 48 seconds in my run.</p>
+<p>There is a nice detail. A skipped turn would be quicker than a normal one, so the time would pass faster. A short waiting loop makes up for that.</p>
+<h2 id="roll">A clock made of letters</h2>
+<p>The game has no number for the time left. It has the text on the panel, seven characters. Once a second it counts the last digit down. If that digit was zero, it takes the right starting digit from a second list, <code>9</code> or <code>5</code>, and goes on with the digit to the left. The colon is a character that is simply passed over.</p>
+<p>It also writes down which digits have changed. In the following eight interrupts these roll down, one line at a time, like the counter in an old car. In my test 60 seconds were exactly 3,000 interrupts. When the time is over, the same routine counts upwards instead, and shows how late you are.</p>
+<div class="lab"><canvas id="d" width="512" height="90" style="width:100%"></canvas><div class="row"><button id="tick">Next second</button><button id="go2"></button></div><p class="cap" id="say2">The digits are drawn with a normal font here.</p></div>
+<footer>Interrupt at <code>$E0E0</code>, main loop at <code>$814D</code>, clock at <code>$C832</code>, its text at <code>$7F7A</code>, time delay test at <code>$83DF</code>. Measured with an approximation of the slow video memory. On the team screen, a round took 36 to 39 pictures, depending on what I had done before.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let world=0,sec=6000,hold=0;
+function draw(){const [r,q]=$('#scr').value.split(',').map(Number),fr=$('#fr').checked;c.fillStyle='#15171c';c.fillRect(0,0,720,250);
+ text(c,'One TV picture',10,24,COL.dim);c.fillStyle='#b4690e';c.fillRect(10,34,7*q,34);c.fillStyle='#157a8a';c.fillRect(10+7*q,34,700-7*q,34);
+ text(c,'interrupt '+q+'%',18,57,'#fff');text(c,'main loop',18+7*q,57,'#fff');
+ const s=Math.ceil(sec),z=n=>String(n).padStart(2,'0');text(c,'Player\'s clock',10,104,COL.dim);text(c,`${s/3600|0}:${z((s/60|0)%60)}:${z(s%60)}`,10,140,COL.y,'bold 32px ui-monospace,Menlo,monospace');
+ text(c,'Rounds of the ship so far: '+(world/50|0),300,140,'#eee','20px system-ui,sans-serif');
+ text(c,'The wheel of turns',10,184,COL.dim);for(let i=0;i<50;i++){c.fillStyle=i==Math.floor(world)%50?(fr&&i!=2?'#777':COL.y):fr&&i!=2?'#2c303a':'#1a7f8f';c.fillRect(10+i*14,196,11,30);}
+ $('#say').textContent=fr?'Only the owner of the unit gets turns, and the clock stands still.':`A round takes ${r} TV pictures, or ${(r/50).toFixed(2)} seconds.`;}
+player($('#go'),dt=>{const r=+$('#scr').value.split(',')[0];world+=dt/1000*50/r*50;if(!$('#fr').checked)sec=Math.max(0,sec-dt/1000);draw();});
+$('#scr').onchange=draw;$('#fr').onchange=draw;draw();
+const d=$('#d').getContext('2d');let t=['1',':','4','0',':','0','0'],old=[...t],ph=8,acc=0;const RESET=['',':','5','9',':','5','9'];
+function tick(){old=[...t];for(let i=6;i>=0;i--){if(t[i]==':')continue;if(t[i]=='0'){if(!i)break;t[i]=RESET[i];}else{t[i]=String(t[i]-1);break;}}ph=0;}
+function roll(){d.fillStyle='#000';d.fillRect(0,0,512,90);t.forEach((ch,i)=>{d.save();d.beginPath();d.rect(60+i*56,14,54,62);d.clip();const f=ph/8*64,ch0=old[i]!=ch;text(d,ch,87+i*56,64-(ch0?64-f:0),COL.y,'bold 52px ui-monospace,Menlo,monospace','center');if(ch0&&ph<8)text(d,old[i],87+i*56,64+f,COL.y,'bold 52px ui-monospace,Menlo,monospace','center');d.restore();});
+ $('#say2').textContent=`Step ${ph} of 8. Digits that changed: ${t.filter((x,i)=>x!=old[i]).length}. The digits are drawn with a normal font here.`;}
+$('#tick').onclick=()=>{tick();roll();};player($('#go2'),dt=>{acc+=dt;if(ph<8&&acc>60){ph++;acc=0;roll();}else if(ph>=8&&acc>900){tick();acc=0;roll();}},true);roll();
+</script></html>

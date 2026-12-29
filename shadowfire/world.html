@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: living ship</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A ship full of people</h1>
+<p class="lead">The guards don't wait for you around the corner. They are really somewhere, all the time.</p>
+<p>Every character has a record of nine bytes: what they are doing, how many turns until it's done, the room they are in, the room they are going to, and five more. For heroes the last five are strength, stamina, speed, load and weapon. For guards they are strength and the place in a patrol.</p>
+<p>The main loop is a big wheel. At every fourth pass, one character gets a turn. A turn is tiny: count down by one, and if zero is reached, arrive in the next room and choose what to do next. After 50 characters the wheel starts again.</p>
+<div class="lab"><canvas id="c" width="720" height="720" style="width:100%"></canvas>
+<div class="row"><button id="go"></button><label>Speed <input type="range" id="sp" min="1" max="40" value="12"></label></div>
+<div class="row"><label>Follow <select id="who"></select></label></div>
+<p class="mono" id="say" role="status"></p><p class="cap">All 164 rooms as dots, at the places stored in the game. Coloured lines are locked doors. The strip at the bottom is the wheel of 50 turns. This runs the game's patrol rules with its own lists. No heroes are aboard, so nobody fights.</p></div>
+<h2 id="strings">Beads on a string</h2>
+<p>Thirty guards have routes, and 24 of them come in pairs with the same route. A route is a list of rooms, each with a waiting time. At the end the guard turns around. Six guards have longer tours. Their list doesn't name rooms but other routes, and each can be walked forwards or backwards. All 31 routes and 7 tours together fit in 482 bytes.</p>
+<p>In a run of 100 minutes without heroes, most guards entered between 170 and 330 rooms. Locked doors don't stop them, as only your team needs keys. But doors do matter for their eyes: at each turn a guard looks into the next rooms, and a locked door blocks the view.</p>
+<h2>Invisible threads</h2>
+<p>The other characters stand still until you touch a thread. Entering one certain room wakes General Zoff, who walks to his escape fighter. In my test he was gone 89 seconds later. Another room sends eight guards from four sides at once. If you enter the bridge, the captain comes, and he can switch off the self-destruct (<a href="notes.html#bugs">he succeeded in my test</a>). Each thread is one comparison with a room number.</p>
+<h2>Typing mistakes in the routes</h2>
+<p>I compared all routes with the doors between the rooms. Almost all steps follow a door, but seven don't. The two guards on one route jump into a room far away, and back, because of one wrong number. Zoff jumps too, during his escape. And one guard never walks at all. His record says <code>$50</code> where all the others say <code>$80</code>, so the game thinks he has no route. Choose them in the list above.</p>
+<footer>Records at <code>$7C0E</code>, wheel at <code>$83BD</code>, walking at <code>$8420</code>, routes at <code>$7A2C</code> and <code>$7BCE</code>, eyes at <code>$87DE</code>, threads at <code>$84B0</code>. In 100,000 TV pictures without heroes, the running game made 2,348 moves, and the demo made the same ones.</footer>
+</main>
+<script>
+// the game's own patrol rules
+class Guard{constructor(g){[this.room,this.s,this.si,this.p,this.pi]=g;this.t=2;this.next=this.room;this.on=1;this.len=2;this.jump=false;}
+ turn(){if(this.on){if(--this.t)return false;const from=this.room;this.room=this.next;this.on=0;this.jump=from!=this.room&&!ROOMS[from][2].some(e=>e[0]==this.room);this.step();return from!=this.room;}this.step();return false;}
+ go(t,r){this.t=this.len=t*8;this.next=r;this.on=1;}
+ step(){if(!(this.p&128))return;const q=PATHS[this.pi],i=(this.p&63)/2;
+  if(this.p&64){if(i){this.go(q[i-1][1],q[i-1][0]);this.p-=2;return;}}
+  else if(i<q.length-1){this.go(q[i][1],q[i+1][0]);this.p+=2;return;}
+  if(!(this.s&128)){this.p^=64;return;}
+  const S=SETS[this.si];let k=this.s&63;
+  if(this.s&64)this.s=k?(this.s-1)|192:this.s^64;else this.s=k<S.length-1?(this.s+1)|128:this.s^64;
+  const e=S[this.s&63];this.pi=e&63;this.p=((this.s&192)^e)&64?(PATHS[this.pi].length*2-2)|192:128;}}
+
+const c=$('#c').getContext('2d'),X=r=>30+r[0]*23,Y=r=>20+r[1]*22.5;
+const DOOR=d=>d<8?'#d655d6':d<16?'#4ade80':d<24?'#ff6b6b':'#6b8cff';
+let G=GUARDS.map(g=>new Guard(g)),turnNo=0,acc=0,jumps='';
+const opt=[['-1','nobody'],['6','a guard on tour'],['19','the guard who never walks'],['14','a guard who jumps'],['13','a guard on a plain route']];
+$('#who').innerHTML=opt.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');
+const who=()=>+$('#who').value==6?0:+$('#who').value;
+function turn(){if(turnNo>=20){const g=G[turnNo-20];if(g.turn()&&g.jump&&turnNo-20==who())jumps=' He just jumped to a room without a door between.';else if(turnNo-20==who()&&g.t==g.len)jumps='';}turnNo=(turnNo+1)%50;}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,720);
+ ROOMS.forEach((r,i)=>{if(i>162)return;for(const [d,l] of r[2]){c.strokeStyle=l?DOOR(l):'#4a5060';c.lineWidth=l?3:1.5;c.beginPath();c.moveTo(X(r),Y(r));c.lineTo(X(ROOMS[d]),Y(ROOMS[d]));c.stroke();}});
+ ROOMS.forEach((r,i)=>{if(i>162)return;c.fillStyle='#8b93a5';c.fillRect(X(r)-3,Y(r)-3,6,6);});
+ G.forEach((g,i)=>{const a=ROOMS[g.room],b=ROOMS[g.next],f=g.on&&g.len>2?1-g.t/g.len:0,sel=i==who();
+  c.strokeStyle=sel?COL.y:'#22b8cf66';c.lineWidth=2;c.beginPath();c.moveTo(X(a),Y(a));c.lineTo(X(a)+(X(b)-X(a))*f,Y(a)+(Y(b)-Y(a))*f);c.stroke();
+  c.fillStyle=sel?COL.y:COL.c;c.beginPath();c.arc(X(a)+(i%2?4:-4),Y(a)+(i%3-1)*3,sel?8:5,0,7);c.fill();});
+ for(let i=0;i<50;i++){c.fillStyle=i==turnNo?COL.y:i<6?'#7a5':i<20?'#666':'#1a7f8f';c.fillRect(10+i*14,696,11,16);}
+ const g=G[who()];$('#say').textContent=g?`Turns left: ${g.on?g.t:0}. Route ${g.pi+1}, walking ${g.p&64?'back':'forwards'}.`+(g.p&128?'':' But the switch for walking is off.')+jumps:'Green: heroes, grey: waiting characters, blue: guards.';}
+$('#who').onchange=()=>{jumps='';draw();};
+player($('#go'),dt=>{acc+=dt/16*(+$('#sp').value);let n=0;while(acc>1&&n++<400){turn();acc--;}draw();});draw();
+</script></html>

@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="demo">The demonstration really plays</h2>
+<p>The routine that reads your joystick is called through an address that the program can change. That is how the five kinds of control work. The demonstration is simply a sixth kind. It has a list of 63 points on the screen. It steers the cursor to a point, waits a moment and presses fire (<code>$92FB</code>, list at <code>$934A</code>).</p>
+<p>The rest is the real game, with real guards. That also makes it fragile. In my emulator without the slowdown of video memory, some clicks were lost and the team never left home. With an approximation of the slowdown, 54 of 63 clicks arrived. The team boarded the ship and got into a fight. The two runs differ in speed by only about one percent.</p>
+<h2>The whole game in 948 bytes</h2>
+<p>Characters, things, doors, clock and even waiting messages lie side by side in one block of 948 bytes. "New game" copies a clean block over it. Saving to tape writes the same block. Nothing can be forgotten that way (<code>$7C0E</code>, clean copy at <code>$D955</code>).</p>
+<h2>Words by number</h2>
+<p>Room names and messages use a dictionary of 75 words and phrases. A phrase may contain other phrases. Together, 4,580 characters take 2,882 bytes, dictionary included. When a message scrolls by, it can also name a person: one special code is replaced with the hero's name (<code>$6BDF</code>, <code>$C23F</code>).</p>
+<h2>A tune that changes colour</h2>
+<p>The title tune comes from the simple beeper. The main program makes short pulses, and the interrupt changes the note. The interrupt also makes the pulses a little longer each time, and then short again. So a note never stays the same, though there is only one voice. The tune has 606 steps. At step 246 the program changes one number inside its own code, and the sound gets a different colour. During the game there are only clicks and an alarm (<code>$E1A0</code>, <code>$E126</code>).</p>
+<h2>Catch them with a beam</h2>
+<p>The transporter lists everyone who stands near one of its two platforms, friend or foe. So you can beam a guard onto your own craft. The game then counts him as captured. I tried it and it works (<code>$859D</code>, <code>$8477</code>).</p>
+<h2 id="bugs">Bugs and leftovers</h2>
+<ul>
+<li>The message "hostile elements annihilated" is never shown. Its number is loaded, but the call that should follow is missing (<code>$8E5E</code>).</li>
+<li>Seven steps in the routes lead to rooms that have no door between them, and one guard has a wrong byte and <a href="world.html#strings">never walks</a>.</li>
+<li>Heroes can <a href="fight.html">shoot through locked doors</a>. I did this with the normal battle screen, after putting the two people in place.</li>
+<li>If the captain reaches the bridge, he stops the countdown. I started the countdown and moved a hero to the bridge, and he did.</li>
+<li>After 100 minutes the ambassador is executed. The rest goes on. The clock now counts upwards, to show how late you are.</li>
+<li>About 3 KB of memory were never used.</li></ul>
+<h2>How I worked</h2>
+<p>I read nearly all of the code and wrote a script that plays with the cursor and the fire button, as a person does. It equips the team, beams it aboard and then gives random orders. In ten games of 100 minutes without lock picking, the team never got out of a small part of the ship, because the doors around it are locked. It met few guards, and five were killed in each game. In eight more games, a hero also tried to pick locks. One door was opened in four of them.</p>
+<p>Playing the same 20,000 TV pictures twice gave exactly the same memory. That fits with the missing random numbers. Only the player's timing makes one game different from another.</p>
+<h2>Limits</h2>
+<ul>
+<li>I didn't finish the mission. For fights, traps, captain, capture and countdown, I put people into the right rooms in memory and then let the game run.</li>
+<li>The slow video memory is only approximated, so all speeds are close but not exact.</li>
+<li>I didn't test loading and saving, because the tape routines in the ROM were not there.</li>
+<li>I read some parts only quickly: the page buttons on the inventory and battle screens, and three of the four joystick types.</li>
+<li>I didn't compare this game with the Commodore version on the other side of the tape.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Sources: <a href="https://www.gamesdatabase.org/Media/SYSTEM/Sinclair_ZX_Spectrum//Manual/formated/Shadowfire_-_1985_-_Beyond_-_Challenging_Software.htm">manual</a>, <a href="https://en.wikipedia.org/wiki/Shadowfire_(video_game)">Wikipedia</a>.</footer>
+</main>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, how I worked, and what I don't know.</p>
+<h2 id="credits">Credits</h2>
+<p>From the manual. Group leader and chief programmer: Philip Mitchell. Storyline development: Michael O'Rourke, Paul Kidd, LynC. Programming: Danny Davis, LynC, Stephen Taylor, Doug Palmer, Louis Madon. Graphics: Greg Holland, Russel Comte. Script development: Geoff Halprin, Danny Davis, Paul Kidd, Richard Woolcock, Graham Stretton, Paul Mitchell. Cover: Ian McCausland. The project took over 15 months.</p>
+<p>It is interesting that "script development" is a job of its own. The code looks like that too. The scripts take 11.7 kilobytes, about as much as the machine code that runs them.</p>
+<h2>Where everything is</h2>
+<div class="scroll"><table><tr><th>What</th><th>Address</th><th>Bytes</th></tr>
+<tr><td>Dictionary</td><td><code>$5E00</code></td><td>5,111</td></tr><tr><td>Scripts and messages</td><td><code>$71F7</code></td><td>11,722</td></tr><tr><td>Verbs</td><td><code>$9FC1</code></td><td>846</td></tr><tr><td>100 places</td><td><code>$A30F</code></td><td>4,065</td></tr><tr><td>133 things and people</td><td><code>$B2F0</code></td><td>3,272</td></tr><tr><td>Free memory for short use</td><td><code>$C03E</code></td><td>1,200</td></tr><tr><td>Machine code with tables</td><td><code>$C50F</code></td><td>about 13,800</td></tr><tr><td>Five pictures</td><td><code>$FB37</code></td><td>1,169</td></tr></table></div>
+<h2>Give me the ring</h2>
+<p>The parser is ambitious, but it is easy to confuse. I told Pippin: "Give me the ring". The game answered that he doesn't see any me to give to the small gold ring. It took the words in the wrong order, and "me" isn't a thing that Pippin can find. Frodo understood, because he has a script of his own for this case. He refused.</p>
+<p>IT didn't work for me either. After TAKE NOTE, the line EXAMINE IT was not understood. The code has a class for this word, so there may be a way to use it that I missed.</p>
+<h2>The hobbit in the verb list</h2>
+<p>Verb 16 is called "the hobbit". It has a text, but no script. If you type it, the game tells you not to be silly. I don't know what it was for. HELP has no script either.</p>
+<h2>An empty list</h2>
+<p>If nobody follows you, the list of companions has no address. The game still searches it. It reads the first bytes of the ROM as if they were names, until it meets a zero. On a real Spectrum there is a zero soon, so nobody noticed. My emulator has no ROM, and there the game hung at first.</p>
+<h2>1,200 bytes for everything short-lived</h2>
+<p>Lines you type, orders, half-finished scripts and copies of names all share one small area. Pieces are borrowed and given back. In about 120 random commands the free part never went below 614 bytes. If it runs out, the game can print OOM.</p>
+<h2>Saving the whole mind</h2>
+<p>SAVE writes six blocks, about 21 kilobytes. Things and places are in it, but also all scripts with their messages, because the scripts keep their notes between the lines. The state of 26 half-finished scripts is saved too. So a character goes on exactly where it stopped.</p>
+<p>The <a href="things.html#part2">file for part two</a> is only 276 bytes.</p>
+<h2>Printing on paper</h2>
+<p>PRINT and NOPRINT switch a printer on and off. The routine for the small ZX Printer is still there (<code>$D385</code>).</p>
+<h2>How I worked</h2>
+<p>I read the machine code first, then wrote a decoder for the game's language and read the scripts with it. I checked the decoders by their length: each record has to end where the next one begins.</p>
+<div class="scroll"><table><tr><th>What</th><th>Total</th><th>Fits exactly</th></tr><tr><td>Things and people</td><td>133</td><td>133</td></tr><tr><td>Places</td><td>100</td><td>100</td></tr><tr><td>Dictionary words</td><td>1,174</td><td>the last one ends where the scripts begin</td></tr><tr><td>Pictures</td><td>5</td><td>5</td></tr><tr><td>Bytes in the script area</td><td>11,722</td><td>10,344 read as instructions or text</td></tr><tr><td>Guesses for typed words</td><td>45</td><td>45</td></tr></table></div>
+<p>The rest of the script area is lists and variables, as far as I can tell. Two small programs with the main decoders are in the folder <code>tools</code> next to this page.</p>
+<h2>Limits</h2>
+<ul><li>The game uses the letters, the line drawing and the beeper of the ROM. I replaced them with my own versions. The letters in the pictures are mine and have slightly other shapes and widths.</li>
+<li>I didn't play the game to the end. To see the ending and its file, I moved the hobbits in memory.</li>
+<li>All times come from the first minutes of the game. They ignore the slowdown from shared video memory. The key click is left out.</li>
+<li>I didn't have part two. That both parts share the same program is likely, but I didn't check it. I also didn't see how part two reads the file.</li>
+<li>I read the scripts of the characters, but I didn't test most of them in play.</li>
+<li>Some mark bits in the records are unexplained.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Only short excerpts are shown for commentary. Texts of the game are not listed here.</footer>
+</main>
+</html>

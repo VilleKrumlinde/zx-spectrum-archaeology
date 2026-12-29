@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A box of 1,174 words</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A box of 1,174 words</h1>
+<p class="lead">No sentence in this game is stored as letters. Everything it says is a list of numbers that point into one dictionary.</p>
+<h2>Three ways to be small</h2>
+<p>The dictionary comes first in memory, in alphabetical order. Each word begins with a note: how many letters it shares with the word before it. After <i>note</i>, the word <i>notepaper</i> only needs its last five letters. The new letters are packed too. They take five bits each, not eight.</p>
+<p>A text is then a row of word numbers, two bytes each. The number has two spare bits. One makes the first letter a capital. The other adds an ending, and each word knows its own: <i>open</i> becomes <i>opens</i>, <i>go</i> becomes <i>goes</i>.</p>
+<p>The 32 most useful words, like <i>a</i>, <i>the</i> and <i>with</i>, need only one byte. That pays off well. They make up 37% of all the words in the texts.</p>
+<div class="lab"><b>Print one short message</b>
+<canvas id="c" width="760" height="420" style="width:100%"></canvas>
+<div class="row"><label>Who does it <select id="who"><option value="0">You</option><option value="1">Sam</option></select></label><button id="one">Next word in the box</button><button id="p"></button><button id="r">Start again</button></div>
+<p class="cap" id="t"></p></div>
+<p>The demo unpacks the game's own bytes. The blue letters are kept from the word before, the yellow ones are new.</p>
+<h2>The price</h2>
+<p>A word that borrows letters can't be read alone. To print <i>door</i>, the game has to unpack every word from <i>d</i> onwards. That is 41 words. It does this each time, even if it printed the same word a moment ago.</p>
+<p>In a short test game I counted 191 printed words and 5,097 unpacked ones. The average word took 17 milliseconds and the slowest took 92. That is a noticeable cost, but <a href="time.html">it isn't the main reason why the game is slow</a>.</p>
+<h2>Sentences with switches</h2>
+<p>A message can hold small instructions between its words. The most common one is a choice: if this is about you, print <i>open</i>, else <i>opens</i>. Others print the name of the person or thing, choose a phrase at random, or jump to the end of another text. So one message serves you, Sam and a Black Rider.</p>
+<pre><code>03        <i>; is it you who acts?</i>
+8B D0     <i>; yes: open</i>
+AB D0     <i>; no:  the same word with its ending: opens</i>
+01        <i>; the name of the thing</i>
+1D        <i>; new line, end</i></code></pre>
+<h2>What it saves</h2>
+<p>I decoded all the texts I could find: names, places, messages and verbs. As plain letters they would take about 22,200 bytes.</p>
+<div class="scroll"><table><tr><th>Part</th><th>Bytes in the game</th><th>As letters</th></tr>
+<tr><td>Places</td><td>3,211</td><td>10,229</td></tr>
+<tr><td>Messages in the scripts</td><td>2,075</td><td>5,579</td></tr>
+<tr><td>Names and descriptions of things</td><td>1,850</td><td>4,950</td></tr>
+<tr><td>Verbs</td><td>543</td><td>1,275</td></tr>
+<tr><td>Small stock phrases</td><td>70</td><td>164</td></tr>
+<tr><td>The dictionary with its tables</td><td>5,111</td><td></td></tr>
+<tr><td><b>Together</b></td><td><b>12,860</b></td><td><b>22,197</b></td></tr></table></div>
+<p>The texts alone shrink to 35%. With the dictionary it is 58%. That saves about nine kilobytes, and the dictionary has a second job: <a href="grammar.html">it also understands what you type</a>.</p>
+<footer>Dictionary <code>$5E71</code>, index by letter <code>$5E00</code>, endings <code>$5E36</code>, the 32 short words <code>$BFB8</code>. Unpacking one word <code>$E434</code>, finding a word by its number <code>$E3BD</code>, printing texts <code>$E584</code> and after. In the letter count both sides of a choice are included, and a name that is filled in counts as one letter.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),END=['s','es'];let q,done,wi,list,say,count;
+function unpack(k){const[s,t,b]=DICT[k],d=unb64(b);let a=0,prev='',o=[];
+ while(a<d.length){const kind=d[a]>>4,keep=d[a+1]>>4,n=d[a+1]&15;let w=prev.slice(0,keep);for(let i=0;i<n;i++){const p=i*5,v=(d[a+2+(p>>3)]<<8|(d[a+3+(p>>3)]||0))>>(11-(p&7))&31;w+=v===27?"'":v===28?'-':String.fromCharCode(96+v);}
+  o.push({w,keep,at:s+a});a+=2+((n*5+7)>>3)+(kind===14?2:0);prev=w;}
+ return o;}
+const ALL={open:unpack('open'),green:unpack('green'),door:unpack('door')};
+function reset(){const you=$('#who').value==='0';q=[['open',you?'':'s'],['green',''],['door','']];say=you?'You':'Sam';wi=0;list=0;count=0;draw();}
+function step(){if(wi>=q.length)return;if(list<ALL[q[wi][0]].length){list++;count++;if(list===ALL[q[wi][0]].length){if(wi===1)say+=' the';say+=' '+q[wi][0]+q[wi][1];if(wi===2)say+='.';}}else{wi++;list=0;if(wi<q.length)step();}draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,420);
+ const k=q[Math.min(wi,2)][0],L=ALL[k],n=wi>2?L.length:list;
+ text(c,`Looking for "${k}". The game starts at the letter ${k[0].toUpperCase()}.`,20,30,COL.dim);
+ c.font='15px ui-monospace,monospace';
+ L.slice(0,n).forEach((e,i)=>{const x=20+Math.floor(i/14)*245,y=62+(i%14)*20,hit=i===L.length-1;if(hit){c.fillStyle='#14532d';c.fillRect(x-4,y-15,235,20);}
+  text(c,e.w.slice(0,e.keep),x,y,COL.c,'15px ui-monospace,monospace');const w=c.measureText(e.w.slice(0,e.keep)).width;text(c,e.w.slice(e.keep),x+w,y,COL.y,'15px ui-monospace,monospace');});
+ text(c,'On the screen:',20,368,COL.dim);text(c,say,20,398,'#fff','22px Georgia,serif');text(c,`${count} words unpacked`,740,398,COL.g,'16px system-ui,sans-serif','right');
+ $('#t').textContent=wi>2||(wi===2&&n===L.length)?`Three words from the box cost ${count} unpacked words. The name and "the" are not looked up here: the demo leaves the name out, and the game keeps "the" ready as letters.`:'Each step unpacks one word, in the order of the dictionary.';}
+$('#one').onclick=step;$('#r').onclick=reset;$('#who').oninput=reset;reset();
+let t=0;player($('#p'),dt=>{t+=dt;if(t<130)return;t=0;if(wi>2||(wi===2&&list===ALL.door.length)){t=-2500;reset();}else step();});
+</script></html>

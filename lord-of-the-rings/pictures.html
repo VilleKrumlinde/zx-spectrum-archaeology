@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lines, buckets, colours</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Lines, buckets, colours</h1>
+<p class="lead">Five places have a picture. All five together need 1,159 bytes. One picture on the screen would take more than twice as much.</p>
+<p><img src="img/picture.png" alt="The game's page with a picture at the top: a room with a round blue window, a green door, a yellow chest and a red wall with a yellow shape. Portraits of three hobbits are at the left" width="512"></p>
+<h2>A recipe in three parts</h2>
+<p>The game doesn't store the picture. It stores how to draw it. First come lines, then points where it pours in ink until it meets a line, and then the colours.</p>
+<div class="lab"><b>Draw the first picture</b>
+<canvas id="c" width="640" height="448" style="width:100%"></canvas>
+<div class="row"><label style="flex:1">Step <input type="range" id="s" min="0" max="70" value="0"></label><button id="p"></button></div>
+<p class="cap" id="t"></p></div>
+<p>This picture has 43 lines and 12 jumps, packed into 80 bytes. Then follow 12 points for the ink in 24 bytes. The colours take 122 bytes, which is half of the recipe.</p>
+<h2>Counting bits</h2>
+<p>The lines are a stream of single bits. One bit says "draw" or "jump". The next says if both directions change, and if not, another says which one. Many lines are exactly level or upright, so this saves a number.</p>
+<p>A small step needs fewer bits than a big one, and one more bit chooses the size: short or full. How many bits "short" means is written at the start of each picture. Somebody tried out which numbers give the smallest result, or a tool did.</p>
+<h2>Colours one after another</h2>
+<p>The Spectrum stores ink, paper and brightness of a square in one byte. Neighbours often share the paper, but not the ink. So the game goes over the picture three times, once for each. Each pass says "this colour for the next so many squares".</p>
+<h2 id="pages">A pile of pages</h2>
+<p>The text area is made to look like a page of a book, with other pages behind it. That isn't only decoration. Hobbits who are in the same place have their portraits on the same page. One who is elsewhere is on another page. When I sent Pippin through the door, his face left the front page and appeared on the edge of another one.</p>
+<p>If you play several hobbits, this is your overview. When I became Pippin and looked around, the page in front was his. The strip at the top shows the hobbits you have chosen to play.</p>
+<h2>Letters of different width</h2>
+<p>The text is set like in a book: the <i>i</i> is narrow and the <i>w</i> is wide. The game has no table of widths and no letters of its own. It takes the normal letters from the ROM, lays the eight rows of a letter on top of each other, and sees where the ink begins and ends. It does that again for each letter it prints.</p>
+<pre><code><i>; each letter, at $CE20</i>
+combine its 8 rows with OR
+shift left until the first bit is ink
+count the bits up to the last ink, add a gap</code></pre>
+<p>Only your own line at the bottom keeps the normal width.</p>
+<footer>Table of pictures <code>$FB37</code>, decoder <code>$D12B</code>, ink <code>$D1CB</code>, colours <code>$D241</code>. Portraits <code>$CFB6</code>, four with 72 bytes each. Lines are drawn by the ROM, in the demo and my emulator by a replacement. Its lines, the ink and all 280 colour squares were the same in my Python version and in the running game.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),d=unb64(PIC),W=160,H=112,INK=['#000','#0000d7','#d70000','#d700d7','#00d700','#00d7d7','#d7d700','#d7d7d7'],BR=['#000','#0000ff','#ff0000','#ff00ff','#00ff00','#00ffff','#ffff00','#fff'];
+let p=72;const bit=k=>{let v=0;while(k--){v=v*2+(d[p>>3]>>(7-(p&7))&1);p++;}return v;};
+const lim=(d[0]|d[1]<<8)*8+d[2],end2=d[3]|d[4]<<8,ops=[];
+function num(q,o){const k=bit(1)?q>>4:q&15,v=bit(k);return k===8?v:(o+(v>>(k-1)?v-(1<<k):v))&255;}
+{let x=0,y=0;while(p<lim){const m=bit(1);if(bit(1)){x=num(d[5],x);y=num(d[6],y);}else if(!bit(1))x=num(d[7],x);else y=num(d[8],y);ops.push([m,x,y]);}}
+let a=(lim+7)>>3;const seeds=[];while(a<end2){seeds.push([d[a+1],d[a]]);a+=2;}a+=2;
+const layers=[0,1,2].map(l=>{const o=[];let n=0;while(o.length<280){const v=d[a++],k=l<2?(v&31)+1:(v&63)+1;n++;for(let i=0;i<k&&o.length<280;i++)o.push(l<2?v>>5:v>>6&1);}return[o,n];});
+$('#s').max=ops.length+seeds.length+3;
+function draw(){const s=+$('#s').value,g=new Uint8Array(W*H);let x=0,y=0;const set=(X,Y)=>{if(X>=0&&X<W&&Y>=0&&Y<H)g[Y*W+X]=1;};
+ ops.slice(0,s).forEach(([m,nx,ny])=>{if(m)set(nx,ny);else{const dx=Math.abs(nx-x),dy=Math.abs(ny-y),sx=Math.sign(nx-x),sy=Math.sign(ny-y),M=Math.max(dx,dy),L=Math.min(dx,dy);let e=M>>1,X=x,Y=y;for(let i=0;i<M;i++){e+=L;if(e>=M){e-=M;X+=sx;Y+=sy;}else if(dx>=dy)X+=sx;else Y+=sy;set(X,Y);}}x=nx;y=ny;});
+ const f=Math.max(0,s-ops.length);seeds.slice(0,f).forEach(([X,Y])=>{const st=[Y*W+X];while(st.length){const q=st.pop();if(g[q])continue;g[q]=1;const qx=q%W;if(qx)st.push(q-1);if(qx<W-1)st.push(q+1);if(q>=W)st.push(q-W);if(q<W*(H-1))st.push(q+W);}});
+ const l=Math.max(0,f-seeds.length);for(let r=0;r<14;r++)for(let k=0;k<20;k++){const i=r*20+k,b=l>2&&layers[2][0][i],P=b?BR:INK;c.fillStyle=l>1?P[layers[1][0][i]]:'#fff';c.fillRect(k*32,r*32,32,32);c.fillStyle=l>0?P[layers[0][0][i]]:'#000';for(let yy=0;yy<8;yy++)for(let xx=0;xx<8;xx++)if(g[(r*8+yy)*W+k*8+xx])c.fillRect((k*8+xx)*4,(r*8+yy)*4,4,4);}
+ if(s&&s<=ops.length){c.strokeStyle='#e00';c.lineWidth=2;c.strokeRect(x*4-6,y*4-6,16,16);}else if(f&&!l){const[X,Y]=seeds[f-1];c.strokeStyle='#e00';c.lineWidth=2;c.strokeRect(X*4-6,Y*4-6,16,16);}
+ $('#t').textContent=!s?'An empty page.':s<=ops.length?`${ops[s-1][0]?'Jump':'Line'} to ${x}, ${y}. Step ${s} of ${ops.length} for the lines.`:!l?`Pour ink at ${seeds[f-1].join(', ')}. It stops at the lines.`:`Colours: ${['ink','paper','brightness'][l-1]}, ${layers[l-1][1]} bytes for 280 squares.`+(l===3?' Finished: 237 bytes.':'');}
+$('#s').value=$('#s').max;$('#s').value=$('#s').max;$('#s').oninput=draw;draw();let t=0;player($('#p'),dt=>{t+=dt;if(t<160)return;t=0;const s=$('#s');if(+s.value>=+s.max){s.value=0;}else s.value=+s.value+1;if(+s.value>=+s.max)t=-3000;draw();},false);
+</script></html>

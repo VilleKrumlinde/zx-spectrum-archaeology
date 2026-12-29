@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: battle sums</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Battles without dice</h1>
+<p class="lead">You see arrows and portraits. Underneath, two numbers wear each other down.</p>
+<p>A fighter's power is multiplied from three things: what kind of fighter it is, how strong it still is, and its weapon. Each weapon has two values, one for the same room and one for the room next door. Some are excellent up close and almost useless at a distance. A few are the other way round. If you choose "attack" and a direction, the hits in that room count twice.</p>
+<p>Each turn takes a little strength from the enemy. The amount is much less than one point, so strength has a fraction, kept in a separate table. A weaker fighter also hits less hard. This means that a small advantage grows during the fight.</p>
+<div class="lab"><canvas id="c" width="720" height="300" style="width:100%"></canvas>
+<div class="row"><label>Hero <select id="h"><option value="0">Syylk</option><option value="1">Sevrina</option><option value="2">Manto</option><option value="3">Maul</option><option value="4">Zark</option><option value="5">Torik</option></select></label><label>Weapon <select id="w"></select></label></div>
+<div class="row"><label>Guards <select id="n"><option>1</option><option>2</option><option>3</option></select></label><label><input type="checkbox" id="far"> Guards are next door</label></div>
+<div class="row"><label>Hero's strength <input type="range" id="s" min="40" max="250" value="200"></label></div>
+<p id="say" class="big" role="status"></p><p class="cap">Strength over time. Yellow is the hero, red are the guards. The rules are the game's own: 144 fights came out the same, within one round and one point of strength.</p></div>
+<h2>One shot for everybody</h2>
+<p>There is something odd in the rules. A turn hits every enemy in reach, each with full power. Two guards fall as fast as one. But both of them shoot at you. So it's good to let guards come together, if you have the better weapon.</p>
+<p>And another thing: the list of targets contains all rooms next door, even those behind a locked door. A guard can't see you through the door, and so he never answers. I put a hero with a good gun beside a locked door and clicked "defend". The guard behind it lost 107 of his 125 points in 36 seconds and did nothing.</p>
+<h2 id="tired">Load, walk, rest</h2>
+<p>Heroes have strength, stamina, speed and a load. The rules for them run in every turn:</p>
+<ul><li>Strength comes back. The more is missing, the faster it returns, but it is multiplied by stamina. In a battle, half or three quarters of it is lost.</li><li>Each point that comes back costs a sixteenth of a point of stamina. Stamina never returns.</li><li>Walking costs a quarter point of strength.</li><li>What you can carry depends on your strength. If it is too much, speed falls and stamina drains away.</li></ul>
+<p>I let one hero walk for 380 rounds, about five minutes, and then rest for 250.</p>
+<div class="scroll"><table><tr><th>Load</th><th>Strength</th><th>after walking</th><th>after resting</th><th>Stamina at the end</th><th>Speed at the end</th></tr>
+<tr><td>0</td><td>220</td><td>197</td><td>228</td><td>246</td><td>255</td></tr>
+<tr><td>120</td><td>220</td><td>197</td><td>228</td><td>247</td><td>255</td></tr>
+<tr><td>200, too much</td><td>220</td><td>196</td><td>226</td><td>228</td><td>0</td></tr></table></div>
+<p>A load of 120 costs nothing at all. There is only one line, and beyond it things get bad. The overloaded hero needs about 65 rounds instead of 45 for a normal passage.</p>
+<footer>Fighting at <code>$8A78</code>, recovery at <code>$8882</code>, multiplication at <code>$C65A</code>, values of heroes at <code>$7EE3</code>, fractions at <code>$7F27</code>, weapons at <code>$7E2F</code>. In the test fights both sides stood in the same room. Guards differ, the demo uses one kind of patrol guard.</footer>
+</main>
+<script>
+const CAP=[200,110,180,255,190,140],mul=(a,b)=>a*b>>8;
+function duel(o){let S=[o.str,0],st=[254,0],E=Array.from({length:o.n},()=>[125,0]),log=[];
+ const hit=(t,d)=>{const v=t[0]*256+t[1]-d;if(v<256)return true;t[0]=v>>8;t[1]=v&255;return false;};
+ for(let r=1;r<=300;r++){const p=mul(mul(CAP[o.h],S[0]),o.far?o.w[1]:o.w[0]);E=E.filter(t=>!hit(t,p*4));
+  S[1]+=mul(255-S[0],st[0])>>1;if(S[1]>255){S[1]-=256;S[0]++;st[1]-=16;if(st[1]<0){st[1]+=256;if(st[0])st[0]--;}}
+  let dead=false;for(const t of E)if(hit(S,4*mul(75,t[0]))){dead=true;break;}
+  log.push([dead?0:S[0],...E.map(t=>t[0])]);if(dead||!E.length)break;}
+ return log;}
+
+$('#w').innerHTML='<option value="-1">none</option>'+WEAPONS.map((w,i)=>`<option value="${i}">weapon ${i+1}: near ${w[2]}, far ${w[3]}</option>`).join('');$('#w').value='0';
+const c=$('#c').getContext('2d'),rgb=n=>'#'+[n&2,n&4,n&1].map(b=>b?'dd':'00').join('');
+function draw(){const wi=+$('#w').value,w=wi<0?[32,0]:WEAPONS[wi].slice(2),n=+$('#n').value,L=duel({h:+$('#h').value,w,n,str:+$('#s').value,far:$('#far').checked});
+ c.fillStyle='#15171c';c.fillRect(0,0,720,300);const X=i=>50+i*650/Math.max(60,L.length),Y=v=>270-v;c.strokeStyle='#444';c.beginPath();c.moveTo(50,10);c.lineTo(50,270);c.lineTo(710,270);c.stroke();
+ text(c,'250',12,26,COL.dim);text(c,'0',30,275,COL.dim);text(c,'rounds',650,292,COL.dim);
+ for(let k=n;k>=0;k--){c.strokeStyle=k?COL.r:COL.y;c.lineWidth=3;c.beginPath();c.moveTo(X(0),Y(k?125:+$('#s').value));L.forEach((l,i)=>l[k]!==undefined&&c.lineTo(X(i+1),Y(l[k])));if(k&&L[L.length-1][k]===undefined)c.lineTo(X(L.length),Y(0));c.stroke();}
+ if(wi>=0){const [pw,ph,d,a]=PICS[23+WEAPONS[wi][0]],px=unb64(d),at=unb64(a);for(let k=0;k<pw*ph;k++)bits(c,px.subarray(k*8,k*8+8),1,8,640-pw*8+(k%pw)*24,14+(k/pw|0)*24,3,rgb(at[k]&7),rgb(at[k]>>3&7));}
+ const e=L[L.length-1],s=L.length*.9;$('#say').textContent=!e[0]?`The hero falls after ${L.length} rounds.`:e.length==1?`The hero wins after ${L.length} rounds, about ${Math.round(s)} seconds, with ${e[0]} points left.`:`No decision after 300 rounds.`;}
+for(const i of['h','w','n','far','s'])$('#'+i).oninput=draw;draw();
+</script></html>

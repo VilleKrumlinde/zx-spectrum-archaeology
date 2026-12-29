@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: what did I touch?</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>What did I touch?</h1>
+<p class="lead">The question comes in two parts. Drawing answers the first, and colour the second.</p>
+<h2>Part one: a dot</h2>
+<p>When the diver is drawn, the program has the background and the new diver side by side for a moment. If both have a dot in the same place, he touches something. That costs a few extra instructions, and it is exact. A shark's empty corner doesn't kill you.</p>
+<p>For each such place, the game only writes down which character cell it was in. A character cell is a square of 8 by 8 dots. The diver covers up to nine of them.</p>
+<h2>Part two: a colour</h2>
+<p>Later, the program walks through this list. On the Spectrum each cell has one ink colour. Dark red is only used for rock, so that is a bump. If the colour is something else, the cell is compared with the shells, chests and bottles in view, and then with the boat. If nothing fits, it was an animal.</p>
+<div class="lab"><b>Drag the diver</b>
+<canvas id="c" width="720" height="432" style="width:100%;touch-action:none"></canvas>
+<div class="row"><label style="flex:1">Across <input type="range" id="x" min="0" max="104" value="52"></label><label style="flex:1">Down <input type="range" id="y" min="0" max="56" value="34"></label></div>
+<div class="row"><label>Direction <input type="range" id="a" min="0" max="15" value="4"></label><label><input type="checkbox" id="o" checked> Shell is open</label></div>
+<p id="t"></p>
+<p class="cap">Shared dots are white. The outlined cells go on the list. The scene is put together for this page from the game's own pictures.</p></div>
+<p>The rule has a nice side effect. Nobody had to write a test for sharks, eels, squid or jellyfish. "Not known" means "deadly", and it works for all of them.</p>
+<h2 id="greed">The rules of treasure</h2>
+<p>What you hold is one number with a limit. It doesn't count as points until you are back at the boat. The game shows the numbers with an extra zero.</p>
+<div class="scroll"><table><tr><th>Skill</th><th>Small pearl</th><th>Large pearl</th><th>Chests</th><th>Limit</th><th>All collected</th></tr>
+<tr><td>1</td><td>20</td><td>50</td><td>250, 500, 750</td><td>250</td><td>2,500</td></tr>
+<tr><td>2</td><td>40</td><td>100</td><td>500, 1,000, 1,500</td><td>500</td><td>5,000</td></tr>
+<tr><td>3</td><td>60</td><td>150</td><td>750, 1,500, 2,250</td><td>750</td><td>7,500</td></tr>
+<tr><td>4</td><td>80</td><td>200</td><td>1,000, 2,000, 3,000</td><td>1,000</td><td>10,000</td></tr></table></div>
+<ul><li>A pearl that would break the limit stays in its shell.</li><li>A chest is different. You fill your hands, and the rest stays in the chest. The best chest takes three trips from the bottom of the sea to the boat.</li><li>If you bump into a rock, you lose what you hold. It is gone from the sea too.</li></ul>
+<p><img src="img/chest.png" alt="The diver in a narrow red cave next to a yellow chest. An air bottle stands on a ledge above" width="512"></p>
+<h2>Shells that open and close</h2>
+<p>Each shell counts down to its next change and then picks a new random wait. Two pictures of a shell are used only when the window is painted. For the change itself there is a third one: just the dots that differ. Flipping them opens a closed shell and closes an open one.</p>
+<p>When you have taken a pearl, one bit is set. The shell closes one last time and then never opens again. So the sea floor shows you where you have been.</p>
+<p>A large shell that is closed counts as rock. You bump into it.</p>
+<h2>Air from a bottle</h2>
+<p>Eight of the deeper shells are replaced by air bottles before the dive. You don't pick them up. As long as you touch one, you gain 200 units of air per tick and use 18 to 42. A bottle never runs out, but you have to stay with it.</p>
+<footer>Diver <code>$E233</code>, list <code>$DF11</code>, colour test <code>$E3BB</code>, treasure <code>$E476</code>, shells <code>$B213</code>, values <code>$DDF0</code>. I tested pearls, chests, full hands and bottles by placing the diver on top of them in the running game.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),W=120,HH=72,S=6;let ink;
+function scene(){ink=Array(135).fill(null);const p=new Uint8Array(W*HH),put=(d,off,st,rows,x,y,col)=>{for(let r=0;r<rows;r++)for(let i=0;i<st*8;i++)if(d[off+r*st+(i>>3)]>>(7-(i&7))&1){p[(y+r)*W+x+i]=1;}for(let q=y>>3;q<=(y+rows-1)>>3;q++)for(let k=x>>3;k<=(x+st*8-1)>>3;k++)ink[q*15+k]=col;};
+ for(let x=0;x<W;x+=8){put(SD.tiles,([0x1c,0x1d,0x1e,0x1f][(x>>3)*5&3])*8,1,8,x,56,RED);put(SD.tiles,8,1,8,x,64,RED);}
+ put(SD.fish[0].left,0,6,16,64,16,'#cd00cd');for(let r=0;r<8;r++)for(let i=24;i<32;i++)p[(56+r)*W+i]=0;put(SD[$('#o').checked?'open':'shut'],0,1,8,24,56,'#eee');for(let r=0;r<8;r++)for(let i=96;i<112;i++)p[(56+r)*W+i]=0;put(SD.chest,0,2,8,96,56,AIR);return p;}
+function draw(){const p=scene(),X=+$('#x').value,Y=+$('#y').value,o=+$('#a').value*128,cells=new Map();c.fillStyle='#000';c.fillRect(0,0,720,432);
+ for(let i=0;i<p.length;i++)if(p[i]){const x=i%W,y=i/W|0;c.fillStyle=ink[(y>>3)*15+(x>>3)]||RED;c.fillRect(x*S,y*S,S,S);}
+ for(let r=0;r<16;r++)for(let i=0;i<16;i++)if(SD.diver[o+r*2+(i>>3)]>>(7-(i&7))&1){const x=X+i,y=Y+r,h=p[y*W+x];c.fillStyle=h?'#fff':AIR;c.fillRect(x*S,y*S,S,S);if(h)cells.set((y>>3)*15+(x>>3),1);}
+ c.lineWidth=2;const out=new Set();for(const k of cells.keys()){c.strokeStyle=COL.c;c.strokeRect(k%15*8*S,(k/15|0)*8*S,8*S,8*S);const q=ink[k];out.add(q===RED?'dark red, so it is rock: bump':q==='#cd00cd'?'magenta and nothing known is there: an animal, deadly':q===AIR?'the chest is here: fill your hands':$('#o').checked?'an open shell is here: take the pearl':'a small shell, but closed: nothing happens');}
+ $('#t').textContent=cells.size?`${cells.size} cell${cells.size>1?'s':''} on the list. `+[...out].map(s=>s[0].toUpperCase()+s.slice(1)).join('. ')+'.':'The list is empty. No dot is shared, even if the diver is inside the square around the shark.';}
+for(const i of ['x','y','a'])$('#'+i).oninput=draw;$('#o').onchange=draw;
+let drag=0;const cv=$('#c'),mv=e=>{if(!drag)return;const b=cv.getBoundingClientRect();$('#x').value=Math.round((e.clientX-b.left)/b.width*W-8);$('#y').value=Math.round((e.clientY-b.top)/b.height*HH-8);draw();};
+cv.addEventListener('pointerdown',e=>{drag=1;cv.setPointerCapture(e.pointerId);mv(e);});cv.addEventListener('pointermove',mv);for(const k of ['pointerup','pointercancel'])cv.addEventListener(k,()=>drag=0);draw();
+</script></html>

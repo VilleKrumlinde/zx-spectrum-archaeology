@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: map window</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A window over the ship</h1>
+<p class="lead">The little map isn't a set of room pictures. It's a hole you look through, and the whole ship lies behind it.</p>
+<p>The ship is one drawing of 72 by 64 tiles. Each room only knows its position on this drawing. To show a room, the game cuts out eight by eight tiles around it. When a hero walks next door, the window has moved a little, and the walls fit perfectly.</p>
+<div class="lab"><div class="cols"><div><canvas id="a" width="576" height="256" style="width:100%"></canvas></div><div><canvas id="b" width="256" height="256" style="width:100%;max-width:256px"></canvas></div></div>
+<div class="row"><label>Across <input type="range" id="x" min="0" max="64" value="6"></label></div><div class="row"><label>Down <input type="range" id="y" min="0" max="24" value="8"></label></div>
+<div class="row"><label>Unpack row <input type="range" id="r" min="0" max="31" value="12"></label></div>
+<p id="row" class="mono" style="overflow-wrap:anywhere"></p>
+<p class="cap" id="say" role="status"></p><p class="cap">The upper half of the ship. Drag across the drawing, or use the sliders. The marked row is shown below as bytes: yellow pairs mean "this many empty tiles".</p></div>
+<h2>Only emptiness is packed</h2>
+<p>A tile number of zero is followed by a count. It means that so many tiles are empty. All other tiles are written as they are. This is a very simple way to pack a picture, but more than half of the drawing is empty, so it works well.</p>
+<div class="scroll"><table><tr><th>What</th><th>Bytes</th></tr><tr><td>Plain picture with colours</td><td>41,472</td></tr><tr><td>Tile numbers only, not packed</td><td>4,608</td></tr><tr><td>Packed rows with their start addresses</td><td>2,950</td></tr><tr><td>The 168 tiles</td><td>1,512</td></tr><tr><td><b>Packed rows and tiles</b></td><td><b>4,462</b></td></tr></table></div>
+<p>Because every row has its own start address, the game doesn't need to unpack the drawing. It jumps to eight rows and walks along each until the window begins. The whole ship never exists in memory as a picture.</p>
+<p>Even your own craft is on the same drawing. It is parked in empty space in a corner, and its "room" has a position like any other.</p>
+<h2>Looking for people</h2>
+<p>The window shows who is there. In each interrupt the game looks at one of 25 places in the window, and searches all characters for somebody standing there. After half a second it has seen all places and starts again. If it finds somebody, it draws them over the map. Next time it wipes the spot, so people blink.</p>
+<p>The search doesn't start with the first character, but with the one after the last it showed. If five people stand in one room, you see them one after the other. A crowd becomes a small slide show.</p>
+<h2>The map agrees with itself</h2>
+<p>Rooms have up to eight exits, one for each direction of the compass. I checked all 373 exits against the positions of the rooms. Every single one points the right way. One passage works in one direction only, and two pairs of exits don't agree about how long the way is.</p>
+<footer>Row addresses at <code>$94D3</code>, tiles at <code>$A299</code>, window at <code>$C6E0</code>, people at <code>$C9F0</code>, rooms at <code>$6000</code>.</footer>
+</main>
+<script>
+const R=unb64(MAPROWS),T=unb64(TILES),a=$('#a').getContext('2d'),b=$('#b').getContext('2d');
+const row=y=>{let p=MAPPTR[y],o=[],raw=[];while(o.length<72){const v=R[p++];if(v){o.push(v);raw.push([v]);}else{const n=R[p++];raw.push([0,n]);for(let i=0;i<n;i++)o.push(0);}}return[o,raw];};
+const M=[...Array(32).keys()].map(row),rgb=n=>'#'+[n&2,n&4,n&1].map(q=>q?'dd':'00').join('');
+function tile(c,v,x,y,s){const t=v*9,k=PAL[T[t+8]]||7;bits(c,T.subarray(t,t+8),1,8,x,y,s,rgb(k&7),rgb(k>>3&7));}
+let base=null;function plan(){a.fillStyle='#000';a.fillRect(0,0,576,256);M.forEach(([o],y)=>o.forEach((v,x)=>v&&tile(a,v,x*8,y*8,1)));if(a.getImageData)base=a.getImageData(0,0,576,256);}
+function draw(){const X=+$('#x').value,Y=+$('#y').value,r=+$('#r').value;if(base)a.putImageData(base,0,0);
+ a.strokeStyle=COL.y;a.lineWidth=2;a.strokeRect(X*8,Y*8,64,64);a.fillStyle='#ffd43b44';a.fillRect(0,r*8,576,8);
+ b.fillStyle='#000';b.fillRect(0,0,256,256);for(let y=0;y<8;y++)for(let x=0;x<8;x++){const v=M[Y+y][0][X+x];if(v)tile(b,v,x*32,y*32,4);}
+ const raw=M[r][1],n=raw.reduce((s,q)=>s+q.length,0);$('#row').innerHTML=raw.map(q=>q.length>1?`<b style="color:var(--c2)">0×${q[1]}</b>`:hex(q[0])).join(' ');
+ $('#say').textContent=`Row ${r}: ${n} bytes for 72 tiles.`;}
+for(const i of['x','y','r'])$('#'+i).oninput=draw;
+const mv=e=>{const q=$('#a').getBoundingClientRect();$('#x').value=Math.round((e.clientX-q.left)*72/q.width)-4;$('#y').value=Math.round((e.clientY-q.top)*32/q.height)-4;draw();};
+$('#a').onpointerdown=mv;$('#a').onpointermove=e=>{if(e.buttons)mv(e);};plan();draw();
+</script></html>

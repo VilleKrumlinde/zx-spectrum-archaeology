@@ -70,5 +70,13 @@ Run them from the project folder, with your snapshot as the first argument.
 | `robocop/tools/timing.py SNAPSHOT` | Speed with and without the pause |
 | `the-sentinel/tools/landscape.py SNAPSHOT [COUNT]` | Grows landscapes and codes and compares them with the game |
 | `the-sentinel/tools/costs.py SNAPSHOT [LANDSCAPE ...]` | What the two tables cost and save |
+| `the-hobbit/tools/pictures.py SNAPSHOT` | Draws all 22 pictures and compares them with the game |
+| `the-hobbit/tools/idle.py SNAPSHOT [GAMES] [TURNS]` | Plays games in which the player only waits, and lists who dies |
+| `lord-of-the-rings/tools/texts.py SNAPSHOT` | Decodes the dictionary, things and places, and counts what the packing saves |
+| `lord-of-the-rings/tools/turn.py SNAPSHOT` | Where the time of one turn goes |
+| `scuba-dive/tools/world.py SNAPSHOT [SEED] [SKILL] [OUT.png]` | Lets the game grow a world and draws all of it |
+| `scuba-dive/tools/pace.py SNAPSHOT` | Speed at all four skills, with and without the wait |
+| `shadowfire/tools/ship.py SNAPSHOT` | Decodes the rooms, the plan and the patrol routes, and checks them against each other |
+| `shadowfire/tools/rounds.py SNAPSHOT [PICTURES]` | How fast the ship lives, and how much the guards move |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From a sentence to a command</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>From a sentence to a command</h1>
+<p class="lead">The authors called the language Inglish. Here is what happens to your line.</p>
+<h2>Step one: words become numbers</h2>
+<p>The game knows 355 words that you may type. They are stored in alphabetical order, with a small index for the first letter. Each word has a class: verb, noun, adjective, and so on. After this step the letters are gone. Every word is two bytes: the class, and the place in the dictionary.</p>
+<div class="lab"><b>Try a sentence</b>
+<div class="row"><label>Example <select id="e"><option>open the green door</option><option>t map then s</option><option>openn the doors</option><option>quickly put the curious map in the wooden chest</option><option>take all except map</option><option>strike the spider web with sword and go east</option><option>open door and chest</option><option>say to thorin "open chest"</option></select></label></div>
+<div class="row"><label style="flex:1">Your line <input id="i" type="text" maxlength="60" value="open the green door" style="flex:1;min-width:120px;font:inherit;padding:6px 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px"></label></div>
+<div id="t" class="row"></div><div id="o" class="scroll"></div>
+<p class="cap">The search is the game's own, with 74 of its 355 words. For 11 test sentences it gave the same numbers as the game. The table is a simplified version of the next step.</p></div>
+<h2>Forgiving, in both directions</h2>
+<p>A short form is enough. The game takes the first word in its list that starts with your letters, so OP means OPEN. The list isn't quite alphabetical: TAKE is the first word under T, so T alone works too. And if a known word of four letters or more is followed by extra letters, they are ignored. DOORS is DOOR.</p>
+<p>Some words are only pointers to others. GET and STEAL lead to TAKE, KILL and SLASH to ATTACK. The rest of the game never sees them.</p>
+<h2>Step two: words find their places</h2>
+<p>Each command gets a form of 24 bytes: a verb, one spare word, and two things. Each thing has room for a noun, two adjectives and two prepositions. The words are dropped into the free places one by one. Articles and polite words are thrown away.</p>
+<p>An AND makes a new form. If a place is empty in one form, it is copied from its neighbour. So TAKE ROPE AND SWORD becomes two complete commands. ALL makes the game try each thing here, and EXCEPT adds a form that says what to leave out.</p>
+<h2>Step three: which action?</h2>
+<p>There are 59 sentence patterns, each eight bytes. One verb can have several: THROW alone, THROW AT, THROW ACROSS and THROW THROUGH are different actions. A pattern also says what is needed. If something is missing, the game asks for it and keeps the form. Your next line is read as an answer, and its words go into the empty places.</p>
+<h2 id="orders">Giving orders</h2>
+<p>For SAY TO THORIN "OPEN CHEST", the part in quotes goes through the same steps. But the finished form is put aside, in one of eight boxes marked with his name. On his turn, the game looks into the boxes first. It then runs your form with him as the actor, and he must obey the same rules as you. He can't open what he can't reach.</p>
+<p>He may also refuse. Most characters have a number for this. I gave Thorin this order in 128 games, and he did it 120 times. In some situations, for example in a fight, a list has steps marked "no orders now".</p>
+<h2>The line that is too long</h2>
+<p>You can type 128 characters. The room for the numbers is 64 bytes, enough for 32 words and full stops, and nobody checks. A line with N. written 32 times runs over the edge, into the variables and then into the program behind them. In my test the game never came back.</p>
+<footer>Words <code>$6000</code>, search <code>$6E97</code>, form <code>$7585</code>, patterns <code>$AB53</code>, questions <code>$7DBC</code>. Boxes for orders <code>$B738</code>, reading them <code>$7F1A</code>. Numbers at <code>$709C</code>, program from <code>$70E2</code>.</footer>
+</main>
+<script>
+const K={0:['ignored','#6b7280'],1:['in, into','#22b8cf'],2:['direction','#facc15'],3:['verb','#ff6b6b'],4:['verb of moving','#ff6b6b'],5:['noun','#4ade80'],6:['adjective','#a3e635'],7:['preposition','#22b8cf'],8:['ignored','#6b7280'],9:['special','#c4b5fd'],10:['and','#f472b6'],11:['next command','#fb923c']};
+function forms(g){const o=[];let f=null,q=false;const nw=()=>{f={v:'',p:[],n:[],adj:[],who:q?'stored for later':'now'};o.push(f);};nw();
+ for(const x of g){if(x.c<0)break;if(x.c===11){if(f.v||f.n.length)nw();}else if(x.c===10){const v=f;nw();f.and=v;}else if(x.q){q=!q;nw();}
+  else if(x.c===3||x.c===4)f.v=f.v||x.w;else if(x.c===2){f.v=f.v||'go';f.p.push(x.w);}else if(x.c===7||x.c===1)f.p.push(x.w);else if(x.c===6)f.adj.push(x.w);
+  else if(x.c===5){f.n.push([...f.adj,x.w].join(' '));f.adj=[];}else if(x.c===9){if(x.w==='except'){const v=f;nw();f.v=v.v;f.ex=1;}else f.n.push([...f.adj,x.w].join(' ')),f.adj=[];}}
+ for(const x of o){if(x.adj.length){x.n.push(x.adj.join(' ')+' ...');}if(x.and&&!x.v){x.v=x.and.v;x.copied=1;}if(x.and&&!x.and.n.length&&x.n.length&&!x.and.p.length)x.and.n=x.n.slice();}
+ return o.filter(x=>x.v||x.n.length);}
+function show(){const g=tokens($('#i').value);$('#t').innerHTML=g.map(x=>x.c<0?`<span style="border:2px solid var(--bad);border-radius:6px;padding:4px 8px">${x.t}<br><small>unknown here</small></span>`:`<span style="border:2px solid ${K[x.c][1]};border-radius:6px;padding:4px 8px;line-height:1.3"><b>${x.w||x.t}</b><br><small>${x.q?'quote':K[x.c][0]}<br>${(x.c).toString(16).toUpperCase()}${hex(x.v,3)}</small></span>`).join('');
+ $('#o').innerHTML='<table><tr><th>Form</th><th>Verb</th><th>Prepositions</th><th>Things</th><th>When</th></tr>'+forms(g).map((f,i)=>`<tr><td>${i+1}</td><td>${f.v}${f.copied?' (copied)':''}${f.ex?' (left out)':''}</td><td>${f.p.join(', ')}</td><td>${f.n.join('; ')}</td><td>${f.who}</td></tr>`).join('')+'</table>';}
+$('#i').oninput=show;$('#e').onchange=e=>{$('#i').value=e.target.value;show();};show();
+</script></html>

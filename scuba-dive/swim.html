@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: swimming</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Swimming</h1>
+<p class="lead">You don't tell the diver where to go. You turn him, and he keeps swimming.</p>
+<h2>Sixteen pairs of numbers</h2>
+<p>The diver has a direction from 0 to 15 and a table with one pair of numbers for each. The numbers say how far to go sideways and down, counted in half dots. They are never larger than 2, so one step is at most one dot.</p>
+<pre><code>up      0,-2    1,-2    2,-2    2,-1
+right   2, 0    2, 1    2, 2    1, 2
+down    0, 2   -1, 2   -2, 2   -2, 1
+left   -2, 0   -2,-1   -2,-2   -1,-2</code></pre>
+<p>A real circle would need a sine table with fractions. This table is a square with its corners filled in. The diver swims 41% faster on the exact diagonals, but you hardly notice.</p>
+<div class="lab"><b>Take the diver for a swim</b>
+<canvas id="c" width="720" height="440" style="width:100%"></canvas>
+<div class="row"><button id="l">Turn left</button><button id="r">Turn right</button><button id="u">Faster</button><button id="d">Slower</button><button id="p"></button></div>
+<div class="row"><label>Start in <select id="w"><option value="sea">the open sea</option><option value="shaft">the shaft</option></select></label><button id="n">New cave</button></div>
+<p id="t"></p>
+<p class="cap">Hold a button, or use the arrow keys. The cave, the steps, the pictures and the bump follow the game's rules at 185 rounds a second. The octopuses and fish are left out. The map on the right doesn't exist in the game.</p></div>
+<h2>Speed is patience</h2>
+<p>The step never gets longer. To go faster, the diver waits less before the next step. The wait is 20 rounds of the main program at the slowest and 8 at the fastest. His legs belong to the same step: four pictures, one after the other. So he kicks faster when he swims faster, without any extra program.</p>
+<p>Letting go of the keys changes nothing. He keeps his direction and speed, like a real swimmer who glides. He only stops when you slow him down all the way.</p>
+<h2>Sixty-four pictures</h2>
+<p>Each of the 16 directions has its four pictures in memory, 2,048 bytes in all. Not even left and right are shared, although one is almost the mirror image of the other. Memory is spent so that nothing has to be calculated. The programmer has said that he liked turning controls because they are exact: you can glide in level and then turn down to a pearl.</p>
+<h2 id="bump">A bump turns you round</h2>
+<p>If the diver touches rock, he tumbles and can't be steered for 26 turns of the slow clock, about three seconds. Then the game adds 8 to his direction. That is half a circle, so he faces the way he came from.</p>
+<p>He is still touching the rock at that moment. So the next ten ticks of the clock are free. If he is still in contact at the last one, he dies.</p>
+<h2 id="window">The window that jumps</h2>
+<p>The picture shows 24 by 24 characters. When the diver comes close to the edge, the window moves by 8 characters and everything is painted again. That is a jump of a third of the picture. The caves need 373,000 processor cycles for one repaint, a bit more than five TV pictures. If the game had scrolled, it would have needed something like that for every step.</p>
+<p>It also saves work everywhere else. While the background stands still, only the things that move cost time.</p>
+<footer>Steps <code>$DF25</code>, movement <code>$DFD5</code>, keys <code>$E2DB</code>, bump <code>$E3D5</code> and <code>$E41B</code>, window <code>$9C56</code>. The keys at the start are X and Z to turn, SPACE and SYMBOL SHIFT for speed. I checked the table by letting the game swim 33 steps in each direction. Interview: <a href="http://www.wizwords.net/on-the-zx-spectrum-newsletter">Wizwords</a>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),SK=2,S=2,OX=24,OY=28,MX=440,MY=28;let M,X,Y,ang,wait,cnt,tick,go,tum,grace,frame,L,H,msg,jumps,bumps,seed=1234,mini=null,hold={};
+function build(){M=cave(SD.start,seed,SK).M;place();}
+function place(){const sea=$('#w').value==='sea',row=sea?2:12;let col=0;for(let i=0;i<32;i++)if(M[row*32+i]===0){col=i;break;}if(sea)col=12;
+ X=(col*64+24)*2;Y=(row*64+24)*2;ang=4;wait=20;cnt=1;tick=20;go=0;tum=0;grace=0;frame=0;jumps=bumps=0;L=((X>>4)-11>>3)&31;H=(Y>>4)-11>>3;msg='Press Faster to set off.';draw();}
+function touching(){const x=X>>1,y=Y>>1,o=ang*128+(frame&3)*32;for(let r=0;r<16;r++)for(let i=0;i<16;i++)if(SD.diver[o+r*2+(i>>3)]>>(7-(i&7))&1&&rockDot(M,x+i&2047,y+r))return true;return false;}
+function round(){if(--cnt<=0){cnt=wait;if(go&&!tum){X=X+SD.steps[ang][0]&4095;Y=Math.max(112,Y+SD.steps[ang][1]);frame++;
+   const cx=((X>>4)-L*8)&255,cy=(Y>>4)-H*8;if(cx>=22-SK&&cx<128){L=L+1&31;jumps++;}else if(cx<5-SK||cx>=128){L=L-1&31;jumps++;}if(cy>=22-SK){H++;jumps++;}else if(cy<5-SK&&H>0){H--;jumps++;}}}
+ if(--tick<=0){tick=20;if(tum){if(--tum===0){ang=ang+8&15;grace=11;wait=20;msg='Turned round. Ten ticks to get away from the rock. Press Faster.';}return;}
+  if(hold.r)ang=ang+1&15;if(hold.l)ang=ang-1&15;if(hold.u){go=1;if(wait>8)wait--;msg='';}if(hold.d){if(wait===20)go=0;else wait++;msg='';}
+  if(grace)grace--;const hit=touching();if(hit&&grace===1){msg='Still in the rock on the last tick. In the game, that costs a life.';place();msg='Still in the rock on the last tick. That costs a life. Back to the start.';}
+  else if(hit&&!grace){tum=26;go=0;bumps++;msg='Bump! Everything he carried is gone.';}}}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,440);paintWorld(c,M,L*8,H*8,24,24,OX,OY,S);
+ const sx=(((X>>1)-L*64)&2047),x=OX+sx*S,y=OY+((Y>>1)-H*64)*S;dots(c,tum?SD.bump:SD.diver,tum?((ang+1>>2)&3)*32:ang*128+(frame&3)*32,2,16,x,y,S,tum?'#fff':AIR,OX,OX+384);
+ text(c,'What you see',OX,20,'#aaa');text(c,'Where you are',MX,20,'#aaa');
+ for(let i=0;i<1024;i++){const b=M[i],bx=MX+(i&31)*8,by=MY+(i>>5)*8;c.fillStyle='#000';c.fillRect(bx,by,8,8);if(!b)continue;c.fillStyle=RED;if(b===1){c.fillRect(bx,by,8.3,8.3);continue;}for(let j=0;j<64;j++){const t=SD.blocks[b*64+j];if(t&&t!==50)c.fillRect(bx+(j&7),by+(j>>3),1.2,1.2);}}
+ c.strokeStyle=COL.c;c.lineWidth=2;for(const o of [0,-256])c.strokeRect(Math.max(MX,MX+L*8+o),MY+H*8,Math.max(0,Math.min(24,L*8+o+24)),24);c.fillStyle='#fff';c.fillRect(MX+(X>>4)-1,MY+(Y>>4)-1,4,4);
+ const kx=496,ky=358;for(let i=0;i<16;i++){const q=SD.steps[i];c.fillStyle=i===ang?COL.y:'#555';c.fillRect(kx+q[0]*26-5,ky+q[1]*26-5,10,10);}c.strokeStyle=COL.y;c.beginPath();c.moveTo(kx,ky);c.lineTo(kx+SD.steps[ang][0]*26,ky+SD.steps[ang][1]*26);c.stroke();
+ text(c,'Step '+SD.steps[ang].join(', '),580,335);text(c,go?'Wait '+wait+' rounds':'Standing still',580,360);text(c,'Jumps '+jumps,580,385);text(c,'Bumps '+bumps,580,410);$('#t').textContent=msg||' ';}
+let a=0;const pl=player($('#p'),dt=>{a+=dt*.185;while(a>=1){a--;round();}draw();});
+const act={l:'l',r:'r',u:'u',d:'d'};for(const k in act){const b=$('#'+k);b.addEventListener('pointerdown',()=>hold[k]=1);for(const e of ['pointerup','pointerleave','pointercancel'])b.addEventListener(e,()=>hold[k]=0);
+ b.addEventListener('click',e=>{if(e.detail===0){hold[k]=1;for(let i=0;i<20;i++)round();hold[k]=0;draw();}});}
+const KEY={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'};addEventListener('keydown',e=>{if(KEY[e.key]&&!/SELECT|INPUT/.test(e.target.tagName||'')){hold[KEY[e.key]]=1;e.preventDefault();}});addEventListener('keyup',e=>{if(KEY[e.key])hold[KEY[e.key]]=0;});
+$('#w').onchange=place;$('#n').onclick=()=>{seed=Math.random()*65536|0;build();};build();
+</script></html>

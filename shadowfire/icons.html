@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadowfire: icons</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>One list, every screen</h1>
+<p class="lead">All screens of the game use the same small machine. It knows nothing about heroes or weapons. It only knows a list.</p>
+<p>Each icon on the screen is one line in this list, six bytes long: which picture, where across, where down, a set of marker bits, and the address of the routine to call. When the cursor comes near an icon, the game searches the list and draws a frame around it. The frame's size comes from the picture itself. When you press fire, it jumps to the routine.</p>
+<p>So a new screen needs no new control code. The menus, the inventory, the battle screen and even the letters for a file name all work this way.</p>
+<h2 id="grammar">Verb first, then the thing</h2>
+<p>Some icons are verbs. If you click "pick up", the game remembers its routine but doesn't call it yet. It copies the verb's marker bits into a mask. From now on only things that share a bit with the mask react, and a few buttons like "back", which always work. A thing on the floor has the bit for "pick up". A thing in your hands has the bit for "drop".</p>
+<div class="lab"><canvas id="c" width="512" height="196" style="width:100%"></canvas>
+<div class="row"><button data-v="14">Use</button><button data-v="15">Pick up</button><button data-v="17">Arm</button><button data-v="16">Drop</button><button data-v="0">No verb</button></div>
+<div class="row"><label><input type="checkbox" id="carry"> Both transporters are being carried</label></div>
+<p id="say" class="mono" role="status"></p><p class="cap">The lower part of the inventory screen, with the real list and pictures. Bright icons react, dark ones don't. You can also click or tap an icon.</p></div>
+<pre><code>LD A,(mask)
+AND 7
+AND (HL)        <i>; same kind of icon?</i>
+JR Z,next
+CP 4            <i>; is it a thing?</i>
+JR NZ,found
+LD A,(mask)
+AND $F8
+AND (HL)        <i>; does it have the verb's bit?</i>
+JR Z,next</code></pre>
+<p>This also stops nonsense. You can't arm a transporter, because it has no bit for it. There is no error message, since the mistake can't be made.</p>
+<h2 id="compare">Rebuild, compare, draw</h2>
+<p>Things change while you look at them. A guard walks in, a door opens, somebody picks up a card. The game doesn't tell the screen about such events. On every fourth pass of the main loop it simply builds the list again from the current state. Then it compares the new list with a copy of the old one, icon by icon. It looks at the picture number and draws only the icons where it is different.</p>
+<div class="scroll"><table><tr><th>1,500 TV pictures on the inventory screen</th><th>Icons compared</th><th>Icons drawn</th><th>One round of the world</th></tr>
+<tr><td>Normal game</td><td>27,804</td><td>0</td><td>57 pictures</td></tr>
+<tr><td>Comparison removed</td><td>3,761</td><td>3,761</td><td>419 pictures</td></tr></table></div>
+<p>Picking up one thing needed 2 drawings. Some modern programs for user interfaces work with the same idea: describe the whole screen each time, and let a comparison find the difference.</p>
+<footer>List at <code>$78C7</code>, copy at <code>$7979</code>, comparison at <code>$C06E</code>, search at <code>$D58A</code>, clicks at <code>$D750</code>, mask at <code>$D077</code>. The picture shows dark icons only here on this page; the game shows no difference. Measured with an approximation of the slow video memory.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let verb=0,msg='Choose a verb.';
+const NAME={14:'use',15:'pick up',16:'drop',17:'arm'};
+function list(){const carry=$('#carry').checked;return SPOTS.filter(s=>s[1]!=16||s[2]<170).filter(s=>s[0]!=7||s[3]).map(s=>(s[0]==23||s[0]==24)&&carry?[s[0],s[0]==23?96:128,104,(s[3]&~8)|16]:s[0]==23||s[0]==24?[s[0],s[1],s[2],s[3]|8]:s);}
+const mask=()=>{const v=SPOTS.find(s=>s[0]==verb);return v?(v[3]&0xFC)|4:3;};
+function live(s){const m=mask();if(s[3]==7)return true;const a=m&7&s[3];if(!a)return false;return a!=4||!!(m&0xF8&s[3]);}
+function draw(){c.fillStyle='#000';c.fillRect(0,0,512,196);
+ for(const s of list()){const [w,h,d,a]=PICS[s[0]],px=unb64(d),at=unb64(a),on=live(s);c.globalAlpha=on?1:.28;
+  for(let k=0;k<w*h;k++){const x=(s[1]+(k%w)*8)*2,y=(s[2]-98+(k/w|0)*8)*2,v=at[k],rgb=n=>'#'+[n&2,n&4,n&1].map(b=>b?'dd':'00').join('');bits(c,px.subarray(k*8,k*8+8),1,8,x,y,2,rgb(v&7),rgb(v>>3&7));}
+  c.globalAlpha=1;if(s[0]==verb){c.strokeStyle=COL.g;c.lineWidth=3;c.strokeRect(s[1]*2-5,(s[2]-98)*2-5,w*16+10,h*16+10);}}
+ const m=mask();$('#say').textContent='mask '+m.toString(2).padStart(8,'0')+'. '+msg;}
+function pick(id){verb=id;msg=id?'"'+NAME[id]+'" chosen: things with its bit react.':'Buttons and verbs react.';draw();}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>pick(+b.dataset.v));$('#carry').onchange=draw;
+$('#c').onclick=e=>{const r=$('#c').getBoundingClientRect(),x=(e.clientX-r.left)*256/r.width,y=(e.clientY-r.top)*256/r.width+98;
+ const s=list().find(s=>x>s[1]-7&&x<s[1]+PICS[s[0]][0]*8+1&&y>s[2]-8&&y<s[2]+PICS[s[0]][1]*8+1);
+ if(!s)return;if(!live(s)){msg='This icon doesn\'t react now: '+s[3].toString(2).padStart(8,'0')+' has no matching bit.';draw();return;}
+ if(NAME[s[0]]&&!verb)return pick(s[0]);
+ if(verb&&s[3]!=7){msg='Now the game calls the routine for "'+NAME[verb]+'" with this thing, and forgets the verb.';verb=0;draw();return;}
+ msg='A button. Its routine is called at once.';draw();};
+draw();
+</script></html>

@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods, and what I am not sure about.</p>
+<h2>Where the memory went</h2>
+<div class="scroll"><table><tr><th>Contents</th><th>Bytes</th></tr>
+<tr><td>Animals, boat and octopus, all pictures</td><td>12,596</td></tr><tr><td>Diver: swimming, tumbling, dying, diving in</td><td>2,432</td></tr><tr><td>Tiles and blocks</td><td>2,328</td></tr><tr><td>Map of the world</td><td>1,024</td></tr><tr><td>Records of the animals at skill 4</td><td>5,267</td></tr><tr><td>Pictures being drawn</td><td>4,096</td></tr></table></div>
+<p>Over a quarter of the machine's 48 kilobytes is drawings of animals. Many of the frames show an animal turning round.</p>
+<h2>A boat with manners</h2>
+<p>The boat doesn't wait for you. It stands still, sets off slowly, gets up to speed, sails for a while and slows down again. The program only shortens the wait between its steps, one at a time, from 40 rounds down to 8, and later lengthens it again. After a dive you have to look for it. You can only climb in at one place near the stern. I put the diver under eight neighbouring places of the hull, and he got in at one of them. Touching the hull anywhere else kills him.</p>
+<h2>The octopus</h2>
+<p>An octopus sits in the hole in the sea floor, and another in the hole in the floor of the hall. It has five pictures of 48 by 32 dots and moves its arms back and forth through them. Old and new picture are flipped together, so it doesn't blink. The random part is only that it sometimes waits. It can't move away, so the hole is narrow at some moments and wider at others.</p>
+<h2>Counters with two jobs</h2>
+<p>The number of shells is counted when they are placed. Later it goes down with each pearl. A dive is complete at 8 and not at 0, because eight shells were turned into air bottles and nobody corrected the count. The final test simply asks for 8.</p>
+<h2>An extra life for courage</h2>
+<p>Once in each level, you get a life for going 70 characters deep. That is in the hole below the hall. You can have four at most.</p>
+<h2>Sound</h2>
+<p>There is no music. Eight short lists of tones are played with the machine's own beep routine: a splash, a bump, a pearl, low air. While you climb into the boat, a tone changes because the program changes the list itself. The whole sea stands still during each beep.</p>
+<h2>Half in BASIC</h2>
+<p>Scores can be saved on tape, and you can choose your own keys. The machine code doesn't do the saving. It ends and hands a number back to a BASIC program of three lines, which saves or loads and then starts the game again. The programmer has said that he found it cruel to lose a hard-earned score when the power goes off.</p>
+<h2>Small mistakes</h2>
+<ul>
+<li>The window jumps when the diver is a few characters from the edge, and the distance depends on the skill. On the left and top, higher skill means that you see less of what comes. On the right and bottom it is the other way round. That looks unintended.</li>
+<li>The search for shell places counts one number down in two places. If it passes zero in the wrong moment, it runs on through the next blocks. I found no shell in a wrong place because of it, in 1,200 worlds.</li>
+<li>Air bottles are chosen by walking through the list of shells in random steps, without checking for its end. In one of 1,200 worlds, only three of the eight were real. The others went into old data behind the list.</li>
+</ul>
+<h2>Leftovers</h2>
+<p>Where the animals' records begin, there is a scrap of the author's own source text, with a label called <code>BLFIL</code>. It is overwritten when the first game starts. The memory of the map holds an old list that looks like shell places from another test world.</p>
+<h2>Simple or clever?</h2>
+<p>This is an early game, and some things are plain. There is no scrolling, no timing by the TV beam, no compression, and pictures are shifted dot by dot. Memory is spent where a later game would mirror or calculate. The clever part is how few rules carry so much life.</p>
+<h2>How I worked</h2>
+<p>I ran a snapshot in the project's emulator with a stand-in for the machine's interrupt, keyboard and letters. The letters in the pictures are drawn by me. For some tests and both pictures I placed the diver somewhere in the world instead of swimming there. The scripts are in <code>tools/</code>. <code>world.py</code> builds a world with the game's code and draws it, and <code>pace.py</code> measures the rounds per second.</p>
+<h2>Limits</h2>
+<ul>
+<li>The snapshot is an alternate copy. I found no sign of a change by somebody else, but I had no original to compare with.</li>
+<li>Cycle counts leave out the slowdown by the screen circuit, so a real machine is somewhat slower.</li>
+<li>I did not play a dive from start to finish. I tested the return to the boat and the end of a level by placing the diver and setting the counters. The closed large shell is read from the code.</li>
+<li>I read the rule for turning corners and watched it work, but didn't check it case by case.</li>
+<li>One catalogue calls the game a conversion from the Oric. The programmer says that he wrote the Spectrum version alone and that others came later.</li>
+</ul>
+<footer>Sources: <a href="https://pocketmags.com/retro-gamer-magazine/issue-210/articles/the-making-of-scuba-dive">Retro Gamer 210</a> (free part), <a href="http://www.wizwords.net/on-the-zx-spectrum-newsletter">Wizwords</a>, <a href="https://spectrumcomputing.co.uk/entry/4381/ZX-Spectrum/Scuba_Dive">Spectrum Computing</a>. Boat <code>$C481</code>, octopus <code>$B317</code>, tones <code>$E5EC</code>, extra life <code>$E9B0</code>, bottles <code>$B1D4</code>, scrap of source <code>$C4EA</code>.</footer>
+</main>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentences made of words</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Sentences made of words</h1>
+<p class="lead">183 messages and descriptions take less than two and a half kilobytes. They contain no spelling at all.</p>
+<h2>Two kinds of packing</h2>
+<p>First, there is a dictionary of 562 words. The alphabet needs only five bits, so three bits of every byte are free. They mark the end of a word, its class, and the ending it takes. Nothing is squeezed: a letter still fills a byte, but the byte does several jobs.</p>
+<p>Second, a message is a list of references to that dictionary. Bytes from <code>60</code> to <code>7F</code> stand for the 32 most useful words. Bytes from <code>80</code> are the first half of a two-byte reference. Bytes from <code>20</code> to <code>5F</code> are single characters, and the lowest ones are commands, such as "print who is acting".</p>
+<div class="lab"><b>Unpack a message, one step at a time</b>
+<div class="row"><label>Message <select id="s"><option value="0">In the dark</option><option value="1">A full container</option><option value="2">A useless blow</option></select></label><label>Who acts <select id="a"><option value="0">You</option><option value="1">Thorin</option></select></label></div>
+<canvas id="c" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="n">Next step</button><button id="z">Start again</button></div>
+<p id="m" class="cap" aria-live="polite"></p>
+<p class="cap">The real bytes of three short messages, and the packed words they need.</p></div>
+<h2>Grammar in the spare bits</h2>
+<p>"You slash" but "Thorin slashes". The dictionary holds only SLASH. Three spare bits in its third letter say which ending it takes: -s, -es, -ies, -d or -ing. CARRY has one of its own: a backspace, then -ies. The reference in the message can ask for the ending always, never, or only if the actor isn't you. This works for the names of the victims too, and for "you" and "his".</p>
+<p>The end of the message is also hidden in the last reference. One of its bits means "full stop and new line", so it costs nothing. Capital letters aren't stored either. After a full stop the printer makes the next letter large, and names have a mark that does the same.</p>
+<h2>How much does it save?</h2>
+<div class="scroll"><table><tr><th></th><th>Bytes</th></tr><tr><td>Messages printed in full, without inserted names</td><td>6,340</td></tr><tr><td>Messages as stored</td><td>2,397</td></tr><tr><td>The dictionary</td><td>2,989</td></tr></table></div>
+<p>With the dictionary, the saving in messages alone is about 15%. But 355 of those words are needed anyway, to understand what you type, and the same words name all things and places. Only 207 words are there just for output.</p>
+<p>Messages can also share parts. A message can jump into the end of another one, or play another one in the middle.</p>
+<h2>Fast enough to read</h2>
+<p>The upper part of the screen uses letters six dots wide, 42 on a line. The game counts the length of a word before it prints it, and starts a new line if it doesn't fit. After about nine lines the text slows down. Every new line then waits a moment for you, unless you press a key.</p>
+<footer>Dictionary <code>$6000</code> to <code>$6BED</code>. Messages from <code>$AD7D</code>, short words <code>$AD3D</code>, endings <code>$B71F</code>. The interpreter is at <code>$72DD</code>, one word at <code>$74C1</code>. I decoded all messages with my own code. For the 106 without inserted names I compared the letters with the game, and all were the same.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),mono=(z)=>z+'px ui-monospace,Menlo,monospace';let st=0,steps=[];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function build(){const b=HB.msg[+$('#s').value]||HB.msg[0],who=+$('#a').value,o=[];let i=0;
+ while(i<b.length){const v=b[i];
+  if(v<0x20){const s=v===6?(who?'Thorin':'you'):v===7?(who?'you':'Thorin'):'it';o.push({i,n:1,s,d:`${hex(v)} is a command: print ${v===6?'the one who acts':v===7?'the one who is hit':'the thing in question'}.`});i++;continue;}
+  let r,n=1,f=0,d;if(v<0x80){r=HB.short[v-0x60];f=0;d=`${hex(v)} is number ${v-0x60} of the short list.`;}
+  else{r=(v&15)<<8|b[i+1];n=2;f=v>>4&7;d=`${hex(v)} ${hex(b[i+1])} is a word at place ${hex(r,3)} in the dictionary.`;}
+  const w=HB.mw[r];let s=unpackWord(w);const e=w.length>2&&w[1]&128?ENDINGS[w[2]>>5]:'';
+  if(e){if(who&&f!==5||f===4){s+=e;d+=` It is a verb, and the actor isn't you, so it gets -${e}.`;}else d+=' It is a verb, but the actor is you, so it gets no ending.';}
+  const end=f===2||f===3||f===6;if(end)d+=f===3?' One more bit says: full stop, end of message.':' One more bit says: end of message.';
+  o.push({i,n,s,d,w,end:f===3});i+=n;}
+ return o;}
+function draw(){const b=HB.msg[+$('#s').value]||HB.msg[0];c.fillStyle='#15171c';c.fillRect(0,0,760,330);text(c,'In memory',20,30,COL.dim);const k=steps[st-1];
+ b.forEach((v,i)=>{const on=k&&i>=k.i&&i<k.i+k.n;c.fillStyle=on?'#7f1d1d':'#262a34';c.fillRect(20+i*60,42,52,40);text(c,hex(v),46+i*60,69,on?'#fff':'#bbb',mono(20),'center');});
+ text(c,'In the dictionary: 5 bits of letter, 3 bits for other jobs',20,120,COL.dim);
+ if(k&&k.w)k.w.forEach((v,i)=>{const x=20+i*64;c.fillStyle='#262a34';c.fillRect(x,132,56,68);text(c,hex(v),x+28,152,'#888',mono(14),'center');const l=v&31;text(c,l?String.fromCharCode(64+l):'-',x+28,190,COL.y,mono(28),'center');});
+ text(c,'On the screen',20,240,COL.dim);let s='';for(const q of steps.slice(0,st))s+=(s?' ':'')+q.s+(q.end?'.':'');text(c,s?cap(s):'',20,276,'#fff',mono(18));
+ $('#m').textContent=k?k.d:'Press "Next step".';}
+function go(){steps=build();st=0;draw();}
+$('#n').onclick=()=>{if(st<steps.length)st++;draw();};$('#z').onclick=go;$('#s').onchange=go;$('#a').onchange=go;go();
+</script></html>

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Hobbit: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="clock">The clock is a typist</h2>
+<p>While the game waits for a key, it counts down from 3,000. That takes 23.4 seconds. At zero it erases what you have typed so far, writes WAIT and presses Enter for you. The normal parser does the rest. Each key adds 500 to the counter, but never more than 3,000 in all. I typed one letter after 15 seconds, and the game waited another 12 (<code>$7249</code>).</p>
+<h2 id="drunk">Slurred speech</h2>
+<p>Printing a letter ends with a test: if one byte is set and the letter was S, print an H as well. Drinking wine sets the byte and starts a clock. After five turns it is cleared (<code>$85A3</code>, <code>$AAF9</code>, <code>$AB0B</code>).</p>
+<h2>Ten clocks</h2>
+<p>Things that happen later use ten small clocks of seven bytes each. After every turn each running clock counts down. At zero it calls a routine, and some also call another one shortly before, as a warning (<code>$96CB</code>, <code>$CA84</code>).</p>
+<h2 id="dice">Dice made of the machine</h2>
+<p>A random number mixes the last one with bytes read from memory, at a place that moves on each time. The step is 256 bytes, because the two halves of the address are counted up in the wrong order. So the dice read the ROM, the screen, the program and the data in turn. The start value is the processor's refresh counter when you leave the title screen. That counter has 128 values (<code>$9CB3</code>, <code>$6CA7</code>).</p>
+<p>The numbers aren't even. A byte is halved until it fits, so very small results are rare. In a throw with a limit of 50 out of 100, I calculate a chance of 60%.</p>
+<h2>Points for travelling</h2>
+<p>The score rises when you enter one of 14 places for the first time, and I found no other code that adds to it. All 14 together give 75.0%. So this version can't reach 100% by points, as far as I can see (<code>$8D6E</code>, <code>$8E61</code>).</p>
+<h2>Rooms</h2>
+<p>The 79 places take 1,494 bytes, about 19 each. A place has flags, a size, a name made of three words, and its ways out in three bytes each: direction, door, destination. Only 30 have a longer description. For the others the name is the description.</p>
+<h2>Not the same each time</h2>
+<p>At the start the program picks one of two riddles. It also picks one of five ways between two places and removes it from the map. Reading the curious map can bring it back, if the right person does it (<code>$97AD</code>, <code>$A7C4</code>).</p>
+<h2>Small things</h2>
+<ul>
+<li>Hold N when you leave the title screen, and the game runs without pictures (<code>$6C76</code>).</li>
+<li>There is no sound. The program never moves the loudspeaker, only the border and the tape.</li>
+<li>PRINT sends the text to a ZX Printer, with a printing routine of the game's own (<code>$8B22</code>).</li>
+<li>To restart, the game keeps a second copy of everything that changes, and copies it back. It lies at the top of memory.</li>
+<li>SAVE writes the same parts to tape, 3,274 bytes. Then it asks you to rewind, and checks the tape.</li>
+<li>The at sign on an empty line repeats the last line.</li></ul>
+<h2>Where the memory goes</h2>
+<div class="scroll"><table><tr><th>What</th><th>Bytes, about</th></tr><tr><td>Program</td><td>16,000</td></tr><tr><td>Pictures</td><td>10,000</td></tr><tr><td>Copy for restarting</td><td>3,050</td></tr><tr><td>Dictionary</td><td>3,000</td></tr><tr><td>Messages</td><td>2,400</td></tr><tr><td>Things and characters</td><td>1,560</td></tr><tr><td>Places</td><td>1,490</td></tr><tr><td>Behaviour of characters</td><td>790</td></tr></table></div>
+<h2>How I worked</h2>
+<p>I read the code from scratch. Then I ran it with a script that answers whenever the game waits for a key, and without the slow parts of the screen. A turn takes about two thousandths of a second that way, so 128 games of 500 turns are no problem. The important results, the freeze and the line that is too long, I repeated with an emulated keyboard and nothing left out.</p>
+<h2>Limits</h2>
+<ul>
+<li>My emulator has no ROM. The dice read from the ROM, so I filled it with random bytes. The exact games I saw will not happen on a real machine. The proportions should be similar, but that is an inference. The dice also read the screen. So <code>tools/idle.py</code>, which skips other parts of the screen than my first script did, gives other games with the same start values.</li>
+<li>In the long runs the player waits in the first hall. When you travel, characters meet you, wake up, and behave differently.</li>
+<li>The letters in the lower part of the screenshot are normally the Spectrum's own. I put the game's small letters there instead.</li>
+<li>I didn't play the adventure to the end. I read the code for the ending, but only saw its beginning.</li>
+<li>Saving, loading and printing I have only read, not run.</li>
+<li>When I call something a mistake, that is my reading of the code. The authors may have known.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. There is earlier work on the inside of this game, among it the <a href="https://github.com/efa/Wilderland">Wilderland</a> project, which shows the game's data while it runs. I know it from its description only, and haven't compared my results with it.</footer>
+</main>
+</html>

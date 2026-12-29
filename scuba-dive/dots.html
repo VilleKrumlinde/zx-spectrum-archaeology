@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scuba Dive: a sprite remembers what it added</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>A sprite remembers what it added</h1>
+<p class="lead">How do you take a fish off the screen without leaving a hole?</p>
+<h2>Two simple ways, two problems</h2>
+<p>If you paint a fish over the picture and later wipe it away, the picture behind is gone. You would have to save it first, and restore it in the right order when two fish overlap.</p>
+<p>The other well-known way is XOR: flip every dot of the fish. Flipping the same dots again brings the old picture back. But where a fish crosses another one, white on white becomes black, and the shapes eat each other.</p>
+<div class="lab"><b>Two fish and a rock</b>
+<canvas id="c" width="720" height="420" style="width:100%"></canvas>
+<div class="row"><label>Method <select id="m"><option value="add">The game: remember what was added</option><option value="xor">Flip the dots (XOR)</option><option value="wipe">Paint, then wipe</option></select></label></div>
+<div class="row"><button id="p"></button><button id="s">One step</button><button id="z">Start again</button></div>
+<p id="t"></p>
+<p class="cap">Top: the screen. Below: what the program remembers for each fish. The fish and rock are from the game. Both fish are drawn in one colour here, to keep the dots easy to compare.</p></div>
+<h2>Three small steps for each byte</h2>
+<p>The game keeps one little picture per animal. It holds not the fish, but the dots that were dark before and that the fish switched on. To move the animal, the program goes through the screen once, eight dots at a time:</p>
+<ol><li>Flip the remembered dots. The old fish is gone and the true background is there.</li><li>Compare with the new fish. Remember only the dots that the background doesn't have.</li><li>Put background and new fish together on the screen.</li></ol>
+<pre><code>B500  LD A,(DE)        <i>; the dots I added last time</i>
+B501  XOR (HL)         <i>; screen without them: background</i>
+B502  LD (IY+7),A
+B505  CPL
+B506  AND (IX+0)       <i>; new fish, only where it was dark</i>
+B509  LD (DE),A        <i>; remember that</i>
+B50A  LD A,(IX+0)
+B50D  OR (IY+7)        <i>; background plus new fish</i>
+B510  LD (HL),A        <i>; one write to the screen</i></code></pre>
+<p>Each byte of the screen is written just once. It changes straight from the old picture to the new one. The game doesn't wait for the TV beam at all, so a fish can be cut in two for a moment. But it never disappears.</p>
+<h2>Who owns a dot?</h2>
+<p>When two fish overlap, the first one owns the shared dots. If it leaves, a small gap stays in the other fish. The gap closes on that fish's next step, because then the dot is dark and it can add it itself. Look for it in the demo.</p>
+<p>The background is never damaged, and the order doesn't matter. I took all animals off the screen by hand at 300 moments of the running game, with up to 15 of them in view. What was left was exactly the empty landscape, every time.</p>
+<h2>Shifting while you wait</h2>
+<p>A fish must be able to stand at any dot, but the screen is made of bytes. Many later games store each picture shifted in advance. Here each picture is copied and pushed to the right, one dot at a time. For a shift of four or more there is a shortcut: an instruction made for decimal numbers moves half a byte at once.</p>
+<p>That makes big animals slow. A shark takes about 41,000 cycles per step, a small fish about 17,500. A memory of 4 kilobytes is split into 16 of these pictures. One is the workbench, so 15 animals can be on screen.</p>
+<h2>The diver is different</h2>
+<p>He is drawn with XOR. He pays with ugly crossings, but XOR has something else to offer here: the program can see <a href="touch.html">whether he touches anything</a>.</p>
+<footer>Drawing <code>$B470</code>, shifting <code>$B3A6</code>, pool of pictures <code>$F000</code>. Cycle counts are averages without the slowdown caused by the Spectrum's screen circuit.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),W=112,HH=40,S=6,F=[SD.fish[0],SD.fish[2]];let bg,scr,A,mode,acc=0,n;
+const rock=()=>{const o=new Uint8Array(W*HH);for(let x=0;x<W;x++){const t=[0x1c,0x1d,0x1e,0x1f][(x>>3)*7&3];for(let r=0;r<8;r++)if(SD.tiles[t*8+r]>>(7-(x&7))&1)o[(24+r)*W+x]=1;for(let y=32;y<HH;y++)o[y*W+x]=1;}return o;};
+function shape(a){const o=new Uint8Array(W*HH),f=F[a.k],d=a.dx<0?f.left:f.right,sz=f.w*f.h,off=(a.f%(d.length/sz))*sz;for(let r=0;r<f.h;r++)for(let i=0;i<f.w*8;i++){const x=a.x+i;if(x>=0&&x<W&&d[off+r*f.w+(i>>3)]>>(7-(i&7))&1)o[(a.y+r)*W+x]=1;}return o;}
+function put(a){const s=shape(a),mem=a.mem;for(let i=0;i<s.length;i++){if(mode==='add'){const b=scr[i]^mem[i];mem[i]=s[i]&(b^1);scr[i]=b|s[i];}else if(mode==='xor'){scr[i]^=mem[i]^s[i];mem[i]=s[i];}else{if(mem[i])scr[i]=0;mem[i]=s[i];if(s[i])scr[i]=1;}}}
+function start(){mode=$('#m').value;bg=rock();scr=bg.slice();n=0;A=[{k:0,x:0,y:14,dx:2,f:0,mem:new Uint8Array(W*HH)},{k:1,x:78,y:17,dx:-2,f:0,mem:new Uint8Array(W*HH)}];A.forEach(put);draw();}
+function step(){const a=A[n++&1];a.x+=a.dx;a.f++;if(a.x<-6){a.x=-6;a.dx=2;}const m=W-F[a.k].w*8+6;if(a.x>m){a.x=m;a.dx=-2;}put(a);draw();}
+function pane(d,x,y,s,col){c.fillStyle='#000';c.fillRect(x,y,W*s,HH*s);c.fillStyle=col;for(let i=0;i<d.length;i++)if(d[i])c.fillRect(x+i%W*s,y+(i/W|0)*s,s,s);}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,420);pane(scr,24,10,S,'#eee');text(c,'Remembered for the shark',24,280,'#aaa');text(c,'Remembered for the small fish',372,280,'#aaa');pane(A[0].mem,24,292,2.9,COL.y);pane(A[1].mem,372,292,2.9,COL.c);
+ let hurt=0,m=scr.slice();if(mode!=='wipe')for(const a of A)for(let i=0;i<m.length;i++)m[i]^=a.mem[i];else for(const a of A)for(let i=0;i<m.length;i++)if(a.mem[i])m[i]=0;for(let i=0;i<m.length;i++)hurt+=m[i]!==bg[i];
+ const s=[shape(A[0]),shape(A[1])];let miss=0;for(let i=0;i<bg.length;i++)miss+=(bg[i]|s[0][i]|s[1][i])!==scr[i];
+ $('#t').textContent=`Damage to the landscape if both fish were removed now: ${hurt} dots. Wrong dots in the picture: ${miss}.`;}
+const pl=player($('#p'),dt=>{acc+=dt;if(acc>70){acc=0;step();}});$('#s').onclick=()=>{pl.pause();step();};$('#z').onclick=start;$('#m').onchange=start;start();
+</script></html>

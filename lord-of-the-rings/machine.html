@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A language made of commands</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>A language made of commands</h1>
+<p class="lead">"Frodo takes the ring" and "add 3 to 5" are the same kind of instruction. Almost the whole game is written that way.</p>
+<h2>Who does what to what</h2>
+<p>The Z80 program is small, about 14 kilobytes with its tables. Its main task is to run another program, written in a language that only this game knows. In that language each instruction has a verb and up to two things: the one it is done to, and one more. The one who acts is always known, because every script belongs to a character.</p>
+<p>That is exactly the shape of a line you type. So the parser translates your line into the same instructions. There are 289 verb numbers. The first 63 are those a player can type. The rest are small helpers: add, compare, choose at random, is this person here.</p>
+<pre><code>typed WEAR RING  13 80 FD 00 05 8D A8 1F FF   <i>; verb 39, the words "ring"</i>
+Frodo's script   13 87 26                     <i>; verb 39, thing number 38: the ring</i></code></pre>
+<p>I found about 3,370 instructions in the scripts, and 63 of them use a verb from the player's list. When you play another hobbit, Frodo can put on the ring by himself. His script uses the same verb as you do, with the same checks and the same message.</p>
+<h2>A fight, instruction by instruction</h2>
+<p>Every verb can have a test that runs first. This is the real test for an attack, 26 bytes long. It adds up the strengths of the attacker and the weapon, and subtracts the strength of the victim. Then it adds a little luck.</p>
+<div class="lab"><b>Run the test for an attack</b>
+<div class="row"><label>Attacker's strength <input type="range" id="a" min="0" max="63" value="25"></label><span id="av" class="mono"></span></div>
+<div class="row"><label>Weapon's strength <input type="range" id="w" min="0" max="20" value="0"></label><span id="wv" class="mono"></span></div>
+<div class="row"><label>Victim's strength <input type="range" id="v" min="0" max="63" value="25"></label><span id="vv" class="mono"></span></div>
+<div class="row"><button id="s">One instruction</button><button id="p"></button><button id="r">Start again</button></div>
+<div id="o" class="scroll"></div><p class="cap" id="t"></p></div>
+<p>Look closely at the end. The luck goes into box 1, but the last question is about box 3, the sum without luck. So chance never decides if a blow lands, only how hard it is. I forced the best luck on Frodo when he was one point too weak, and his effort was still wasted.</p>
+<p>If the blow lands, the victim loses the number in box 1 from their strength. The same number chooses the message. With 12 or more, the blow kills. Each attack costs the attacker 5 points of energy.</p>
+<p>I tested this in the game and let Frodo attack Pippin. The sums were right for all six blows I watched. Pippin hit back at once. And Sam, who is loyal to his leader, attacked Pippin too. His blow was the worst of the three.</p>
+<h2 id="stack">Everybody has a script</h2>
+<p>The game has 26 players in this sense. Four are the hobbits you can be. The others are friends, enemies, animals, groups of Black Riders, and a few that aren't people at all. Each has up to four scripts:</p>
+<ul><li>a main script, for what it does by itself</li><li>one that runs in every turn</li><li>one that runs when somebody nearby does something</li><li>one that decides whether to obey an order</li></ul>
+<p>A main script can say "enough for now" in any place. The game remembers the place, and goes on there in the next turn. So a script reads like a story, not like a table of states.</p>
+<p>When a character accepts an order, the order is put on top of its script, like a note on a pile. When the order is done, the note is thrown away and the old script goes on. I told Pippin to open the door and then go east. This happened:</p>
+<div class="scroll"><table><tr><th>Turn</th><th>On top of Pippin's pile</th><th>What I saw</th></tr>
+<tr><td>1</td><td>the order: open the door</td><td>Pippin opens the green door.</td></tr>
+<tr><td>2</td><td>the rest of the order: go east</td><td>Pippin goes east.</td></tr>
+<tr><td>3</td><td>his own script: stay with the leader</td><td>Pippin enters.</td></tr></table></div>
+<h2 id="forest">The forest is a character too</h2>
+<p>One of the 26 is called "the noise". You can't talk to it, but it has a turn like everybody else. Among other things, it moves the trees. In one part of the forest most exits are blocked by a thing called "the trees". Each turn, this script goes through seven places. It blocks the exit that is open, and frees the next one in the list.</p>
+<div class="lab"><b>Seven places in the forest</b>
+<canvas id="f" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><button id="n">Next turn</button><button id="q"></button><span id="ft" class="cap"></span></div></div>
+<p>The way changes with every turn, but not at random. In my test over 12 turns, the lists went round as shown here. The demo has real exits, but I left out what the places are.</p>
+<h2>The same story every time</h2>
+<p>There is a random generator, but it always starts with the same number, and nothing stirs it. How long you think doesn't matter. I typed the same eleven commands twice, once quickly and once with long pauses. All the text was the same.</p>
+<footer>Scripts <code>$71F7-$9FC0</code>, table of verbs <code>$D3B0</code>, 26 characters <code>$C80B</code>, one instruction <code>$F8AB</code>. The attack test <code>$8FC0</code>, the blow <code>$8FEC</code>, moving the trees <code>$8760</code>, random numbers <code>$D5FB</code> (they repeat after 65,535 steps). Strengths go from 0 to 63.</footer>
+</main>
+<script>
+const code=FIGHT.match(/../g).map(x=>parseInt(x,16));let pc,reg,log,over;
+const RN=['','victim','weapon','sum'];
+function reset(){pc=0;reg=[0,'victim','weapon',0];log=[];over=null;for(const k of'awv')$('#'+k+'v').textContent=$('#'+k).value;draw('Three boxes hold numbers. Two of them start with the victim and the weapon.');}
+function step(){if(over!==null)return;const st=pc,op=code[pc];let msg='';
+ if(op>=0xf0){const s=op>>2&3;reg[s]=last;pc++;msg=`put the result in box ${s}`;}
+ else if(op===0xe6){pc++;over=reg[3]>=0;msg='finished';}
+ else{const act=op*2+(code[pc+1]>>7),f=code[pc+1];pc+=2;const rd=m=>m===0?code[pc++]:m>=2&&m<=4?reg[m-1]:m===5?'attacker':null;const S=rd(f>>3&7),O=rd(f&7);
+  const val={attacker:+$('#a').value,weapon:+$('#w').value,victim:+$('#v').value};
+  if(act===173){last=val[S];msg=`strength of ${S}: ${last}`;}else if(act===220){last=S+O;msg=`${S} + ${O} = ${last}`;}else if(act===225){last=S-O;msg=`${S} - ${O} = ${last}`;}else if(act===233){last=Math.floor(Math.random()*S);msg=`random number below ${S}: ${last}`;}else if(act===253){msg=`is ${S} zero or more? ${S>=0?'yes':'no'}`;}}
+ log.push([code.slice(st,pc).map(x=>hex(x)).join(' '),msg]);draw(over===null?'Step by step.':over?(reg[1]>=12?`Hit by ${reg[1]}, luck included. That is 12 or more, so the victim dies.`:`Hit. The victim's strength falls by ${reg[1]}, luck included, to ${Math.max(0,$('#v').value-reg[1])}.`):'Wasted. The defence is too strong.');}
+let last=0;
+function draw(t){const o=$('#o');o.textContent='';const tb=document.createElement('table');for(const[a,b]of[['Bytes','What it does'],...log]){const tr=document.createElement('tr');for(const x of[a,b]){const td=document.createElement('td');td.textContent=x;td.className='mono';tr.append(td);}tb.append(tr);}o.append(tb);$('#t').textContent=`Box 1: ${reg[1]}. Box 2: ${reg[2]}. Box 3: ${reg[3]}. ${t}`;}
+$('#s').onclick=step;$('#r').onclick=reset;for(const k of'awv')$('#'+k).oninput=reset;reset();
+let tm=0;player($('#p'),dt=>{tm+=dt;if(tm<700)return;tm=0;if(over!==null){tm=-2500;reset();}else step();},false);
+const f=$('#f').getContext('2d'),DIR={1:'N',2:'S',3:'E',4:'W',5:'NE',6:'NW',7:'SE',8:'SW'},EX={A:[[5,'B'],[3,'D'],[7,'C']],B:[[3,'E'],[7,'D'],[2,'C'],[8,'A']],C:[[1,'B'],[5,'D'],[3,'F'],[6,'A']],D:[[5,'E'],[3,'G'],[7,'F'],[8,'C'],[4,'A'],[6,'B']],E:[[7,'G'],[2,'F'],[8,'D'],[4,'B']],F:[[1,'E'],[8,'D'],[4,'C'],[6,'D']],G:[[5,'D'],[3,'D'],[4,'D'],[6,'E'],[7,'out']]},XY={A:[90,190],B:[260,80],C:[260,300],D:[420,190],E:[520,60],F:[520,320],G:[640,190],out:[728,330]};let turn=0;
+function forest(){f.fillStyle='#15171c';f.fillRect(0,0,760,380);
+ for(const k in EX){const[x,y]=XY[k];EX[k].forEach(([d,to],i)=>{const[X,Y]=XY[to],on=turn%EX[k].length===i,L=Math.hypot(X-x,Y-y),ux=(X-x)/L,uy=(Y-y)/L,ox=-uy*6,oy=ux*6;f.strokeStyle=on?COL.g:'#333';f.lineWidth=on?3:1;f.beginPath();f.moveTo(x+ux*28+ox,y+uy*28+oy);f.lineTo(X-ux*32+ox,Y-uy*32+oy);f.stroke();if(on){f.fillStyle=COL.g;f.beginPath();f.moveTo(X-ux*24+ox,Y-uy*24+oy);f.lineTo(X-ux*38+ox+uy*7,Y-uy*38+oy-ux*7);f.lineTo(X-ux*38+ox-uy*7,Y-uy*38+oy+ux*7);f.fill();}});}
+ f.lineWidth=1;for(const k in EX){const[x,y]=XY[k];f.fillStyle=COL.panel;f.beginPath();f.arc(x,y,24,0,7);f.fill();f.strokeStyle=COL.dim;f.stroke();text(f,k,x,y-1,'#fff','16px system-ui,sans-serif','center');text(f,DIR[EX[k][turn%EX[k].length][0]],x,y+14,COL.g,'12px system-ui,sans-serif','center');}
+ text(f,'out',728,335,COL.dim,'14px system-ui,sans-serif','center');$('#ft').textContent=`Turn ${turn+1}. Green: the exit that is open now. The letters under the name are its direction.`;}
+$('#n').onclick=()=>{turn++;forest();};forest();let fm=0;player($('#q'),dt=>{fm+=dt;if(fm<1300)return;fm=0;turn++;forest();},false);
+</script></html>

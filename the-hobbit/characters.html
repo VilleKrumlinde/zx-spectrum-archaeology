@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Characters with a life of their own</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Characters with a life of their own</h1>
+<p class="lead">You take a turn. Then everybody else does, wherever they are.</p>
+<h2>Leave the game alone</h2>
+<p>I started the game with 128 different random numbers, and let the player wait in the first hall for 500 turns. In 91 of these games somebody died. The first death came after 83 turns in the middle case. Gandalf killed the warg 70 times. In some games he was killed himself, in one of them after nine turns.</p>
+<div class="lab"><b>Nobody at the keyboard</b>
+<canvas id="c" width="760" height="590" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Game <select id="g"><option value="0">A busy game</option><option value="1">A game that freezes</option></select></label><label>Turn <input type="range" id="s" min="1" max="430" value="1"></label></div>
+<p id="m" class="cap" aria-live="off"></p>
+<p class="cap">Recorded from the running game. Each dot is one of the 79 places, each line a way between two of them. The map is my own drawing, and distances mean nothing. You are the white ring, waiting. A cross is a character that is dead.</p></div>
+<h2 id="scripts">A habit is a few bytes</h2>
+<p>Each character has a small list of steps. One step is an action with fixed things ("follow you"), an action with anything that fits ("take"), a special routine ("say something"), or a jump. A jump back to the start makes a habit.</p>
+<div class="scroll"><table><tr><th>Character</th><th>The list, in words</th></tr>
+<tr><td>Thorin</td><td>Follow you. If that isn't possible, wait, talk or sing.</td></tr>
+<tr><td>The warg</td><td>Attack anybody. If that fails, follow somebody. If that fails too, run somewhere.</td></tr>
+<tr><td>Some goblins</td><td>Run somewhere. Attack. Capture. Start again.</td></tr>
+<tr><td>Gandalf</td><td>Five short lists, such as run, take, complain, close something, give something. At the end of each, one is picked at random.</td></tr></table></div>
+<p>All lists and tables together take 789 bytes.</p>
+<h2>Try first, then do</h2>
+<p>How does a goblin know if it can capture somebody? It doesn't. It runs the action in a test mode, which stops just before anything changes. Only if the test succeeds is the action done for real, by the same code. If it fails, the character goes to the next step. After six failures the turn is over.</p>
+<pre><code>9D44  LD A,($B6FA)    <i>; 1 = do it, 0 = only testing</i>
+9D47  CP $01
+9D49  RET Z           <i>; for real: carry on</i>
+9D4A  INC A
+9D4B  LD ($B6FB),A    <i>; testing: "yes, it would work"</i>
+9D4E  POP BC          <i>; leave the action early</i>
+9D4F  RET</code></pre>
+<p>This little routine is called in the middle of almost every action. Everything before it is a question, everything after it is a deed. Over 200 turns I counted 5,462 tests and 1,688 deeds by characters.</p>
+<h2>Reactions</h2>
+<p>Each character also has a table that says "if somebody does <i>this</i> to me, continue <i>there</i>". Most have an entry for being attacked, and some for being given something. I attacked Thorin in a test, and his list pointer moved to the fighting list in the same turn.</p>
+<p>There are also three yes-or-no marks for friendship. Characters who share a mark refuse to fight each other. You start with the same mark as Gandalf, Thorin, Elrond and Bard. If you attack one of them, his mark is erased for good.</p>
+<h2>Asleep until needed</h2>
+<p>Three characters start with number zero in the list of turns, so they are skipped. When you enter a certain place, their number is filled in and they wake up. A goblin that is killed is back in its home at once, so there is always another one.</p>
+<h2>What you see of it</h2>
+<p>The text is made for every action. But the printer is only switched on if the actor is where you are. In the dark you get "you hear a noise" instead.</p>
+<h2 id="freeze">The run that never ends</h2>
+<p>Choose the second game above. After 268 turns, Gandalf comes to a steep path with only one way out: down. He decides to run. The routine picks a random direction and then tries the next ones in order, until one is a way out. But it counts only to nine, and "down" is number ten. Unless the first pick was ten, it goes round for ever, and the whole game with it.</p>
+<p>This happened in 17 of my 128 games. It can happen to you too: go to the same place and type RUN. I did that with an emulated keyboard, and the game froze. Three places have this problem.</p>
+<footer>Turns <code>$980E</code>, list of characters <code>$CACB</code>, lists <code>$C82D</code> to <code>$CB41</code>. Failures are counted at <code>$99AA</code>. Reactions <code>$9AA0</code>. Friendship <code>$914A</code>. Waking up <code>$C7A4</code>. Goblins return <code>$A448</code>. Running <code>$8FAD</code>, places $4B to $4D. In these runs the ROM was filled with random bytes, which matters for the dice: see the <a href="notes.html#dice">field notes</a>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),CC=['#e5e7eb','#a3e635','#c4b5fd','#ff6b6b','#22b8cf','#fb923c','#fdba74','#f472b6','#facc15','#4ade80','#34d399','#fde047','#86efac'];
+const runs=HB.runs.map(r=>{const tr=r.t.map(s=>{const b=unb64(s),o=[];let t=0,i=0;for(let n=1;n<=r.n+1;n++){while(i<b.length&&t+b[i]<=n){t+=b[i];i+=2;}o[n]=b[i-1];}return o;});return{...r,tr};});
+let R=runs[0],t=1,acc=0;
+const name=i=>HB.ch[i][0].toUpperCase()+HB.ch[i].slice(1),idx={62:0,64:1,65:2,67:3,68:4,71:5,72:6,61:7,69:8,73:9,74:10,75:11,76:12};
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,590);c.strokeStyle='#3b4150';c.lineWidth=2;
+ for(const [a,b] of HB.ed){c.beginPath();c.moveTo(...HB.xy[a]);c.lineTo(...HB.xy[b]);c.stroke();}
+ for(let i=1;i<80;i++){c.fillStyle='#6b7280';c.beginPath();c.arc(...HB.xy[i],4,0,7);c.fill();}
+ c.strokeStyle='#fff';c.beginPath();c.arc(...HB.xy[1],11,0,7);c.stroke();
+ const n={};R.tr.forEach((q,i)=>{const v=q[t],r=v&127,[x,y]=HB.xy[r],k=n[r]=(n[r]||0)+1,X=x+Math.cos(k*2.4)*(k>1?10:0),Y=y+Math.sin(k*2.4)*(k>1?10:0);c.fillStyle=c.strokeStyle=CC[i];
+  if(v&128){c.lineWidth=3;c.beginPath();c.moveTo(X-6,Y-6);c.lineTo(X+6,Y+6);c.moveTo(X+6,Y-6);c.lineTo(X-6,Y+6);c.stroke();}else{c.beginPath();c.arc(X,Y,7,0,7);c.fill();}});
+ HB.ch.forEach((q,i)=>{const x=20+(i%5)*148,y=548+(i/5|0)*17;c.fillStyle=CC[i];c.fillRect(x,y-9,9,9);text(c,name(i),x+14,y,'#ccc','13px system-ui,sans-serif');});
+ const K=R.k.filter(k=>k[0]<=t).slice(-3).map(k=>`turn ${k[0]}: ${name(idx[k[1]])} kills the ${HB.ch[idx[k[2]]]}`);
+ $('#m').textContent=`Turn ${t}. `+(K.join('. ')||'Nobody has died yet')+'.'+(R.hang&&t>=R.n?' Gandalf runs, and the game is frozen.':'');$('#s').value=t;}
+$('#g').onchange=e=>{R=runs[+e.target.value];$('#s').max=R.n;t=1;draw();};$('#s').oninput=e=>{t=Math.min(R.n,+e.target.value);draw();};
+player($('#p'),dt=>{acc+=dt;if(acc>220){acc=0;if(t<R.n){t++;draw();}else if(!R.hang){t=1;draw();}}});draw();
+</script></html>

@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The same words to speak and to listen</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The same words to speak and to listen</h1>
+<p class="lead">The game has no separate list of commands. It understands TAKE NOTE because it knows how to say "You take the note".</p>
+<h2>One phrase, two jobs</h2>
+<p>Each of the 63 verbs has one short text. The game prints it when somebody does something. It uses <a href="words.html">the same word numbers and switches</a> as every other text. When you type a line, the game goes through these texts again. This time it doesn't print. It compares.</p>
+<p>One extra switch makes this work. It means "quiet from here on". Quiet words are never printed, but they count when the game listens. This is the text of one verb, written out:</p>
+<pre><code>[you: take | others: takes]  (quiet) t get lift pick up carry  [thing]</code></pre>
+<p>So GET, LIFT, PICK UP and T all work, and the answer is always "You take the note." The place for the thing is a gap. When the game speaks, it fills the gap with a name. When it listens, the gap takes in your words.</p>
+<div class="lab"><b>Type a line for the game</b>
+<div class="row"><label>Your line <input id="in" value="GET THE NOTE" size="30" maxlength="60" autocomplete="off" spellcheck="false"></label><button id="go">Listen</button></div>
+<div class="row"><label>Or choose one <select id="ex"><option>GET THE NOTE</option><option>WEAR RING</option><option>PUT ON RING</option><option>TAKE OFF RING</option><option>PUT MAP IN CHEST</option><option>TAKE NOTE, MAP AND DRAWER</option><option>OPEN CHEST THEN TAKE ALL</option><option>SMASH CHEST WITH DRAWER</option></select></label></div>
+<div id="o" class="scroll"></div></div>
+<p>This demo knows 9 verbs and 7 things from the game. The numbers of the verbs and words are the game's own. I compared records like these with the ones the game builds in memory.</p>
+<h2>Try them all, in order</h2>
+<p>There is no shortcut. The game tests verb 0, then verb 1, and goes on until one fits. For GET THE NOTE it tries 41 texts. This sounds wasteful, but it takes about a fifth of a second. A turn takes many seconds.</p>
+<h2>A trap in the order</h2>
+<p>When Frodo wears the ring, the game says "You put on the small gold ring." So you type PUT ON RING. It doesn't work. An earlier verb says "put this onto that", and it fits first, with one gap empty. The game may fill an empty gap by itself. Here it picks the same ring, and tells you that you can't put the ring onto the ring.</p>
+<p>PUT RING ON is worse. The game chose the noticeboard, and Frodo left his ring there. Only WEAR RING does what you mean.</p>
+<h2>Guessing words</h2>
+<p>A typed word goes to the one in the dictionary that has the longest common beginning. If two words share the same number of letters, the game gives up. I tested this rule with 45 words, whole, cut short and misspelled. It predicted the game's choice every time.</p>
+<p>So RIN is enough for the ring, and NOTICE for the noticeboard. It also goes wrong in funny ways. The game doesn't know ALL. The closest word is <i>alcohol</i>. Type TAKE ALL, and it says that it doesn't see any alcohol to take.</p>
+<h2>Orders are quoted commands</h2>
+<p>Words in quotes go through the same steps. SAY TO PIPPIN "OPEN DOOR THEN GO EAST" becomes one talk record. Inside it are two finished records, one to open and one to walk. Pippin gets them as a small program, and <a href="machine.html#stack">does one per turn</a>.</p>
+<footer>Verb texts from <code>$9FC1</code>, quiet switch <code>$16</code>. Word lookup <code>$E24B</code>, comparing a text with the line <code>$E584</code>, the loop over the verbs <code>$EA14</code>, building the record <code>$EB12</code>. The first steps of the parser are written in the game's own language.</footer>
+</main>
+<script>
+const V=[[27,['attack','hit','kill','slash','slice','strangle','fight'],'S','You attack %s.'],[30,['strike','break','shatter','smash'],'S with O','You strike %s with %o.'],[33,['put','drop'],'O in S','You put %o in %s.'],[34,['open'],'S','You open %s.'],[38,['put'],'O on S','You put %o onto %s.'],[39,['wear'],'S','You put on %s.'],[40,['take','t','get','lift','pick up','carry'],'S','You take %s.'],[41,['take off','t off'],'S','You take off %s.'],[44,['examine','read','at','in','into','look','l'],'S','You see %s.']];
+const N={note:0x0b61,ring:0x0da8,map:0x0a23,drawer:0x04ca,chest:0x0310,door:0x04b7,alcohol:0x0050},ART={note:'the note',ring:'the small gold ring',map:'the map',drawer:'the drawer',chest:'the large heavy wooden chest',door:'the green door',alcohol:'the alcohol'};
+const VW=[...new Set(V.flatMap(v=>v[1]).flatMap(w=>w.split(' ')))].filter(w=>!['on','off','up'].includes(w)),PRE=['on','off','up','in','into','onto','with'],JOIN=['and','then'];
+const known=[...VW,...PRE,...JOIN,'the',...Object.keys(N)];
+function near(t){if(known.includes(t))return t;let b=0,c=null,tie=false;for(const w of known){let n=0;while(n<w.length&&n<t.length&&w[n]===t[n])n++;if(n>b){b=n;c=w;tie=false;}else if(n===b)tie=true;}return tie?null:c;}
+function rec(a,...ops){const h=[a>>1,(a&1)<<7];for(const o of ops)o===null?h.push(255):h.push(253,0,5,128|o>>8,o&255,31);if(ops.length<2)h.push(255);return h.map(x=>hex(x)).join(' ');}
+const fit=(ws,v)=>{for(const p of v[1]){const w=p.split(' ');if(!w.every((x,i)=>ws[i]===x))continue;const r=ws.slice(w.length).map(x=>x==='into'?'in':x==='onto'?'on':x),want=v[2].split(' ');
+ if(want.length===1){if(r.length===1&&r[0] in N)return[r[0]];}
+ else{const at=r.indexOf(want[1]),g=x=>x.length?x.length===1&&x[0] in N?x[0]:0:null;if(at<0)continue;const a=g(r.slice(0,at)),b=g(r.slice(at+1));if(a===0||b===0||(!a&&!b)||(v[0]!==38&&(!a||!b)))continue;return want[0]==='S'?[a,b]:[b,a];}}
+ return null;};
+function listen(){const raw=$('#in').value.toLowerCase().replace(/,/g,' and ').replace(/\./g,' then ').replace(/[^a-z ]/g,' ').split(/ +/).filter(Boolean),box=$('#o');box.textContent='';
+ const p=(t,cl)=>{const e=document.createElement('p');e.className=cl||'';e.textContent=t;e.style.margin='6px 0';box.append(e);};
+ const ws=[];for(const r of raw){const w=near(r);if(!w){p(`Words: "${r.toUpperCase()}" fits no word best, or two equally well. The game says that it doesn't know the word.`,'bad');return;}if(w!==r)p(`"${r.toUpperCase()}" is read as "${w}".`,'cap');ws.push(w);}
+ p('Words: '+ws.map(w=>w in N?`[thing: ${w}]`:VW.includes(w)?`[verb: ${w}]`:w==='the'?'[the: skipped]':`[${w}]`).join(' '),'mono');
+ const parts=[];let cur=[];for(const w of ws){if(JOIN.includes(w)){if(cur.length)parts.push(cur);cur=[];}else if(w!=='the')cur.push(w);}if(cur.length)parts.push(cur);
+ let last=null;if(!parts.length){p('Nothing to do.');return;}
+ for(let q of parts){if(q.length===1&&q[0] in N&&last)q=[...last,q[0]];const hit=V.map(v=>[v,fit(q,v)]).find(x=>x[1]);
+  if(!hit){p(`"${q.join(' ').toUpperCase()}": no verb text fits in this demo.`,'bad');return;}
+  const[v,a]=hit;last=q.slice(0,q.length-1);p(`"${q.join(' ').toUpperCase()}" fits the text of verb ${v[0]}. The game tries the texts before it first.`);
+  p('Record: '+rec(v[0],...a.map(x=>x?N[x]:null)),'mono');if(a.includes(null))p('One of the two gaps is empty. The game now fills it with a thing of its own choice.','bad');else p('To say it: '+v[3].replace('%s',ART[a[0]]).replace('%o',ART[a[1]]||''),'good');}}
+$('#go').onclick=listen;$('#in').onchange=listen;$('#ex').oninput=()=>{$('#in').value=$('#ex').value;listen();};listen();
+</script></html>

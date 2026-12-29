@@ -1,0 +1,1 @@
+siteNav([['index.html','Shadowfire'],['icons.html','Icons'],['world.html','Living ship'],['time.html','Two clocks'],['map.html','Map window'],['fight.html','Battle sums'],['notes.html','Field notes']]);

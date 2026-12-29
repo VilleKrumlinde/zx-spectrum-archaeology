@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One kind of thing</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>One kind of thing</h1>
+<p class="lead">Keys, doors, rivers, dragons and the player are all described by the same few bytes.</p>
+<h2>The record</h2>
+<div class="scroll"><table><tr><th>Bytes</th><th>Meaning</th></tr>
+<tr><td>1</td><td>In how many places it is. A door is in two places at once, a river in three</td></tr>
+<tr><td>1</td><td>Who or what holds it</td></tr><tr><td>1</td><td>Size, and the room there is inside</td></tr><tr><td>1</td><td>Weight. For a character also the most it can carry</td></tr>
+<tr><td>1</td><td>Friendship marks and the word used for its position: in, on, behind, under, tied to</td></tr><tr><td>1</td><td>Strength</td></tr><tr><td>1</td><td>Toughness, or defence</td></tr>
+<tr><td>1</td><td>Flags: can be seen, alive, open, gives light, broken or dead, full, liquid, locked</td></tr>
+<tr><td>8</td><td>A noun, two adjectives, and a text for "examine"</td></tr><tr><td>1 or more</td><td>The places</td></tr><tr><td>3 each</td><td>Its own actions: verb and routine</td></tr></table></div>
+<p>There are 61 such records in 1,557 bytes. Because they are all alike, few special cases are needed. A character carries a key as a chest holds a key. "The chest is too heavy to lift" compares two weights, and both can belong to anything.</p>
+<h2>Dead means broken</h2>
+<p>One flag says that a thing is broken. When it is set, the game also changes the thing's adjective, and what was inside falls out. If the thing was alive, the new adjective is "dead" instead of "broken". That is nearly all there is to dying.</p>
+<h2>Verbs live in the things</h2>
+<p>After its bytes, a record can list its own actions. When you open something, the game looks there first, and then in a general table. So a special door needs only three bytes to behave in a special way. Entries with verb number zero are run afterwards, as a consequence: that is how a broken web gets repaired by spiders later.</p>
+<h2 id="fight">One blow</h2>
+<p>A fight uses the same numbers. The attacker's strength, the weapon's strength and a random number are added. The victim's defence gets a random number too.</p>
+<div class="lab"><b>Strike a blow</b>
+<div class="row"><label>Attacker <select id="a"></select></label><label>Weapon <select id="w"></select></label><label>Victim <select id="v"></select></label></div>
+<canvas id="c" width="760" height="250" style="width:100%"></canvas>
+<div class="row"><button id="b">Strike</button><button id="k">Strike 1,000 fresh victims</button><button id="r">Heal the victim</button></div>
+<p id="m" class="cap">Press a button.</p>
+<p class="cap">The numbers of the characters and the arithmetic are the game's. The random numbers here come from your browser. Not every pair will fight in the game: see <a href="characters.html">friendship</a>.</p></div>
+<p>If the attack isn't higher than the defence, nothing happens. If it is more than 16 above, the victim is dead. In between, the difference picks one of 16 descriptions. In 128 simulated games of 200 turns I saw 269 blows: 128 without effect, 48 wounds and 93 deaths. The rule was as described every time.</p>
+<h2>Half of the wounds don't count</h2>
+<p>A wound should lower strength by about half of the difference, and defence by a quarter. To halve a number, the code turns the bits round with a <b>rotate</b> instruction. The bit that falls out at one end comes back at the other end. For an even number that is a zero, and all is well. For an odd number, 128 is added.</p>
+<pre><code>91E4  RRCA            <i>; twice the difference...</i>
+91E5  RRCA            <i>; ...becomes half of it, or half plus 128</i>
+91E6  LD B,A
+91E7  CPL             <i>; turn it into a subtraction</i>
+91E8  ADD A,(IX+$05)  <i>; strength</i>
+91EB  JR NC,$91F0     <i>; below zero? then change nothing</i>
+91ED  LD (IX+$05),A</code></pre>
+<p>The result would be below zero, and a safety check then skips the change. So a wound with an odd difference is described in blood, but strength stays the same. For most characters the defence stays too. But a character with a defence above 128 can lose 128 and more at once. That is so for Gandalf, the trolls and the dragon. My model of this agreed with the game in all 48 wounds, though none of them hit one of these four. That it is a mistake is my reading.</p>
+<h2>The strong sword that always breaks</h2>
+<p>Breaking works in the same way, and here too a test seems to be the wrong way round. After you hit a thing with a weapon, the weapon is compared with the thing. It breaks if it is <b>at least as tough</b>. I hit the spider web 40 times in 40 games. The sword, which is twice as tough as the web, broke every time. The bow is much weaker, and broke 4 times.</p>
+<footer>Records from <code>$C11B</code>, list of things <code>$C063</code>. Fight <code>$9171</code>, descriptions <code>$9226</code>. Breaking <code>$92ED</code>, the weapon <code>$9366</code>. Consequences <code>$9586</code>. New adjective <code>$A18C</code>.</footer>
+</main>
+<script>
+const N={You:[64,64],Gandalf:[112,136],Thorin:[104,120],Elrond:[64,64],Bard:[96,96],'Wood elf':[64,48],Goblin:[72,96],Warg:[55,55],Gollum:[32,64],Troll:[160,160],Dragon:[192,192]},W={'Bare hands':0,Bow:16,Sword:64};
+const c=$('#c').getContext('2d');for(const k in N){$('#a').append(new Option(k,k));$('#v').append(new Option(k,k));}for(const k in W)$('#w').append(new Option(k,k));
+$('#a').value='Gandalf';$('#v').value='Goblin';$('#w').value='Bare hands';let S,D,last=null,many=null,alive=true;
+function heal(){[S,D]=N[$('#v').value]||N.You;last=null;many=null;alive=true;$('#m').textContent='A fresh victim.';draw();}
+function bar(y,l,v,col){text(c,l,20,y+17,'#ccc');c.fillStyle='#2a2e38';c.fillRect(210,y,510,22);c.fillStyle=col;c.fillRect(210,y,v*2,22);text(c,String(v),216+Math.min(v*2,460),y+17,'#fff');}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,250);
+ if(many){let y=20;for(const [l,v,col] of many){text(c,l,20,y+17,'#ccc');c.fillStyle=col;c.fillRect(250,y,v*.43,22);text(c,String(v),258+v*.43,y+17,'#fff');y+=46;}return;}
+ if(last){bar(20,'Attack with luck',last.p,COL.y);bar(54,'Defence with luck',last.d,COL.c);c.fillStyle=COL.r;const x=210+2*Math.min(255,last.d+16);c.fillRect(x,14,3,68);text(c,'deadly from here',x-4,102,COL.r,'13px system-ui,sans-serif','right');}
+ bar(140,"Victim's strength",S,COL.g);bar(174,"Victim's defence",D,COL.g);}
+$('#b').onclick=()=>{many=null;if(!alive){$('#m').textContent='The victim is dead. Heal it first.';draw();return;}
+ const q=blow((N[$('#a').value]||N.You)[0],W[$('#w').value]||0,S,D);last=q;const s0=S,d0=D;S=q.S;D=q.D;
+ $('#m').textContent=q.k==='none'?'The defence holds. Nothing happens.':q.k==='kill'?'The blow is more than 16 above the defence. Dead.':`A wound. The difference is ${q.x}, which is ${q.x&1?'odd':'even'}. Strength ${s0===S?'does not change':'falls by '+(s0-S)}, defence ${d0===D?'does not change':'falls by '+(d0-D)}.`;alive=q.k!=='kill';draw();};
+$('#k').onclick=()=>{const o=[0,0,0,0],[s,d]=N[$('#v').value]||N.You;for(let i=0;i<1000;i++){const q=blow((N[$('#a').value]||N.You)[0],W[$('#w').value]||0,s,d);o[q.k==='none'?0:q.k==='kill'?3:q.S===s&&q.D===d?1:2]++;}
+ many=[['No effect',o[0],COL.c],['Wound, nothing lost',o[1],COL.y],['Wound, something lost',o[2],'#fb923c'],['Dead',o[3],COL.r]];$('#m').textContent='First blows against 1,000 fresh victims.';draw();};
+$('#r').onclick=heal;for(const i of ['#a','#v','#w'])$(i).onchange=heal;heal();
+</script></html>

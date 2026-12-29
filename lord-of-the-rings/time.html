@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Where one turn goes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Where one turn goes</h1>
+<p class="lead">You press Enter, and then you wait. Five seconds, ten, sometimes twenty. What is the game doing all this time?</p>
+<h2>Two ways to count</h2>
+<p>I let the emulator write down where the processor was, for each cycle of a turn. Then I did it again and noted whose turn it was. You can see both here.</p>
+<div class="lab"><b>The first minutes of the game</b>
+<canvas id="c" width="760" height="380" style="width:100%"></canvas>
+<div class="row"><label>You type <select id="cmd"></select></label><label>Count by <select id="by"><option value="0">who has the turn</option><option value="1">what the program does</option></select></label></div>
+<p class="cap" id="t"></p></div>
+<h2>It isn't the text</h2>
+<p>I expected the dictionary to be guilty, because <a href="words.html">it unpacks 41 words to print <i>door</i></a>. But it takes only 1% to 8% of the time. Drawing the letters and scrolling the page takes 2% to 5%.</p>
+<h2>It is the language</h2>
+<p>About half of the time goes to reading and running <a href="machine.html">the game's own language</a>. Another 17% to 29% is spent looking things up in the records. In one turn of waiting, the game carries out 1,735 instructions. Each takes 10,800 processor cycles on average, or three thousandths of a second. That makes about 325 instructions per second.</p>
+<p>Why so slow? Even a simple "is this equal to that" takes about 8,500 cycles. It goes the same way as "take the ring". The game copies the verb and both things to a work space, and gets a piece of memory for them. It checks if the verb has a special version for this thing. It checks if the actor is able to do it. Then it runs, and gives the memory back.</p>
+<p>There is no single slow place that could be repaired. In my profile the busiest 16 bytes of the program take just 5% of the time. The cost is in many tiny routines that all save and restore their registers.</p>
+<h2>The trees take longer than the hobbits</h2>
+<p>If you just wait in the first room, well over a third of the turn belongs to "the noise". That is <a href="machine.html#forest">the character that moves the trees</a>. It works in every turn, wherever you are, also when no hobbit is near the forest. The Black Riders far away cost another 16%.</p>
+<p>So I took their turns away and measured again:</p>
+<div class="scroll"><table><tr><th>Three turns of waiting, on average</th><th>Seconds</th></tr>
+<tr><td>Normal</td><td>5.3</td></tr><tr><td>Without "the noise"</td><td>3.1</td></tr><tr><td>Only you and the four hobbits</td><td>1.7</td></tr></table></div>
+<p>This is the price of a world that goes on without you. The game could have skipped the trees when nobody is there. It doesn't.</p>
+<h2>A walk is the worst</h2>
+<p>When you go east, the game has to describe a new place, and it does it with care: what is there, what is on it, who is with you. Sam and Pippin follow, and each needs as long as a short turn. Together, one step takes 20 seconds.</p>
+<footer>Measured in an emulator at 3.5 MHz, without the slowdown from shared video memory. The dictionary and part of the scripts are in that memory, so a real Spectrum is a little slower. Interpreter <code>$F10A-$FB05</code>, records <code>$EE01-$F109</code>, dictionary <code>$E200-$E583</code>, turns of all characters <code>$F32E</code>. Characters were removed by skipping their call at <code>$F388</code>.</footer>
+</main>
+<script>
+const T={'LOOK':[17.4,[['Frodo: your command',68.9],['The noise: trees and more',11.4],['You: reading the line',8.6],['Black Riders',4.9],['Sam and Pippin',3.6],['All others',2.6]],[['Running the language',46.7],['Looking up things and places',16.8],['The picture',9.5],['Dictionary',8.2],['Small helpers',6.5],['Drawing letters, scrolling',6.0],['Giving out memory',3.9],['The rest',2.4]]],
+'OPEN DOOR':[7.9,[['Frodo: your command',17.0],['The noise: trees and more',28.8],['You: reading the line',27.1],['Black Riders',10.9],['Sam and Pippin',9.7],['All others',6.5]],[['Running the language',52.9],['Looking up things and places',25.7],['The picture',0],['Dictionary',3.7],['Small helpers',7.7],['Drawing letters, scrolling',2.9],['Giving out memory',4.1],['The rest',3.0]]],
+'EAST':[20.3,[['Frodo: your command',31.8],['The noise: trees and more',12.1],['You: reading the line',5.0],['Black Riders',4.2],['Sam and Pippin',44.4],['All others',2.5]],[['Running the language',52.3],['Looking up things and places',28.2],['The picture',0],['Dictionary',3.3],['Small helpers',7.3],['Drawing letters, scrolling',2.9],['Giving out memory',3.9],['The rest',2.1]]],
+'WAIT':[5.4,[['Frodo: your command',1.8],['The noise: trees and more',37.9],['You: reading the line',22.8],['Black Riders',16.0],['Sam and Pippin',12.3],['All others',9.2]],[['Running the language',52.2],['Looking up things and places',29.4],['The picture',0],['Dictionary',1.2],['Small helpers',7.0],['Drawing letters, scrolling',3.5],['Giving out memory',4.4],['The rest',2.3]]]};
+const c=$('#c').getContext('2d');for(const k in T){const o=document.createElement('option');o.textContent=o.value=k;$('#cmd').append(o);}
+function draw(){const k=T[$('#cmd').value]?$('#cmd').value:'LOOK',d=T[k],by=+$('#by').value||0,L=d[1+by];c.fillStyle='#15171c';c.fillRect(0,0,760,380);
+ text(c,`${k}: ${d[0].toFixed(1)} seconds`,20,34,'#fff','20px system-ui,sans-serif');
+ L.forEach(([n,p],i)=>{const y=62+i*39,s=d[0]*p/100;text(c,n,250,y+18,'#eee','15px system-ui,sans-serif','right');c.fillStyle=COL.panel;c.fillRect(264,y,400,26);c.fillStyle=by?COL.c:COL.y;c.fillRect(264,y,400*s/14,26);text(c,`${s.toFixed(1)} s`,742,y+18,'#eee','15px system-ui,sans-serif','right');});
+ $('#t').textContent='The scale is the same for all commands: the full width is 14 seconds.'+(k==='LOOK'&&!by?' The picture is drawn as part of your command.':'');}
+$('#cmd').oninput=draw;$('#by').oninput=draw;draw();
+</script></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pictures as instructions</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Pictures as instructions</h1>
+<p class="lead">Twenty-two pictures in ten kilobytes, and a fill that takes its time.</p>
+<h2>Four tools</h2>
+<p>A picture is a list of commands: move the pen, draw a line, fill an area, paint a row of colour squares. The list starts with two bytes for the border and the background colour. The longest picture takes 778 bytes. A finished picture of this area would take 4,608 bytes.</p>
+<div class="lab"><b>Follow the list</b>
+<div class="row"><label>Picture <select id="s"><option value="hall">The hall</option><option value="cell">A dungeon</option><option value="dungeon">Another dungeon</option><option value="troll">A clearing</option><option value="forest">Another clearing</option></select></label><label>Speed <input type="range" id="v" min="1" max="100" value="30"></label></div>
+<canvas id="c" width="512" height="320" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="n">Next command</button><button id="z">Start again</button></div>
+<p id="m" class="cap"></p>
+<p class="cap">The game's data and method. The result is the same as in the game, dot for dot and colour for colour. Red dots are places the fill has put aside.</p></div>
+<h2>A line in two bytes</h2>
+<p>A line has a direction, a length and a step. The step says "after so many dots, move one to the side". That is all. There is no exact slope and no division, only a counter. A long line with an awkward slope is made of several short ones. The hall has 162 lines.</p>
+<h2>How the fill finds its way</h2>
+<p>The fill starts at one dot. It walks left to the first wall, then right, and sets dots as it goes. On the way it looks at the line above and the line below. Whenever a free stretch begins there, it remembers that place. At the next wall it takes the last remembered place and starts again. The places are kept on the processor's own stack. There are never many: eleven at most, in all 22 pictures.</p>
+<p>It is slow. An average picture takes 5.7 seconds, and 5.3 of them are spent on filling. Each dot takes about 2,050 processor cycles. The routine works out the position in screen memory again for every dot it looks at, and it looks at three or more for every dot it sets.</p>
+<h2>A picture inside a picture</h2>
+<p>Choose "A dungeon" and then "Another dungeon". Their data overlaps. The first list draws a window, and then runs on into the second list. The second one uses only its own part.</p>
+<p>But each list must begin with two bytes of colour. Drawn from the first list, these bytes would be read as commands. The solution is one byte in front of them, <code>08</code>, which means "move the pen to". The two colours become a position, and the next command moves the pen again. Nobody sees it.</p>
+<pre><code>E02C  00 30                <i>; first picture: border, colours</i>
+E02E  08 84 55 85 CF ...   <i>; the window</i>
+E048  08 <b>00 10</b>             <i>; move the pen to 0, 16...</i>
+E049     <b>00 10</b>             <i>; ...or: second picture, border and colours</i>
+E04B  08 41 1D C9 65 ...   <i>; both pictures</i></code></pre>
+<p>The two clearings do the same. It saves 856 bytes, 8% of all picture data.</p>
+<h2>Changing the light</h2>
+<p>One place is dark when you first come, and light later. The program writes two new bytes at the start of that picture, for the border and the background. The rest of the list stays the same. When you restart the game, it puts zeros back. In a dark place without light, all colours are set to black, and nothing is drawn.</p>
+<footer>Interpreter <code>$7FA7</code>, fill <code>$8071</code>, lines <code>$8151</code>, list of pictures <code>$CC00</code>, data to <code>$F35A</code>. Times without the slowdown of shared video memory. I drew all 22 pictures with my own code in Python and compared all dots and colours with the game. The version on this page gives the same five pictures.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let q,P,i,g,acc=0,hold=0;
+const D={start:'Set the border and the background',move:'Move the pen',line:'Draw a line',fill:'Fill an area',paint:'Paint colour squares',skip:'Nothing'},CN=['black','blue','red','magenta','green','cyan','yellow','white'];
+function start(){q=picCmds($('#s').value||'hall');P=new Pic(q[0].attr);i=0;g=null;hold=0;draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,512,320);P.paint(c,2);if(g)for(const [x,y] of P.stack){c.fillStyle='#ff2d2d';c.fillRect(x*2-3,(127-y)*2-3,7,7);}
+ const k=q[Math.max(0,Math.min(i,q.length)-1)];c.fillStyle='#2a2e38';c.fillRect(0,264,512,6);c.fillStyle=COL.y;c.fillRect(0,264,512*i/q.length,6);
+ text(c,`${hex(k.at,4)}: ${D[k.k]}${k.k==='line'?`, ${k.len} dots, step aside every ${k.n}`:k.k==='fill'||k.k==='paint'?' in '+CN[k.c]:k.k==='move'?` to ${k.x}, ${k.y}`:''}`,8,294,'#eee');
+ let b=0;for(let j=0;j<i;j++)b+=q[j].sz;$('#m').textContent=`${i} of ${q.length} commands, ${b} bytes read.`;}
+function whole(){if(g){for(const _ of g);g=null;}else if(i<q.length){const k=q[i++];if(k.k!=='start')for(const _ of P.run(k));}draw();}
+function step(dt){const v=+$('#v').value;if(i>=q.length&&!g){hold+=dt;if(hold>5000)start();return;}
+ let n=Math.round(v*v/2.5)+6;acc+=dt*v/30;
+ if(g){while(n-->0){if(g.next().done){g=null;break;}}draw();return;}
+ while(acc>40&&i<q.length&&!g){acc-=40;const k=q[i++];if(k.k==='fill')g=P.run(k);else if(k.k!=='start')for(const _ of P.run(k));}draw();}
+$('#s').onchange=start;$('#n').onclick=()=>{pl.pause();whole();};$('#z').onclick=start;start();const pl=player($('#p'),step);
+</script></html>
