@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A puzzle that can't get stuck</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>A puzzle that can't get stuck</h1>
+<p>To shut the reactor down, you need cooling rods. You find them as halves, with teeth on one side. Two halves must fit into each other exactly. There are 20 rods, so 40 halves, and they are different in every game.</p>
+<p>How do you make a random puzzle that always has a solution? You could make one, and then check it. This program does it the other way round: it starts with the solution.</p>
+<div class="lab">
+<canvas id="c" width="760" height="380" style="width:100%" role="img" aria-label="Halves of rods. Click two that fit"></canvas>
+<div class="row"><button id="n">1. New halves and their opposites</button><button id="s">2. Shuffle</button><button id="o">Solve one step</button></div>
+<div class="row"><label>First half <select id="x"></select></label><label>Second half <select id="y"></select></label><button id="j">Join them</button></div>
+<p class="cap" id="i" role="status"></p>
+<p class="cap">You can also click two halves in the picture. The demo has 6 rods. It turns a half upside down for you if that helps.</p>
+</div>
+<h2>Twelve bits for the teeth</h2>
+<p>The toothed edge has six steps. For each step, two bits say if the edge is out or in at its top and at its bottom. Both the same gives a straight piece, and different ones give a slope. So 12 bits describe the whole edge. A few more bits hold the surface pattern and the side, and a half fits in two bytes.</p>
+<p>The recipe is short:</p>
+<ol>
+<li>Take 12 random bits. That's a half.</li>
+<li>Flip every bit. Where the first one is out, the second is in. That's its partner.</li>
+<li>Sometimes turn the partner upside down, by reversing the order of its bits.</li>
+<li>Do this 20 times. Then swap two random halves, 160 times.</li>
+</ol>
+<p>The test for a fit is just as simple. No bit may be set in both, and together all must be set. The program also checks that the pattern matches and that one half is a left one and the other a right one. In the game you have to turn them yourself, with three buttons.</p>
+<pre><code>A828  LD A,B           <i>; four teeth bits of one half</i>
+A829  AND D            <i>; and of the other</i>
+A82A  JR NZ,NO_FIT     <i>; both out at the same place</i>
+A82C  LD A,B
+A82D  OR D
+A82E  CP $0F           <i>; is there a gap?</i>
+A830  JR NZ,NO_FIT</code></pre>
+<h2>Can you spoil it?</h2>
+<p>What if two different halves fit the same one, and you pick the wrong one? It doesn't matter. If both fit, they have the same teeth, so they can take each other's place. I made 1,000 puzzles with the game's own routine and joined any two halves that could fit, in random order. All 1,000 came out even.</p>
+<footer>Maker <code>$AC31-$ACD3</code>, fit test <code>$A7B3-$A857</code>, drawing <code>$AAE2</code>. My version of the fit test agreed with the game in 1,352 of 1,352 cases, 452 of them real fits. Making one puzzle takes about 1.3 seconds. The JavaScript demo leaves out the surface pattern and the left and right side.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),N=12;let H=[],sel=[],msg='';
+const rnd=n=>Math.floor(Math.random()*n),rev=v=>{let r=0;for(let i=0;i<12;i++)r|=(v>>i&1)<<(11-i);return r;},hue=i=>['#ffd43b','#22b8cf','#4ade80','#ff9f6b','#c79bf2','#8fb4ff'][i];
+function make(){H=[];for(let i=0;i<N/2;i++){const v=rnd(4096);let w=v^4095;if(rnd(2))w=rev(w);H.push({v,k:i},{v:w,k:i});}sel=[];msg='Each half stands next to its partner, in the same colour.';lists();draw();}
+function shuffle(){for(let i=0;i<160;i++){const a=rnd(N),b=rnd(N);[H[a],H[b]]=[H[b],H[a]];}for(const h of H)if(h)h.hide=1;sel=[];msg='Shuffled. The colours are hidden. Find two that fit.';lists();draw();}
+const fit=(a,b)=>(a.v^b.v)===4095?1:(a.v^rev(b.v))===4095?2:0;
+function lists(){const o=H.map((h,i)=>h?`<option value="${i}">${i+1}</option>`:'').join('');$('#x').innerHTML=o;$('#y').innerHTML=o;const l=H.map((h,i)=>i).filter(i=>H[i]);$('#x').value=l[0]??'';$('#y').value=l[1]??'';}
+function join(a,b){if(!H[a]||!H[b]||a===b)return;const f=fit(H[a],H[b]);if(f){H[a]=H[b]=null;msg=`${a+1} and ${b+1} fit`+(f===2?', with one turned upside down':'')+'. '+(H.some(h=>h)?H.filter(h=>h).length+' halves left.':'All rods are whole.');}
+ else{const w=H[b].v,x=H[a].v,cl=v=>{let n=0;for(;v;v&=v-1)n++;return n;};msg=`${a+1} and ${b+1} don't fit: ${cl(x&w)} points clash, ${cl(4095&~(x|w))} leave a gap.`;}sel=[];lists();draw();}
+function half(h,x,y,i,s){const st=17;c.beginPath();c.moveTo(x,y);for(let k=0;k<6;k++){c.lineTo(x+34+(h.v>>(2*k)&1)*26,y+k*st);c.lineTo(x+34+(h.v>>(2*k+1)&1)*26,y+(k+1)*st);}c.lineTo(x,y+6*st);c.closePath();c.fillStyle=h.hide?'#9aa3b5':hue(h.k);c.fill();if(s){c.lineWidth=4;c.strokeStyle='#fff';c.stroke();}text(c,String(i+1),x+10,y+58,'#111','bold 17px system-ui,sans-serif');}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,380);for(let i=0;i<N;i++){const x=40+i%6*122,y=40+(i>5)*170;if(H[i])half(H[i],x,y,i,sel.includes(i));else text(c,'joined',x+4,y+58,'#667');}$('#i').textContent=msg;}
+$('#c').onclick=e=>{const r=$('#c').getBoundingClientRect(),X=(e.clientX-r.left)*760/r.width,Y=(e.clientY-r.top)*380/r.height,i=Math.floor((X-30)/122)+(Y>190?6:0);if(X<30||!H[i])return;sel=sel.includes(i)?[]:[...sel,i];if(sel.length===2)join(...sel);else draw();};
+$('#n').onclick=make;$('#s').onclick=shuffle;$('#j').onclick=()=>join(+$('#x').value,+$('#y').value);
+$('#o').onclick=()=>{for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)if(H[a]&&H[b]&&fit(H[a],H[b])){join(a,b);return;}};
+make();
+</script></html>

@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: how droids think</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script>
+<main>
+<h1>Look into a droid's mind</h1>
+<p class="lead">Two questions are enough. Do I see somebody? And if not, which part of the base matters most to me?</p>
+<p>The droids move one after the other, in the order in which they stand on the map, from top left to bottom right. Before each step, a droid looks for Raiders. For this it draws a line of squares to every one of them. If something solid is on the line, it doesn't see that Raider.</p>
+<h2>Nobody in sight: make a plan</h2>
+<p>The droid then thinks in areas, not in squares. For each of the 40 areas it does a small sum:</p>
+<pre><code>interest of my plan in this area  <i>(0 to 5)</i>
+ x value of each Raider in there  <i>(3 for a person, 2 for a combat droid)</i>
+ x nearness                       <i>(1 far, 4 near, 6 the same area)</i></code></pre>
+<p>The area with the highest number is the goal, and the <a href="paths.html">signposts</a> show the way. There are five plans, and each droid has one of them. Every plan gives high marks to the rooms around the computer. Plan 5 cares about almost nothing else, so these droids are the guards. Plan 1 also watches the west side with the big airlocks, and plan 3 the south.</p>
+<div class="lab"><canvas id="c" width="720" height="450" style="width:100%"></canvas>
+<div class="row"><label>A tap <select id="w"><option value="r">puts or removes a Raider</option><option value="d">moves the droid</option></select></label><label>Plan <select id="p"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
+<p id="say" class="big" role="status"></p><p class="cap">Yellow: Raiders. Green: the droid. The numbers are the results of the sum, and the brightest area is the goal. All tables are the game's own.</p></div>
+<p>So the droids do cheat a little. They know in which area each Raider is, even behind ten walls. But they can only shoot at what they see.</p>
+<h2>A crowd can hide</h2>
+<p>The results are stored in single bytes, which end at 255. After that, counting starts again at 0. I put Raiders into one room beside a droid with plan 3. Three gave 180 points and four gave 240. The fifth brought it down to 44. You can try this above. I don't know how often it happens in normal play.</p>
+<h2 id="duck">Somebody in sight: shoot, then duck</h2>
+<p>A droid always takes the quick kind of shot. If it has at least three points more than the shot costs, it fires at once. The target is any visible Raider, chosen by chance. If it has fewer points, it first looks at its own square and the eight squares around it, and counts for each one: how many Raiders could I see from there? They could also see me. It goes to the square with the lowest number. If it is already in the best place and can still pay for a shot, it fires.</p>
+<p>A typical droid has 12 points and a shot costs 6. So it shoots once and then uses the other half to get out of sight.</p>
+<div class="lab"><canvas id="k" width="720" height="504" style="width:100%"></canvas>
+<div class="row"><label>A tap <select id="kw"><option value="r">puts or removes a Raider</option><option value="d">moves the droid</option></select></label><button id="step">Let the droid duck</button></div>
+<p id="ks" class="big" role="status"></p><p class="cap">Part of the storage rooms. White squares block the view, small dots are passable furniture. The numbers count the Raiders that could see each square.</p></div>
+<h2>How well does this copy fit?</h2>
+<p>I wrote these rules again in Python. Then I let the real game play eight times seven turns and put the Raiders in random places before each turn. Before every decision, my copy had to say what would come: each step with its price, the shots, and the end of the turn. All 3,154 decisions were right, with 8,902 steps.</p>
+<p>Gollop <a href="https://filmstories.co.uk/gaming/julian-gollop-interview-phoenix-point-x-com-rebelstar-and-more/">said in an interview</a> that the game was first made for two players. The publisher then wanted a version for one, and he wrote the computer player in about two weeks. He remembers 3.5 KB for it. In this version I count 4.3 KB, with tables and work space.</p>
+<footer>One decision at <code>$64D3</code>, plans at <code>$67A3</code>, sums at <code>$68BD</code>, nearness at <code>$70C9</code>, looking at <code>$69E7</code>, ducking at <code>$6B53</code>, choice to shoot at <code>$65A0</code>. The tests used droids and Raiders at level 8.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d');let R=[[30,17],[31,20],[41,14]],D=[30,45];
+const mid={};for(let r=0;r<50;r++)for(let k=0;k<80;k++){const z=zoneAt(r,k);if(z!==255){const m=mid[z]=mid[z]||[0,0,0];m[0]+=r;m[1]+=k;m[2]++;}}
+function sums(){const w=new Array(40).fill(0),d=zoneAt(...D),p=+$('#p').value-1;for(const q of R){const z=zoneAt(...q);if(z!==255)w[z]=w[z]+PL[p*40+z]*3&255;}return w.map((v,z)=>v*near(d,z)&255);}
+function draw(){const w=sums(),best=Math.max(...w),g=best?w.indexOf(best):-1,set=new Set(R.map(q=>q[0]*80+q[1])),v=R.filter(q=>sees(D,q,set));c.fillStyle='#15171c';c.fillRect(0,0,720,450);
+ for(let r=0;r<50;r++)for(let k=0;k<80;k++){const z=zoneAt(r,k);if(z!==255){c.fillStyle=z===g?'#7c5cff':`hsl(255 30% ${10+w[z]/8}%)`;c.fillRect(k*9,r*9,9,9);}if(isWall(r,k)){c.fillStyle='#ddd';c.fillRect(k*9+2,r*9+2,5,5);}}
+ for(const z in mid)if(w[z])text(c,w[z],mid[z][1]/mid[z][2]*9,mid[z][0]/mid[z][2]*9,'#fff','bold 20px system-ui','center');
+ for(const q of v){c.strokeStyle=COL.r;c.lineWidth=2;c.beginPath();c.moveTo(D[1]*9+4,D[0]*9+4);c.lineTo(q[1]*9+4,q[0]*9+4);c.stroke();}
+ for(const q of R){c.fillStyle=COL.y;c.beginPath();c.arc(q[1]*9+4,q[0]*9+4,6,0,7);c.fill();}c.fillStyle=COL.g;c.beginPath();c.arc(D[1]*9+4,D[0]*9+4,8,0,7);c.fill();
+ $('#say').textContent=v.length?`The droid sees ${v.length} Raider${v.length>1?'s':''}. No plan is needed, it shoots.`:g<0?'No Raider is inside an area. The droid stays where it is.':`The droid walks to area ${g}.`;}
+const flip=(L,q)=>{const i=L.findIndex(t=>t[0]===q[0]&&t[1]===q[1]);if(i<0)L.push(q);else L.splice(i,1);};
+cv.onclick=e=>{const[x,y]=where(cv,e),q=[Math.min(49,y/9|0),Math.min(79,x/9|0)];if(isWall(...q)||zoneAt(...q)===255&&$('#w').value==='d'){$('#say').textContent='Not possible there.';return;}if($('#w').value==='r'){if(q[0]!==D[0]||q[1]!==D[1])flip(R,q);}else D=q;draw();};
+$('#p').oninput=draw;draw();
+const kv=$('#k'),k=kv.getContext('2d'),r0=27,c0=26,H=14,WW=20,Z=36;let KR=[[28,40],[29,34],[29,43]],KD=[29,37];
+function counts(){const set=new Set(KR.map(q=>q[0]*80+q[1])),o=[];for(const[a,b]of[[0,0],[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]){const q=[KD[0]+a,KD[1]+b];o.push([q,isClear(...q)&&!set.has(q[0]*80+q[1])?KR.filter(t=>sees(q,t,set)).length:255]);}return o;}
+function kdraw(){k.fillStyle='#15171c';k.fillRect(0,0,720,504);for(let r=0;r<H;r++)for(let x=0;x<WW;x++){const a=r+r0,b=x+c0;k.strokeStyle='#2a2d36';k.lineWidth=1;k.strokeRect(x*Z,r*Z,Z,Z);if(!isClear(a,b)){k.fillStyle=DOORS.includes(a*80+b)?'#777':'#ccc';k.fillRect(x*Z+3,r*Z+3,Z-6,Z-6);}}
+ const o=counts(),m=Math.min(...o.map(t=>t[1]));for(const[q,n]of o){const x=(q[1]-c0)*Z,y=(q[0]-r0)*Z;if(n===255)continue;k.fillStyle=n===m?'#1f7a3d':'#4a2430';k.fillRect(x+1,y+1,Z-2,Z-2);text(k,n,x+Z/2,y+25,'#fff','bold 20px system-ui','center');}
+ k.strokeStyle=COL.g;k.lineWidth=4;k.strokeRect((KD[1]-c0)*Z+3,(KD[0]-r0)*Z+3,Z-6,Z-6);for(const q of KR){k.fillStyle=COL.y;k.beginPath();k.arc((q[1]-c0)*Z+18,(q[0]-r0)*Z+18,11,0,7);k.fill();}
+ const here=o[0][1];$('#ks').textContent=here===m?`The droid stays: ${here} Raider${here===1?'':'s'} can see it, and no square nearby is better.`:`Here ${here} can see the droid. The best square beside it has ${m}.`;}
+kv.onclick=e=>{const[x,y]=where(kv,e),q=[r0+Math.min(H-1,y/Z|0),c0+Math.min(WW-1,x/Z|0)];if(!isClear(...q)){$('#ks').textContent='Not possible there.';return;}if($('#kw').value==='r'){if(q[0]!==KD[0]||q[1]!==KD[1])flip(KR,q);}else if(!KR.some(t=>t[0]===q[0]&&t[1]===q[1]))KD=q;kdraw();};
+$('#step').onclick=()=>{const o=counts(),m=Math.min(...o.map(t=>t[1]));if(o[0][1]!==m){const q=o.find(t=>t[1]===m)[0];if(q[0]>=r0&&q[0]<r0+H&&q[1]>=c0&&q[1]<c0+WW)KD=q;}kdraw();};kdraw();
+</script></html>

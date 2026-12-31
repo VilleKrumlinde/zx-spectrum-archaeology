@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: shots</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script>
+<main>
+<h1>The picture decides who gets hit</h1>
+<p class="lead">Aiming doesn't just show a cross on the screen. It swaps the whole picture for one made for bullets.</p>
+<div class="cols"><p><img src="img/plain.png" alt="Rooms seen from above, with green and yellow beds, a table, chairs, a bath and two small figures"></p><p><img src="img/fire.png" alt="The same rooms while aiming. Beds, chairs, table and bath are gone, and the two figures are round spots, one yellow and one green"></p></div>
+<p class="cap">The same place, before and after pressing F. I put the people here myself for this picture.</p>
+<p>The game keeps two lists of pictures, one for walking and one for shooting. In the second list, everything you can shoot over is empty floor. Walls, doors and machines stay. The bushy trees become thin trunks, so you can fire between them. A person or droid is a round spot, and the spot shows how easy it is to hit: 4 dots across for a small patrol droid, 8 for a person, 16 for a master droid.</p>
+<p>Now the game needs no rules about lines of sight. It draws a line of light, dot by dot. Before each dot it asks one question: is there already something here?</p>
+<div class="lab"><canvas id="c" width="576" height="512" style="width:100%"></canvas>
+<div class="row"><label>A tap <select id="tap"><option value="fire">fires there</option><option value="move">moves the Raider</option></select></label><label><input type="checkbox" id="sim" checked> Show the picture for shots</label></div>
+<p id="say" class="big" role="status">Tap somewhere to fire.</p><p class="cap">A real part of the base with the game's own pictures. Every shot here is a perfect one, so you see only the effect of the picture.</p></div>
+<p>There is one more trick. The line may be longer than the window. If the light comes to the edge, the game moves the window by up to eleven squares, draws the new part and continues. So a shot can cross the whole base.</p>
+<h2 id="miss">A miss can still hit</h2>
+<p>First the game rolls a number from 0 to 99. If it is below the chance on the screen, the shot goes exactly to the middle of the target. If not, the aim is moved sideways and up or down. The shift is larger if the roll was bad and if the target is far away.</p>
+<p>And then the same thing happens as always. The line flies, and the first dot it meets is hit. A shot past one droid can hit the next one, a door, or your friend.</p>
+<div class="lab"><canvas id="m" width="720" height="220" style="width:100%"></canvas>
+<div class="row"><label>Target <select id="who"></select></label></div>
+<div class="row"><label>Distance <input type="range" id="dist" min="1" max="20" value="8"></label><label>Chance on the screen <input type="range" id="ch" min="2" max="70" value="16"></label></div>
+<div class="row"><button id="one">Fire once</button><button id="many">Fire 200 times</button></div>
+<p id="res" class="big" role="status"></p><p class="cap">An open floor. Thin lines are shots, red ones hit something. The rules for spreading are the game's own.</p></div>
+<p>I fired 400 shots for each of these in the running game. The screen said 16% every time.</p>
+<div class="scroll"><table><tr><th>Target</th><th>2 squares</th><th>5 squares</th><th>8 squares</th></tr>
+<tr><td>Patrol droid, 4 dots</td><td>72%</td><td>44%</td><td>29%</td></tr><tr><td>Sentry droid, 10 dots</td><td>98%</td><td>69%</td><td>48%</td></tr><tr><td>Master droid, 16 dots</td><td>100%</td><td>92%</td><td>75%</td></tr></table></div>
+<p>Is the displayed number fair? Yes, but it is modest. In these tests, about 19% of the rolls gave a perfect shot, with 16% on the screen.</p>
+<h2>What a hit does</h2>
+<p>Each weapon has three damage numbers, one for each kind of armour. The game throws two random numbers up to that value and adds them, so middle results are more common than extreme ones. Then it takes away the armour and the cover of the square. The bays of the droids give 200 points of cover, which means that nothing can hurt a droid at home. I checked 269 hits, and all fitted this rule.</p>
+<p>Doors and machines are targets too. If the damage is as high as their strength, the square becomes empty floor. An airlock door needs 30 or 40, a chair only 10. Walls can't be broken.</p>
+<footer>Pictures for walking at <code>$D2F0</code>, for shooting at <code>$D5F0</code>, dot test at <code>$7C92</code>, flight at <code>$7E55</code>, spread at <code>$81E9</code>, damage at <code>$7AA2</code> and <code>$B14C</code>. The table comes from 3,600 shots, the test of the end points from 5,580 others. All were aimed shots with one weapon on an open floor.</footer>
+</main>
+<script>
+const T={};for(const t of TILES)T[t[0]]={n:t[1],at:t[2],p:unb64(t[3]),f:unb64(t[4]||t[3])};
+const map=unb64(REG.d),cv=$('#c'),c=cv.getContext('2d');let me=[6,6],shot=null;
+const U=UNITS.map(u=>({n:u[0],at:u[1],p:unb64(u[2]),f:unb64(u[3])})),them=[[6,8,2],[10,12,5],[10,3,1],[12,16,3]];
+const at=(r,k)=>them.find(t=>t[0]===r&&t[1]===k);
+function lit(x,y){const k=x>>4,r=y>>4;if(k<0||r<0||k>=REG.w||r>=REG.h)return{n:'the edge of this part'};if(r===me[0]&&k===me[1])return null;const o=at(r,k),t=o?U[o[2]]:T[map[r*REG.w+k]];return dot(t.f,x&15,y&15)?t:null;}
+function draw(){c.fillStyle='#000';c.fillRect(0,0,576,512);const f=$('#sim').checked?'f':'p';
+ for(let r=0;r<REG.h;r++)for(let k=0;k<REG.w;k++){const o=at(r,k),t=r===me[0]&&k===me[1]?U[0]:o?U[o[2]]:T[map[r*REG.w+k]];tile(c,t[f],k*32,r*32,2,t.at);}
+ if(shot){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(me[1]*32+16,me[0]*32+16);c.lineTo(shot.x*2,shot.y*2);c.stroke();c.fillStyle=COL.r;c.beginPath();c.arc(shot.x*2,shot.y*2,6,0,7);c.fill();}}
+cv.onclick=e=>{const[x,y]=where(cv,e),r=Math.min(REG.h-1,Math.max(0,y>>5)),k=Math.min(REG.w-1,Math.max(0,x>>5));shot=null;
+ if($('#tap').value==='move'){if(at(r,k)||dot(T[map[r*REG.w+k]].f,8,8))$('#say').textContent='There is something in the way.';else{me=[r,k];$('#say').textContent='The Raider stands here now.';}}
+ else if(r!==me[0]||k!==me[1]){shot=fly([me[1]*16+8,me[0]*16+8],[x>>1,y>>1],lit);$('#say').textContent=shot.hit?`The shot hits: ${shot.hit.n.toLowerCase()}.`:'The shot is lost.';}draw();};
+$('#sim').onchange=draw;draw();
+const mc=$('#m').getContext('2d');$('#who').innerHTML=UNITS.map((u,i)=>`<option value="${i}">${u[0]}</option>`).join('');$('#who').value='5';let L=[];
+function volley(n){const d=+$('#dist').value*16,ch=+$('#ch').value,p=U[+$('#who').value].f;let h=0,perfect=0;L=[];const S=[8,488],A=[d+8,488];
+ for(let i=0;i<n;i++){const roll=rnd(100);let aim=A;if(roll<ch)perfect++;else aim=spread(ch,roll,S,A);const s=fly(S,aim,(x,y)=>(x>>4)===d>>4&&(y>>4)===30&&dot(p,x&15,y&15),560);if(s.hit)h++;L.push(s);}
+ $('#res').textContent=n===1?(h?(perfect?'A perfect shot.':'A "miss" that hits anyway.'):'Past the target.'):`${h} of ${n} shots hit, that is ${Math.round(h*100/n)}%. Only ${perfect} of them were perfect.`;show();}
+function show(){const d=+$('#dist').value*16,z=2,p=U[+$('#who').value];mc.fillStyle='#15171c';mc.fillRect(0,0,720,220);mc.lineWidth=1;for(const s of L){mc.strokeStyle=s.hit?'#ff6b6b':'#666';mc.beginPath();mc.moveTo(20,110);mc.lineTo(20+(s.x-8)*z,110+(s.y-488)*z);mc.stroke();}
+ tile(mc,p.f,20+(d-8)*z,94,z,p.at);tile(mc,U[0].f,4,94,z,U[0].at);text(mc,`chance on the screen: ${$('#ch').value}%, distance: ${$('#dist').value} squares`,12,22,COL.dim);}
+$('#one').onclick=()=>volley(1);$('#many').onclick=()=>volley(200);for(const i of['who','dist','ch'])$('#'+i).oninput=()=>volley(200);volley(200);
+</script></html>

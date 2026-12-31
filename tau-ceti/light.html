@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A shadow made of one number</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>A shadow made of one number</h1>
+<p>The towers in Tau Ceti have a bright side and a dark side. Fly around one, and the shadow moves as it should. This looks like it needs a lot of maths. It needs one angle.</p>
+<h2>Half of it is always lit</h2>
+<p>The sun lights one half of a round tower. What you see depends on where you stand. With the sun behind you, you see the bright half. With the sun behind the tower, you see the dark half. In between, you see a part of each, with an upright border.</p>
+<div class="lab">
+<canvas id="c" width="760" height="400" style="width:100%" role="img" aria-label="Left: a tower in the game's view. Right: tower, sun and viewer from above"></canvas>
+<div class="row"><label style="flex:1">Walk around the tower <input id="a" type="range" min="0" max="255" value="150"></label></div>
+<div class="row"><label style="flex:1">Time <input id="m" type="range" min="0" max="59.5" step="0.5" value="5"></label></div>
+<div class="row"><label>Shape <select id="t"><option value="20">Tower with a wide foot</option><option value="22">Mast with cross arms</option><option value="21">Two balls</option><option value="13">Domed house</option><option value="5">Cross</option><option value="11">Hill</option><option value="19">Slatted dome</option><option value="8">Ball</option></select></label><label><input id="r" type="checkbox"> Infrared</label><label><input id="e" type="checkbox"> Show the exact border</label><button id="b"></button></div>
+<p class="cap" id="i"></p>
+</div>
+<h2>The shortcut</h2>
+<p>A half circle has 128 small angles in this program. If you have walked 32 of them, that's a quarter. So the border lies a quarter of the way across the tower. The program multiplies the width of each line by the angle, and fills with one pattern up to there and with another one after it.</p>
+<p>That's not quite right. On a real cylinder the border moves slowly near the edges and faster in the middle, and you would need a cosine. Tick "Show the exact border" to compare. The largest error is about a tenth of the width. Your eye has nothing to compare it with, so it goes unnoticed.</p>
+<h2>Two patterns, two pairs</h2>
+<p>For each brightness, the memory holds eight bytes. The first four say: bright on the left, dark on the right. The next four say the opposite. When you pass the point where the sides change, the program just moves its pointer by four. Each pattern has two bytes, one for even lines and one for odd lines. That makes the chequered grey.</p>
+<div class="scroll"><table><tr><th>Light</th><th>Bright side</th><th>Dark side</th><th>Minutes (of 60)</th></tr>
+<tr><td>Day</td><td>solid</td><td>chequered</td><td>0 to 13, 47.5 to 60</td></tr>
+<tr><td>Low sun</td><td>solid</td><td>black</td><td>13 to 20, 40.5 to 47.5</td></tr>
+<tr><td>Dusk or dawn</td><td>chequered</td><td>black</td><td>20 to 27, 33.5 to 40.5</td></tr>
+<tr><td>Night</td><td>black</td><td>black</td><td>27 to 33.5</td></tr></table></div>
+<h2 id="day">A very simple sun</h2>
+<p>A day has 60 minutes, counted by the clock in the corner of the screen. The sun always stands in the east. It goes straight down, stays away for about six minutes, and comes up again at the same place. If it moved around the sky, every shadow would have to follow it. With a fixed sun, the direction of a tower is already the angle for its shadow.</p>
+<p><img src="img/day.png" alt="The same masts five times: by day, with a low sun, at dusk, at night with only gaps in the horizon line, and in infrared with a chequered ground" width="656"></p>
+<p>At night the towers are still drawn, in black. They cover the horizon line and the stars, so an attentive pilot can spot the gaps. The infrared view uses a solid pattern for both sides, and it's on another colour. It also gives the ground a pattern, so you see towers as flat shapes without any shade.</p>
+<p>Pete Cooke says in the <a href="https://www.crashonline.org.uk/42/cooke.htm">Crash interview</a> that the light came first and the story second. The method needs a sun in the sky, so the game had to take place on a planet and not in space.</p>
+<footer>Border: <code>$C73B-$C7A0</code> and <code>$C83B-$C858</code>. Patterns <code>$F810-$F837</code>. Sun and brightness <code>$CA76</code>. The times come from running that routine for every half minute of the clock. The demo uses the same arithmetic as the game.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),S=2.8;
+function draw(){const h=+$('#a').value,m=+$('#m').value,t=+$('#t').value,ir=$('#r').checked,bear=h*256,sun=sunAt(m),l=lighting(bear,sun.level,ir),b=new Uint8Array(2048);
+ for(let x=0;x<16;x++)b[96*16+x]=255;if(ir)for(let y=97;y<128;y++)for(let x=0;x<16;x++)b[y*16+x]=y&1?170:85;
+ const sx=screenX(0,bear);if(sun.row<92&&!ir)drawSun(b,sx,sun.row);paint(b,t,64,104,63,l.a,l.p);
+ c.fillStyle='#15171c';c.fillRect(0,0,760,400);show(c,b,14,28,S,ir?'#ff5cff':COL.y);text(c,'Your view',14,20,COL.dim);
+ if($('#e').checked){const w=Math.max(...prof(t).map(v=>v&127))*63>>8,u=l.a/128,ex=(1-Math.cos(u*Math.PI))/2;c.strokeStyle=COL.r;c.lineWidth=2;c.beginPath();const X=14+(64-w+2*w*ex)*S;c.moveTo(X,38);c.lineTo(X,380);c.stroke();}
+ text(c,'From above',420,20,COL.dim);const X=570,Y=215,R=46;
+ const dark=sun.level===3?'#2a2d36':'#5a5130';c.fillStyle=dark;c.beginPath();c.arc(X,Y,R,0,7);c.fill();if(sun.level<3){c.fillStyle=sun.level===2?'#a08a30':COL.y;c.beginPath();c.arc(X,Y,R,-Math.PI/2,Math.PI/2);c.fill();}
+ if(sun.level<3){c.fillStyle=COL.y;c.beginPath();c.arc(728,Y,14,0,7);c.fill();c.strokeStyle=COL.y;c.lineWidth=1;for(const k of[-30,0,30]){c.beginPath();c.moveTo(704,Y+k);c.lineTo(640,Y+k);c.stroke();}text(c,'sun',728,Y+34,COL.y,'14px system-ui,sans-serif','center');}
+ const an=bear/65536*2*Math.PI,vx=X-Math.cos(an)*135,vy=Y+Math.sin(an)*135;c.strokeStyle='#8899aa';c.beginPath();c.moveTo(vx,vy);c.lineTo(X,Y);c.stroke();c.fillStyle=COL.c;c.beginPath();c.arc(vx,vy,8,0,7);c.fill();text(c,'you',vx,vy+26,COL.c,'14px system-ui,sans-serif','center');
+ $('#i').textContent=`${Math.floor(m)} minutes. The border is ${Math.round(l.a/1.28)}% of the way across, on every line.`+(ir?' Infrared ignores it.':'');}
+for(const q of['#a','#m','#t','#r','#e'])$(q).oninput=$(q).onchange=draw;
+player($('#b'),dt=>{$('#a').value=(+$('#a').value+dt/45)%256;acc+=dt;if(acc>40){acc=0;draw();}});let acc=0;draw();
+</script></html>

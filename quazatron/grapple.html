@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The duel</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/grapple.js"></script>
+<main>
+<h1>The duel</h1>
+<p class="lead">Twelve lamps, two circuits and 99 ticks. The board comes from dice, and so do the moves of the droid.</p>
+<h2>How it works</h2>
+<p>Ram a droid in grapple mode and the city disappears. Each side has twelve wires that lead to a row of lamps in the middle. You send pulses into your wires, and a pulse that arrives turns the lamp into your colour. When the time is up, whoever owns more lamps wins. First you get some time to look and to choose your side.</p>
+<div class="lab"><b>Play it</b><canvas id="c" width="640" height="400" style="width:100%"></canvas>
+<div class="row"><button id="up">Up</button><button id="dn">Down</button><button id="f">Fire</button><button id="sw">Change side</button><button id="nw">New board</button><label>Droid class <input type="range" id="k" min="0" max="5" value="1"></label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Yellow or blue is a live wire. Same rules as the game, drawn in a new way. The first shot starts the clock. You can also use the arrow keys and Enter after clicking the picture.</p></div>
+<p><img src="img/grapple.png" width="512" alt="The duel in the game: a red board with yellow pieces on the left, blue pieces on the right and a column of lamps in the middle, most of them blue"></p>
+<h2>Six pieces, a few lines of code</h2>
+<div class="scroll"><table><tr><th>Piece</th><th>What it does</th></tr>
+<tr><td>Wire</td><td>Passes the current on.</td></tr>
+<tr><td>Splitter</td><td>One wire becomes two.</td></tr>
+<tr><td>Joiner</td><td>Two wires become one. Both must be live.</td></tr>
+<tr><td>Terminator</td><td>The wire ends here.</td></tr>
+<tr><td>Colour switcher</td><td>Your pulse comes out in the other colour.</td></tr>
+<tr><td>Auto pulser</td><td>Once lit, it stays on.</td></tr></table></div>
+<p>Each side is a table of 12 rows with 4 cells. One pass goes through the columns from the outside to the lamps, and each cell hands its colour to the next one. Splitters write into the row above and the row below. That's all it takes to simulate the current.</p>
+<h2>Growing a board</h2>
+<p>The board starts with plain wires. Then the game visits the two middle columns, row by row, and rolls a number from 0 to 15 for each wire. Most rolls change nothing. Five of the 16 plant a piece, if there is room. A splitter or joiner takes three rows, and changes the cells around it so that no loose ends remain.</p>
+<p>I let my copy build twelve boards with the same dice as the game. All 192 bytes were right each time. The flow of current was right in 5,379 steps.</p>
+<h2>How clever is the droid?</h2>
+<p>Not at all. It picks a row at random, moves there step by step and shoots if the wire is free and not closed. Then it picks the next one. It never looks at the lamps, at the pieces or at you. It will happily shoot into a colour switcher and light a lamp for you.</p>
+<p>What makes a droid strong is the number of its pulses. A droid of class 0 has 4, and each class adds 2, up to 13. You have 3 at first, and two more for each class you have beaten. So the difficulty is a single number.</p>
+<p>The dice aren't quite fair either. The game takes a number from 0 to 15 and subtracts 6 from anything above 11. So the four rows from the seventh to the tenth come up twice as often. In 341 choices I counted, 159 were in those four rows.</p>
+<h2>Who gets a lamp that both want?</h2>
+<p>Your current is worked out first and the droid's second, so the droid paints over you. A live pulse of the droid wins any shared lamp. That's one more reason to wait: the last pulse to die keeps the lamp.</p>
+<footer>Board <code>$C715</code>, current <code>$CD05</code>, droid's choice <code>$CB5D</code>, pulse <code>$CB7E</code>, tables at <code>$E700</code>. Numbers of pulses from <code>$C91C</code>. The names of the pieces come from the <a href="https://www.zx-spectrum.cz/data/info/Quazatron.txt">instructions</a>.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d'),rnd=()=>Math.random()*256|0;let m,L,me=0,row,cpu,goal,ammo,time,tick,on,over;
+function fresh(){m=makeBoard(rnd);L=Array.from({length:12},(_,i)=>i&1?LEFT:RIGHT);row=0;cpu=5;tick=0;time=99;on=over=false;const k=+$('#k').value;ammo=[3,Math.min(13,4+2*k)];goal=pick();draw();}
+function pick(){let r=rnd()&15;return r<12?r:r-6;}
+function shoot(side,r,who){const p=(side?96:0)+8*r;if(ammo[who]>0&&m[p]===6&&m[p+1]<128){m[p]=0xC8;m[p+1]=side?RIGHT:LEFT;ammo[who]--;return true;}return false;}
+const mine=()=>me?RIGHT:LEFT;
+function fire(){if(over)return fresh();on=true;if(shoot(me,row,0))draw();}
+function step(){if(!on||over)return;tick++;if(!(tick&1)&&time>0)time--;
+ if(time>0&&(tick&1)&&ammo[1]>0){if(cpu===goal){shoot(1-me,cpu,1);goal=pick();}else cpu+=Math.sign(goal-cpu);}
+ flow(m,L,me,tick,time);flow(m,L,1-me,tick,time);
+ if(!time&&++end>28)over=true;draw();}
+let end=0;
+const CO={[LEFT]:'#ffd43b',[RIGHT]:'#4dabf7'};
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,640,400);const X=[70,128,186,244,286],y=r=>40+r*28;
+ for(const s of[0,1]){const fx=x=>s?640-x:x;for(let r=0;r<12;r++)for(let k=0;k<4;k++){const p=(s?96:0)+8*r+2*k,t=m[p],v=m[p+1],live=t>=16||(v&127)!==OFF&&v<128;if(v>=128&&t!==2&&t!==1&&t!==3&&t!==5)continue;
+   const col=t>=16?CO[s?RIGHT:LEFT]:live?CO[v&127]||'#888':'#6b7280',a=fx(X[k]),b=fx(X[k]+(X[k+1]-X[k])),Y=y(r);
+   if(t!==5&&v<128){c.strokeStyle=col;c.lineWidth=live?5:2;c.beginPath();c.moveTo(a,Y);c.lineTo(b,Y);c.stroke();}
+   c.fillStyle=CO[s?RIGHT:LEFT];if(t===5&&v>=128&&(k===0||(m[p-1]&128)===0)||t===5&&v<128)c.fillRect(a-3,Y-8,6,16);
+   if(t===2)c.fillRect(a-7,Y-32,14,64);if(t===4){c.fillStyle='#ff6b6b';c.beginPath();c.arc(a+(s?-20:20),Y,9,0,7);c.fill();}if(t===7){c.fillStyle='#4ade80';c.beginPath();c.arc(a+(s?-20:20),Y,9,0,7);c.fill();}}
+  const you=s===me,r=you?row:cpu;c.fillStyle=you?'#fff':'#adb5bd';const x0=fx(38);c.beginPath();c.moveTo(x0,y(r)-10);c.lineTo(fx(60),y(r));c.lineTo(x0,y(r)+10);c.fill();
+  text(c,you?'you':'droid',fx(38),20,'#eee','15px system-ui,sans-serif','center');text(c,'pulses: '+ammo[you?0:1],fx(56),388,'#eee','15px system-ui,sans-serif','center');}
+ for(let r=0;r<12;r++){c.fillStyle=CO[L[r]];c.fillRect(290,y(r)-12,60,24);}
+ text(c,'\u25CF colour switcher',205,388,'#ff6b6b','13px system-ui,sans-serif');text(c,'\u25CF auto pulser',330,388,'#4ade80','13px system-ui,sans-serif');text(c,'time '+time,320,20,'#eee','15px system-ui,sans-serif','center');
+ const a=L.filter(v=>v===mine()).length;$('#o').textContent=over?`${a} to ${12-a}. ${a>6?'You win. Take what you like.':a<6?'The droid wins.':'Deadlock. The game would start a new board.'} Press Fire for a new board.`:on?`You hold ${a} of 12 lamps.`:'Look at both sides. Change side if you like the other circuit better.';}
+const move=d=>{row=Math.max(0,Math.min(11,row+d));draw();};$('#up').onclick=()=>move(-1);$('#dn').onclick=()=>move(1);$('#f').onclick=()=>{if(over)end=0;fire();};$('#nw').onclick=()=>{end=0;fresh();};$('#k').oninput=()=>{end=0;fresh();};$('#sw').onclick=()=>{if(!on){me=1-me;draw();}};
+cv.tabIndex=0;cv.addEventListener('keydown',e=>{const k={ArrowUp:'up',ArrowDown:'dn',Enter:'f'}[e.key];if(k){e.preventDefault();$('#'+k).onclick();}});
+let t=0;const loop=ts=>{if(ts<t||ts-t>90){t=ts;step();}requestAnimationFrame(loop);};requestAnimationFrame(loop);fresh();
+</script></html>

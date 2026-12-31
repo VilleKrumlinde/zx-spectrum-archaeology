@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: six boards</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Six boards on top of each other</h1>
+<p class="lead">Fifteen squares by ten. That is the whole world, so the game can afford to store it six times.</p>
+<p>A square can be a complicated place. A wizard may sit on a unicorn, and a dead goblin may lie under both. Many programs would keep a list of things with their positions. Chaos has no such list. It has six boards of the same shape, and each has one byte per square:</p>
+<ol><li>who is here</li><li>how long until its next picture</li><li>which of its pictures is shown; number 4 means it's dead</li><li>whose it is, and some yes or no marks</li><li>who sits on it or is inside it</li><li>which body lies below</li></ol>
+<p>The boards follow each other in memory. If you know the address of a square on one board, you add a fixed number and have the same square on any other. Try what can happen to one square.</p>
+<div class="lab"><canvas id="c" width="720" height="250" style="width:100%"></canvas>
+<div class="row"><button data-a="gob">A goblin steps in</button><button data-a="uni">A unicorn steps in</button><button data-a="wiz">A wizard mounts it</button><button data-a="kill">Kill what is here</button></div>
+<div class="row"><button data-a="blob">Blob grows here</button><button data-a="unblob">Blob dies</button><button data-a="go">It walks away</button><button data-a="new">Empty the square</button></div>
+<p id="say" class="big" role="status"></p><p class="cap">Left: what you see. Right: five of the six bytes (the clock is left out).</p></div>
+<p>The blob is the nicest case. It doesn't kill a creature, it swallows it. The creature's number goes to the "inside" board. Its owner is needed later too, but there is no seventh board. So the owner is stored where the body would lie. When the blob dies, the creature stands there again as if nothing had happened.</p>
+<h2>Squares nobody can see</h2>
+<p>Each row has 16 bytes but only 15 squares. The last column is always empty. That makes sums simple, because row times 16 needs no real multiplication. It also gives some free places. When you look at a creature in your spell list, the game puts one of them into the hidden corner of the board. Then it calls the normal page about "the creature on this square".</p>
+<h2>One form for creatures and wizards</h2>
+<p>Every creature has a record of 38 bytes: a name, strength, defence, reach, speed and so on, then four pictures with their colours, and a dead one. A wizard has the same kind of record, only without the dead picture. So one fight routine is enough for all.</p><p>Magic weapons are small additions. The spell copies the addresses of four new pictures into the wizard's record, and you see a man with a sword. It also changes three bits of the wizard's state. As a number these bits are 4 for a sword and 2 for a knife. The fight simply adds that number to his strength.</p>
+<h2 id="clock">Every square has its own clock</h2>
+<p>Fifty times a second an interrupt stops the program for a moment. It goes through all squares and takes one away from each clock. When a clock runs out, the next picture of that creature is drawn, and the clock starts again. A bat gets 8, a zombie 25, and a vampire 40. So the bat flutters and the vampire moves slowly.</p>
+<div class="lab"><canvas id="k" width="720" height="150" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><button id="one">One tick</button><label>Speed <input type="range" id="v" min="1" max="50" value="50"></label></div><p id="n" class="cap"></p></div>
+<p>This works in the background of everything else. The rest of the game doesn't know about animation. There is even a trick for wiping: a square that holds the number 1 means "empty, but something is still painted here". The interrupt paints it black and changes the 1 to 0. So removing a creature is just writing one byte.</p>
+<p>The price is time. With an empty board, the interrupt takes 19% of all time, because it also scans the keyboard and walks over 160 squares. With 20 creatures it takes 27%, with 40 it takes 35%, and with 80 about half.</p>
+<footer>Boards from <code>$E01F</code>, records found through <code>$E3E0</code>, interrupt at <code>$FE69</code> and <code>$DF72</code>, sword at <code>$839C</code>, hidden corner <code>$E0BE</code>. I tested swallowing and release by placing a blob next to goblins and running the game's own routine. The times are measured without the slowdown of video memory, with a random mix of creatures.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let q;const empty=()=>({what:'',frame:0,own:0,inside:'',below:''});q=empty();
+const live=()=>q.what&&q.frame!=4&&q.what!='blob';
+function act(a){const free=!q.what||q.frame==4;let s='';
+ if(a=='new'){q=empty();s='An empty square.';}
+ else if(a=='gob'||a=='uni'){const k=a=='gob'?'goblin':'unicorn';if(!free)s='The square is taken. In the game this would be an attack.';else{const b=q.frame==4?q.what:'';q={what:k,frame:0,own:2,inside:'',below:b};s=b?'It stands on the body. The body is remembered.':'It belongs to player 2.';}}
+ else if(a=='wiz'){if(q.what=='unicorn'&&q.frame!=4&&!q.inside){q.inside='wizard';s='The wizard is now inside the square of the unicorn.';}else s='There is nothing to ride here.';}
+ else if(a=='kill'){if(!live())s='Nothing alive here.';else if(q.inside){q.what=q.inside;q.inside='';s='The unicorn is gone. The wizard stands on the ground.';}else if(q.what=='wizard')s='Then all his creatures vanish too. Not in this demo.';else{q.frame=4;q.below='';s='Picture number 4: a body.';}}
+ else if(a=='blob'){if(q.what=='blob')s='There is a blob already.';else if(q.what=='wizard'||q.inside)s='A blob would kill the wizard here. Not in this demo.';else if(live()){q={what:'blob',frame:0,own:1,inside:q.what,below:'(player '+q.own+')'};s='Swallowed. Its owner is written into the last board.';}else{q={what:'blob',frame:0,own:1,inside:'',below:''};s='The blob belongs to player 1.';}}
+ else if(a=='unblob'){if(q.what!='blob')s='There is no blob.';else if(q.inside){q={what:q.inside,frame:0,own:2,inside:'',below:''};s='The creature is back, and it still belongs to player 2.';}else{q=empty();s='An empty square.';}}
+ else if(a=='go'){if(!live())s='Nothing here can walk.';else{const b=q.below;q=empty();if(b){q.what=b;q.frame=4;}s=b?'The body is visible again.':'An empty square.';}}
+ $('#say').textContent=s;draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,250);c.fillStyle='#000';c.fillRect(20,45,160,160);
+ if(q.what)sprite(c,q.what,q.frame==4?0:0,20,45,10,q.frame==4);
+ const R=[['who',q.what||'0',q.what,q.frame==4],['picture',''+q.frame],['whose',q.what?'player '+q.own:'0'],['inside',q.inside||'0',q.inside],['below',q.below||'0',CR[q.below]?q.below:'',true]];
+ R.forEach(([n,v,k,d],i)=>{const x=205+i*102;c.fillStyle=COL.panel;c.fillRect(x,45,94,160);text(c,n,x+47,70,COL.dim,'16px system-ui,sans-serif','center');if(k)sprite(c,k,0,x+23,90,3,d);text(c,v,x+47,180,'#eee','bold 16px system-ui,sans-serif','center');});}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a));act('gob');
+const k=$('#k').getContext('2d'),W=['bat','goblin','eagle','ghost','giant','zombie','dragon','vampire'].map(n=>({n,t:CR[n].sp,f:0}));let ticks=0,drawn=0,acc=0;
+function tick(){ticks++;for(const w of W)if(--w.t<=0){w.t=CR[w.n].sp;w.f=w.f+1&3;drawn++;w.d=3;}}
+function paint(){k.fillStyle='#15171c';k.fillRect(0,0,720,150);W.forEach((w,i)=>{const x=i*90;if(w.d){w.d--;k.fillStyle='#3a3320';k.fillRect(x+16,12,58,58);}k.fillStyle='#000';k.fillRect(x+21,17,48,48);sprite(k,w.n,w.f,x+21,17,3);text(k,''+w.t,x+45,100,COL.y,'bold 24px ui-monospace,monospace','center');text(k,w.n,x+45,130,COL.dim,'15px system-ui,sans-serif','center');});
+ $('#n').textContent=`${ticks} ticks, ${drawn} pictures drawn. Drawing every creature at every tick would be ${ticks*W.length}.`;}
+$('#one').onclick=()=>{tick();paint();};player($('#p'),dt=>{acc+=dt*$('#v').value/1000;let m=0;while(acc>=1&&m++<6){acc--;tick();}paint();});paint();
+</script></html>

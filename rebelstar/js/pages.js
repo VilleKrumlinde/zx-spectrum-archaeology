@@ -1,0 +1,1 @@
+siteNav([['index.html','Rebelstar'],['shots.html','Shots'],['mind.html','How droids think'],['paths.html','Signposts'],['watch.html','Waiting to shoot'],['map.html','One byte per square'],['notes.html','Field notes']]);

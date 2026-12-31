@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="levels">Eight levels, 28 addresses</h2>
+<p>The base always holds the same droids in the program. At level 7, a loop sets the arrival time of four units to turn 255, which never comes. At level 6 it does this for eight, and so on. In each group of four there are three droids and one Raider. So easier levels are smaller battles (<code>$60D1</code>). I started all eight levels and counted.</p>
+<div class="scroll"><table><tr><th>Level</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr><tr><td>Droids</td><td>14</td><td>17</td><td>20</td><td>23</td><td>26</td><td>29</td><td>32</td><td>35</td></tr><tr><td>Raiders at the start</td><td>11</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td></tr><tr><td>Raiders who come later</td><td>2</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td></tr></table></div>
+<p>The same number, the arrival time, is used for the later Raiders. Theirs is above 100, a time out of reach. When all three defence lasers of the base are gone, the game subtracts 100 and adds the current turn. I removed the lasers in the first turn, and the new people landed in turns 3 and 5 (<code>$774D</code>).</p>
+<p>Each unit starts in a random square of a small box. So no two battles begin in quite the same way.</p>
+<h2 id="tired">Points and stamina</h2>
+<p>At the start of your turn, each point you used in the last one costs one stamina, and each point you saved gives two back. Below 32 you get half your points. A serious wound also halves them. A person with 20 points and 200 stamina who never rests has 8 full turns. After one turn of rest, 40 stamina are back. Droids have other numbers: the sentry, patrol and combat droids hardly recover, like machines with a battery. My copy of this rule was right in 168 of 168 tests (<code>$61D3</code>).</p>
+<h2>Morale does nothing</h2>
+<p>Every unit has morale. It falls with wounds and with dead friends, and rises when an enemy dies. Even coffee helps. The panel shows it in words from bad to great. But I found no line of code that uses it for a decision. As a test, I played six droid turns twice with the same random numbers, and the second time I set all morale to zero before each turn. All 1,694 logged events were the same.</p>
+<h2>Chance from the ROM</h2>
+<p>To get a random number below 100, the game mixes a counter of the processor, a byte from the Spectrum's own ROM and a ring of 32 counters. These counters run while the game waits for you to press or release a key, so your fingers are part of the chance. If the result is too large, it tries again. After 255 tries it gives up and returns the middle value (<code>$7A48</code>).</p>
+<p>For small ranges that takes long, about 109 tries for a number that is 0 or 1. In my test of 3,000 such numbers, 431 ended with the fallback, and 58% were ones. For 0 to 99 it needs 2.5 tries, and the results are nearly even.</p>
+<h2>Coffee and gardening</h2>
+<p>The garden is made of ordinary squares, and there is a lawn mower. If you hold it and walk, the grass and the flowers behind you turn into floor. A token from the ground works in the coffee machine. A Raider with a fresh cup who has all his points is asked if he wants to drink it. I tested the mower, and read the rest in the code (<code>$A3B2</code>, <code>$A3C3</code>, <code>$A551</code>).</p>
+<h2>Endings drawn with walls</h2>
+<p>The two final screens need no pictures of their own. Each is a list of 165 numbers of map squares, 15 by 11. After that, the program jumps to address 0. The computer restarts as if you had switched it off and on. The game ends if ISAAC is destroyed, if no Raider is left, or in turn 80. I tried all three (<code>$7532</code>).</p>
+<h2>Sounds as recipes</h2>
+<p>About twenty sounds fit into 254 bytes. A recipe says how often to repeat, how long each click lasts, and how much longer or shorter it gets each time. The shot has its own routine. It makes the pitch fall while the light crosses the screen (<code>$A70F</code>, <code>$A5F3</code>, <code>$A75B</code>).</p>
+<h2 id="left">Leftovers</h2>
+<ul>
+<li>Both teams still collect points for kills and destroyed machines. Nothing reads them in this version (<code>$778E</code>).</li>
+<li>Two tools have code but don't appear: a probe that repairs droids, and a key that switches them off. I gave a Raider the key and switched off a sentry droid. The mark was set, but the droid made decisions and fired as usual. Only the menu for human players looks at the mark.</li>
+<li>A <a href="watch.html#two">removed call</a> shows where your own steps could once draw fire.</li>
+<li>The name table calls one sentry droid and one patrol droid "android". Their records say otherwise.</li>
+<li>The table of nearness has lines that are one number too short. Three pairs of neighbouring areas in the east then count as "the same area". The droids lose nothing by that (<code>$70C9</code>).</li>
+<li>When a droid walks over a thing on the ground, the game looks up the floor at the droid's own square instead of the next one. The price can be wrong by a point or so. For people it works, because the cursor has already moved.</li>
+</ul>
+<h2>Not fast, but clear</h2>
+<p>This program doesn't try to be quick. A new picture of the window takes 5.3 TV pictures, because every small block of 8 by 8 dots is placed by a general routine. A droid that looks for Raiders searches all 4,000 squares each time, for about 10 TV pictures. In a turn game nobody minds. The simple tables made it possible to change the rules without touching the program.</p>
+<h2>Family matters</h2>
+<p>Gollop's Chaos from 1985 shares a few pictures with this game: parts of the rings of the explosion and one of the round spots. I found no common piece of program code of 16 bytes or more. Tau Ceti contains the same 352 bytes as Rebelstar, but that is a coincidence of layout. It is the list of the addresses of 176 screen lines, and both games have a window of that height in the same place.</p>
+<h2>How I worked</h2>
+<p>I read nearly all of the code. Then I wrote the rules again in Python and compared them with the running game. The two scripts in <code>tools/</code> repeat the main tests. For the droids, I put Raiders in random places before each turn, to see many situations quickly. For the shots, I saved one moment of the game and fired again and again with different random numbers.</p>
+<h2>Limits</h2>
+<ul>
+<li>I didn't finish the mission by playing. For the endings I removed ISAAC or the Raiders from the map, or set the turn counter.</li>
+<li>The slow video memory of the real computer is not included in my timings.</li>
+<li>I read the menus for picking up, dropping and loading, and hand-to-hand fighting, but tested them only a little.</li>
+<li>75 of the <a href="paths.html">signpost trips</a> go in circles on paper. I didn't look for them in a real game.</li>
+<li>I didn't study the version for two players, which was sold on the same tape. What I say about it comes from traces in this one.</li>
+<li>Sources disagree a little about the credits. The search result for one cassette listing also names Simon Clarke. I couldn't check what he did.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Sources: <a href="https://en.wikipedia.org/wiki/Rebelstar">Wikipedia</a>, <a href="https://filmstories.co.uk/gaming/julian-gollop-interview-phoenix-point-x-com-rebelstar-and-more/">interview with Julian Gollop</a>.</footer>
+</main>
+</html>

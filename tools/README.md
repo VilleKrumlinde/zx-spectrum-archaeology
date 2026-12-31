@@ -20,11 +20,13 @@ s.png('out_screen.png')
 print(s.top(10, 256))    # where the time went
 ```
 
-There is no Spectrum ROM inside. Calls to it are counted and skipped, apart from a stand-in for the routine that finds a pixel's address. Slowdown from shared video memory is off by default. An unconnected port always reads 255. Cobra needs more than that, so its scripts add it.
+There is no Spectrum ROM inside. Calls to it are counted and skipped, apart from a stand-in for the routine that finds a pixel's address. If you have your own copy of the 48K ROM, use `Spec('game.z80', rom='48.rom')`, and the real one runs. Slowdown from shared video memory is off by default. An unconnected port always reads 255. Cobra needs more than that, so its scripts add it.
 
 ## Scripts for each game
 
-Run them from the project folder, with your snapshot as the first argument.
+Run them from the project folder, with your snapshot as the first argument. The last four games also need the 48K ROM as the second one.
+
+On 31 December 2026 I corrected how the emulator counts the refresh register, which many games use as dice. Every comparison with a game still holds. Averages from random play can differ a little from the numbers on older pages.
 
 | Script | Result |
 |---|---|
@@ -78,5 +80,13 @@ Run them from the project folder, with your snapshot as the first argument.
 | `scuba-dive/tools/pace.py SNAPSHOT` | Speed at all four skills, with and without the wait |
 | `shadowfire/tools/ship.py SNAPSHOT` | Decodes the rooms, the plan and the patrol routes, and checks them against each other |
 | `shadowfire/tools/rounds.py SNAPSHOT [PICTURES]` | How fast the ship lives, and how much the guards move |
+| `tau-ceti/tools/solids.py SNAPSHOT ROM` | Compares rebuilt painter, directions and robots with the game |
+| `tau-ceti/tools/measure.py SNAPSHOT ROM` | Speed with and without a check for the field of view |
+| `quazatron/tools/city.py SNAPSHOT ROM` | Draws the first view of all eight levels and compares it with the game |
+| `quazatron/tools/duel.py SNAPSHOT ROM [DUELS]` | Runs a copy of the circuit duel beside the game |
+| `rebelstar/tools/droids.py SNAPSHOT ROM [TURNS]` | Predicts every decision of the droids |
+| `rebelstar/tools/shots.py SNAPSHOT ROM [SHOTS]` | Fires many shots and compares hits and end points |
+| `chaos/tools/mind.py SNAPSHOT ROM [GAMES] [restore]` | Predicts the computer wizards and counts their dice |
+| `chaos/tools/sight.py SNAPSHOT ROM [GAMES]` | Predicts every line of sight from the screen |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

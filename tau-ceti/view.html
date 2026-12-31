@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Direction is the place on the screen</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Direction is the place on the screen</h1>
+<p>To draw a town, the game must know for each thing: where on the screen, how large, and in which order. Since every shape is round, one direction and one distance answer all three.</p>
+<div class="lab">
+<canvas id="c" width="760" height="420" style="width:100%" role="img" aria-label="Left: map of a town with your position and field of view. Right: the view as the game draws it"></canvas>
+<div class="row"><label style="flex:1">Look around <input id="h" type="range" min="0" max="255" value="25"></label></div>
+<div class="row"><button id="f">Forward</button><button id="k">Back</button><button id="b"></button><label><input id="s" type="checkbox"> Check first if it's in view</label></div>
+<p class="cap" id="i"></p>
+<p class="cap">Click on the map to stand somewhere else. This is a real town, Botania. Robots, stars and pads at the town's edges are left out. Yellow: worked out and drawn. Red: worked out for nothing. Grey: skipped.</p>
+</div>
+<h2>Angles instead of a flat window</h2>
+<p>The usual way to get perspective is to divide the sideways distance by the depth. This game takes the direction itself. A full circle has 65,536 steps, and 64 of them make one pixel. So the view of 128 pixels covers 45 degrees. When you turn, a tower moves sideways by a subtraction. <a href="../the-sentinel/view.html">The Sentinel</a> measures its screen in angles too.</p>
+<p>To find a direction, the program divides the shorter side by the longer one. The result is at most 1, so a table of 257 entries is enough. It covers an eighth of the circle. The rest follows from three questions: is it to the north, is it to the east, and which side is longer? Over 2,900 random places, the direction was at most 0.39 degrees off, about one pixel.</p>
+<h2>A real distance</h2>
+<p>With angles on the screen, the distance must be the true one, or things would grow when you turn towards them. That means two squares and a square root. The routine for the root finds one binary digit at a time, much like long division. In 500 tests it always gave the exact whole number.</p>
+<p>Now 16,320 divided by the distance gives the size. Things nearer than 64 units would be too large for one byte, and those you bump into or dock with.</p>
+<h2>Far things first</h2>
+<p>Each new thing is put into a list at its right place, by distance. The list is then drawn from the far end, so near towers cover far ones. In 421 pictures, the list was always in order.</p>
+<p>The picture is made in spare memory and then copied in one go, so you never see towers being built up. But the copy doesn't wait for the TV beam. It takes about 0.6 of a TV frame and starts at any moment, so a picture can tear.</p>
+<h2 id="test">The test he forgot</h2>
+<p>Direction, distance and size of one object take about 14,300 cycles. That's a fifth of a TV frame. The program throws things away when they're too far to the north, south, east or west. But it does the full calculation for all others, also for those behind you.</p>
+<p>In my test, 14 objects were worked out for each picture, and 4 were in view. The arithmetic took about 44% of the time, more than any other part. The drawing itself took only 12%.</p>
+<p>In the <a href="https://www.crashonline.org.uk/42/cooke.htm">Crash interview</a>, Pete Cooke names this as his mistake. He thinks that a check for the field of view would have made the game about 60% faster. I tried it with a check that costs nothing, added from outside. In 128 random places, four in each town, the game made 12.1 instead of 9.4 pictures per second. That's 29% more, so his estimate looks too high for a typical place.</p>
+<h2>Twenty is a good number</h2>
+<p>Each object has a record of 20 bytes. One of them is never used, and Pete Cooke knew it. He kept it because the program must often multiply the number of an object by the size of its record. Times 20 is easy: four times plus one time, then times four. Times 19 is not.</p>
+<pre><code>C742  DEC A
+C743  LD L,A
+C744  ADD A,A          <i>; x 2</i>
+C745  ADD A,A          <i>; x 4</i>
+C746  ADD A,L          <i>; x 5</i>
+C747  LD L,A
+C748  LD H,$00
+C74A  ADD HL,HL        <i>; x 10</i>
+C74B  ADD HL,HL        <i>; x 20</i></code></pre>
+<footer>Direction, distance, size and list <code>$C5A8-$C730</code>, square <code>$CC0A</code>, root <code>$CC2E</code>, table <code>$FA00</code>, copy <code>$D1B0</code>. My copy of this arithmetic gave the same four results as the game in all of about 3,900 random cases in range. Timing without memory contention. With an approximation of it, the rate was 9.3 instead of 9.4.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),raw=unb64(TOWN),OBJ=[],sg=v=>v>127?v-256:v,MX=20,MY=30,MS=370,Z=MS/8400;
+for(let i=0;i<32;i++){const t=raw[i*3];if(t===255)break;if(t<9||t>11)OBJ.push([t&31,sg(raw[i*3+1])*256,sg(raw[i*3+2])*256]);}
+let px=179,py=-2159;
+const near=v=>v>=-1792&&v<2048;
+function draw(){const head=$('#h').value*256&65535,chk=$('#s').checked,b=new Uint8Array(2048),L=[];let calc=0,seen=0;
+ c.fillStyle='#15171c';c.fillRect(0,0,760,420);text(c,'Town from above',MX,20,COL.dim);text(c,'Your view',404,20,COL.dim);
+ const mx=y=>MX+MS/2+y*Z,my=x=>MY+MS/2-x*Z;c.save();c.beginPath();c.rect(MX,MY,MS,MS);c.clip();c.fillStyle='#0c3a1c';c.fillRect(MX,MY,MS,MS);
+ c.strokeStyle='#4a7';c.strokeRect(mx(py-1792),my(px+2047),3839*Z,3839*Z);
+ const an=head/65536*2*Math.PI;c.fillStyle='rgba(255,255,255,.14)';c.beginPath();c.moveTo(mx(py),my(px));for(const d of[-1,1])c.lineTo(mx(py)+Math.cos(an+d*Math.PI/8)*95,my(px)-Math.sin(an+d*Math.PI/8)*95);c.fill();
+ for(const [t,x,y] of OBJ){let col='#557';if(near(x-px)&&near(y-py)){const g=geometry(x-px,y-py,0,60),d=Math.abs((s16(g.bear-head))/256),inv=d<40;if(chk&&!inv){col='#99a';}else{calc++;col=inv?COL.y:COL.r;if(inv&&g.dist>=64){seen++;L.push([g,t]);}}}
+  c.fillStyle=col;c.fillRect(mx(y)-3,my(x)-3,6,6);}
+ c.fillStyle=COL.c;c.beginPath();c.arc(mx(py),my(px),5,0,7);c.fill();c.restore();text(c,'N',MX+MS/2-5,MY+15,'#cde','13px system-ui,sans-serif');text(c,'E',MX+MS-14,MY+MS/2+5,'#cde','13px system-ui,sans-serif');
+ for(let x=0;x<16;x++)b[96*16+x]=255;const sx=screenX(0,head);drawSun(b,sx,30);L.sort((p,q)=>q[0].dist-p[0].dist);
+ for(const [g,t] of L){const l=lighting(g.bear,0);paint(b,t,screenX(g.bear,head),g.base,g.scale,l.a,l.p);}
+ show(c,b,404,30,2.7);
+ $('#i').textContent=`Worked out: ${calc} objects, about ${(calc*14300/69888).toFixed(1)} TV frames. Near the view: ${seen}.`;}
+function go(n){const an=$('#h').value/128*Math.PI;px=Math.max(-4000,Math.min(4000,Math.round(px+Math.sin(an)*n)));py=Math.max(-4000,Math.min(4000,Math.round(py+Math.cos(an)*n)));draw();}
+$('#f').onclick=()=>go(60);$('#k').onclick=()=>go(-60);$('#h').oninput=draw;$('#s').onchange=draw;
+$('#c').onclick=e=>{const r=$('#c').getBoundingClientRect(),X=(e.clientX-r.left)*760/r.width,Y=(e.clientY-r.top)*420/r.height;if(X<MX||X>MX+MS||Y<MY||Y>MY+MS)return;py=Math.round((X-MX-MS/2)/Z);px=Math.round((MY+MS/2-Y)/Z);draw();};
+let acc=0;player($('#b'),dt=>{acc+=dt;if(acc>106){acc=0;$('#h').value=(+$('#h').value+1)%256;draw();}},false);draw();
+</script></html>

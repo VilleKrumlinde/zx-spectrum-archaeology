@@ -10,7 +10,7 @@ class W(ct.Structure): _fields_=[('t',ct.c_longlong),('frame',ct.c_int),('pc',ct
 ROW=['^zxcv','asdfg','qwert','12345','09876','poiuy','\nlkjh',' ~mnb']; NAMES={'enter':'\n','space':' ','caps':'^','sym':'~'}
 _n=0
 class Spec:
-    def __init__(s,path,contend=False):
+    def __init__(s,path,contend=False,rom=None):
         global _n; import shutil,tempfile
         if not os.path.exists(HERE+'/libspec.so') or os.path.getmtime(HERE+'/libspec.so')<os.path.getmtime(HERE+'/spec.c'):
             tmp=f'{HERE}/libspec.{os.getpid()}.so'      # build aside, then swap in: safe when several scripts start at once
@@ -27,6 +27,8 @@ class Spec:
         for k,v in P.items(): ct.memmove(s.ram[k],bytes(v).ljust(16384,b'\0'),16384)
         if is128: l.setpage(p7 or 0)
         ct.memset(s.rom,255,16384); s.rom[0]=0xF3; s.rom[1]=0xAF   # some games build jumps out of these two
+        s.real=bool(rom)
+        if rom: ct.memmove(s.rom,open(rom,'rb').read(16384),16384)      # your own copy of the 48K ROM: nothing is skipped then
         R['halt']=0; s.regs(**{k:R[k] for k in N}); s.ev=[]; s.hook={}; s.calls=collections.Counter()
     def regs(s,**k):
         a=(ct.c_int*17)(); s.l.getregs(a); d=dict(zip(N,a))
@@ -36,7 +38,7 @@ class Spec:
     def word(s,a): return s.peek(a)|s.peek(a+1)<<8
     def poke(s,a,*v):
         for i,x in enumerate(v): s.l.poke(a+i,x)
-    def mem(s): return bytes(16384)+bytes(s.l.peek(a) for a in range(0x4000,0x10000))
+    def mem(s): return (bytes(s.rom) if s.real else bytes(16384))+bytes(s.l.peek(a) for a in range(0x4000,0x10000))
     def bank(s,n): return bytes(s.ram[n])
     @property
     def frame(s): return s.frame_.value

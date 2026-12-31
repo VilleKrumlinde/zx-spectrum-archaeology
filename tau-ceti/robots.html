@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robots that attack by flying past</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Robots that attack by flying past</h1>
+<p>Robots in Tau Ceti don't just rush at you and stop. They come close, sweep past your side, disappear behind you and return. It feels like a plan. It is a counter and a turn.</p>
+<div class="lab">
+<canvas id="c" width="760" height="460" style="width:100%" role="img" aria-label="Three robots fly around you, seen from above, with their trails"></canvas>
+<div class="row"><button id="b"></button><button id="n">Start again</button><label><input id="p" type="checkbox"> No turn when close</label></div>
+<p class="cap" id="i"></p>
+<p class="cap">Move the pointer or tap to move yourself. The rings show 256 units each.</p>
+</div>
+<h2>The rule</h2>
+<p>There are three kinds of robots that fly like this. Each one looks at one thing: how far away you are, in steps of 256 units.</p>
+<ol>
+<li><b>Coming.</b> It keeps its course for 16 pictures. Then it looks where you are and picks the nearest of eight directions towards you.</li>
+<li><b>Close.</b> Now it turns away by 45 or 90 degrees, depending on the kind, and keeps that course. It no longer looks at you.</li>
+<li><b>Far enough.</b> When the distance is large again, it takes some direction, flies on for 16 pictures, and then comes back.</li>
+</ol>
+<div class="scroll"><table><tr><th>Kind</th><th>Turns when closer than</th><th>Turn</th><th>Comes back from</th><th>Speed per picture</th><th>Shoots within</th></tr>
+<tr><td>A (yellow)</td><td>512</td><td>90 degrees</td><td>1,536</td><td>16</td><td>1,024</td></tr>
+<tr><td>B (blue)</td><td>768</td><td>45 degrees, other way</td><td>1,792</td><td>14</td><td>1,536</td></tr>
+<tr><td>C (green)</td><td>512</td><td>45 degrees</td><td>1,280</td><td>12</td><td>1,280</td></tr></table></div>
+<h2>Two lucky details</h2>
+<p>The robot only looks every 16 pictures. If it looked all the time, it would fly straight at you and be easy to hit. The delay makes its path bend. It also saves time.</p>
+<p>The direction in step 3 isn't chosen at all. The program uses what is left in the counter from the time before the turn. The value depends on when exactly the robot came close. So it looks random, and costs no random number. I can't tell if this was planned.</p>
+<pre><code>B914  LD A,B           <i>; distance in steps of 256</i>
+B915  LD E,(IX+9)      <i>; counter, highest bit = flying past</i>
+B918  BIT 7,E
+B91A  JR Z,$B928       <i>; coming</i>
+B91C  CP 6             <i>; still near?</i>
+B91E  JR C,$B96A       <i>; yes: keep the course</i>
+B920  LD A,E           <i>; no: old counter = direction</i>
+B921  LD E,0           <i>; and start to count again</i></code></pre>
+<h2>When do they shoot?</h2>
+<p>Each robot has a byte that charges up. While you're in range, a number is added for every picture. When the byte runs over, the robot fires. A kind with a larger number fires more often. Some kinds launch a missile instead, about once in 50 shots. The missile is an object like any other. For every picture it moves 18 units towards you along both axes, with no turning circle at all.</p>
+<h2>Everything moves per picture</h2>
+<p>You and the robots move once for every picture. In a crowded place, pictures take longer, so the whole fight slows down. Only the clock and the text keep their pace. In my 128 test places, a picture took between 2.6 and 12 TV frames.</p>
+<footer>Rules <code>$B8DF</code> (A), <code>$B970</code> (B), <code>$B9FB</code> (C), directions <code>$BE7A</code>, missile <code>$BB2D</code>. I set 6,000 random situations, ran the game's routine and compared speed and counter with my own version of the rule. All were the same. The names A, B and C are mine. In the demo, robots don't shoot, and pictures come at a fixed rate.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),D=[[0,-2],[-1,-1],[-2,0],[-1,1],[0,2],[1,1],[2,0],[1,-1]],K=[{near:2,far:6,turn:4,sp:8,col:COL.y},{near:3,far:7,turn:-2,sp:7,col:COL.c},{near:2,far:5,turn:2,sp:6,col:COL.g}];
+let R,me=[0,0],t=0,acc=0;const Z=.1;
+function reset(){R=K.map((k,i)=>({k,x:[1500,-1300,400][i],y:[900,1200,-1700][i],vx:0,vy:0,st:15,tr:[]}));t=0;}
+function step(){const calm=$('#p').checked;for(const r of R){const g=geometry(r.x-me[0],r.y-me[1]),d=g.dist>>8,k=r.k;let e=r.st,i=null;
+  if(e&128){if(d>=k.far){i=e;r.st=0;}}
+  else if(d<k.near&&!calm){r.st=e|128;i=(g.bear>>12)+k.turn;}
+  else{e++;if(e&16){e=0;i=g.bear>>12;}r.st=e;}
+  if(i!==null){const v=D[(i&14)>>1];r.vx=v[0]*k.sp;r.vy=v[1]*k.sp;}
+  r.x+=r.vx;r.y+=r.vy;r.tr.push([r.x,r.y,r.st>>7]);if(r.tr.length>260)r.tr.shift();}t++;}
+function draw(){const X=y=>380+y*Z,Y=x=>230-x*Z;c.fillStyle='#15171c';c.fillRect(0,0,760,460);c.strokeStyle='#2c313c';c.lineWidth=1;for(let i=1;i<8;i++){c.beginPath();c.arc(X(me[1]),Y(me[0]),i*256*Z,0,7);c.stroke();}
+ for(const r of R){r.tr.forEach((p,i)=>{c.globalAlpha=.15+.6*i/r.tr.length;c.fillStyle=p[2]?COL.r:r.k.col;c.fillRect(X(p[1])-1.5,Y(p[0])-1.5,3,3);});c.globalAlpha=1;c.fillStyle=r.k.col;c.beginPath();c.arc(X(r.y),Y(r.x),7,0,7);c.fill();}
+ c.fillStyle='#fff';c.fillRect(X(me[1])-6,Y(me[0])-6,12,12);
+ $('#i').textContent=`Picture ${t}. `+R.map((r,i)=>'ABC'[i]+': '+(r.st&128?'flying past':'coming, looks again in '+(16-r.st))).join('. ')+'. Red trail: flying past.';}
+const mv=e=>{const r=$('#c').getBoundingClientRect();me=[Math.round((230-(e.clientY-r.top)*460/r.height)/Z),Math.round(((e.clientX-r.left)*760/r.width-380)/Z)];draw();};
+$('#c').onpointermove=mv;$('#c').onpointerdown=mv;$('#n').onclick=()=>{reset();draw();};$('#p').onchange=draw;
+reset();for(let i=0;i<120;i++)step();player($('#b'),dt=>{acc+=dt;while(acc>50){acc-=50;step();}draw();});draw();
+</script></html>

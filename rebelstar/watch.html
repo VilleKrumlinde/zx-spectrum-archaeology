@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: waiting to shoot</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script>
+<main>
+<h1>Fire in the other side's turn</h1>
+<p class="lead">In a game of turns, you can run past a guard while he waits. This rule closes that hole.</p>
+<p>Aim with a soldier, but press U instead of firing. The game walks along the line from him to your cross and writes each square into a list, together with his number. From then on he is on guard, and you can't use him again in this turn. The list has room for 166 squares, shared by the whole team. When it is full, no more soldiers can go on guard.</p>
+<p>In the droids' turn, each step ends with one question: is this square in the list? If so, the game puts the moving droid aside, brings the soldier on the screen and lets him fire a quick shot at that square. Then the droid goes on, if it still can.</p>
+<div class="lab"><canvas id="c" width="720" height="378" style="width:100%"></canvas><div class="row"><button id="play"></button><button id="new">Send another droid</button></div>
+<p id="say" class="big" role="status"></p><p class="cap">Tap a square to move the end of the watched line. The droid walks through the door. Here a shot hits in 55 of 100 cases, a number I made up.</p></div>
+<p>This needs no search for enemies at every step, and no lines of sight. It's only a comparison with a list of small numbers. The soldier uses his normal points for the shot, those that you saved for him. If he has enough left and another marked square is entered, he shoots again.</p>
+<p>I tried it in the running game: Krenon watched 14 squares of the great hall and three kinds of droids came through a door, one after the other. Each time he fired as soon as the droid entered the line, before it could shoot. The android fell. The other two survived and went back behind the wall.</p>
+<h2>What the droids don't know</h2>
+<ul><li>The droids don't notice the watched squares. My copy of their rules knows nothing about them, and still predicts every step.</li><li>The list contains squares, not views. You can watch a line that goes through a wall. The soldier then shoots at the wall.</li><li>The droids themselves never go on guard. Your side can always walk without this danger.</li></ul>
+<h2 id="two">Traces of the second player</h2>
+<p>This last point has a story. The routine that moves your people contains three empty bytes, just where the call to the guard check would be. A call takes exactly three bytes. The guard check also still goes through two lists, one for each team. But the place of the second list is now used for the table of all people. So it seems that this program once had two human players, and the author removed the call when he added the computer player. His <a href="https://filmstories.co.uk/gaming/julian-gollop-interview-phoenix-point-x-com-rebelstar-and-more/">interview</a> tells the same order of events.</p>
+<footer>Making the list at <code>$A0AC</code>, list at <code>$B414</code>, check after each step at <code>$A19E</code>, reaction at <code>$A215</code>. The empty bytes are at <code>$79A8</code>. For the test I put the people into place in memory and wrote the position of the cursor there too. The key press and the droids' turn were real.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d'),Z=42,WW=17,H=9,wallRow=5,gap=6;let me=[3,15],end=[3,2],dr,path,t=0,shots=[],msg='',hp,pts;
+const line=()=>{let[r,k]=me,dy=end[0]-r,dx=end[1]-k;const sy=Math.sign(dy)||1,sx=Math.sign(dx)||1;dy=Math.abs(dy);dx=Math.abs(dx);const M=Math.max(dx,dy),n=Math.min(dx,dy),o=[];let e=M>>1;for(let i=0;i<M;i++){e+=n;if(e>=M){e-=M;r+=sy;k+=sx;}else if(dx>=dy)k+=sx;else r+=sy;o.push([r,k]);}return o;};
+function reset(){path=[[7,2],[7,3],[7,4],[6,5],[5,6],[4,6],[3,6],[2,6],[2,5],[1,4],[1,3]];t=0;shots=[];hp=1;pts=2;msg='A droid comes out of the lower room.';}
+const at=()=>path[Math.min(path.length-1,t|0)];
+function step(dt){const a=t|0;if(shots.length&&shots[shots.length-1].left>0){shots[shots.length-1].left-=dt;return draw();}if(!hp||a>=path.length-1){draw();return;}t+=dt/500;const b=t|0;if(b!==a){const q=at();if(pts&&line().some(p=>p[0]===q[0]&&p[1]===q[1])){pts--;const p=Math.random()<.55,wall=q[0]===wallRow&&false;shots.push({q:[...q],left:900,hit:p&&!wall});if(p){hp=0;msg='It steps on a watched square. Hit!';}else msg='It steps on a watched square. The soldier shoots and misses.';}else if(b>=path.length-1)msg=shots.length?'The droid got through.':'The droid passed without touching the line.';}draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,378);for(let r=0;r<H;r++)for(let k=0;k<WW;k++){c.strokeStyle='#2a2d36';c.lineWidth=1;c.strokeRect(k*Z,r*Z,Z,Z);if(r===wallRow&&k!==gap){c.fillStyle='#bbb';c.fillRect(k*Z,r*Z+12,Z,18);}}
+ for(const[r,k]of line()){c.fillStyle='rgba(255,212,59,.28)';c.fillRect(k*Z+3,r*Z+3,Z-6,Z-6);}
+ const s=shots[shots.length-1];if(s&&s.left>0){c.strokeStyle=s.hit?COL.r:'#fff';c.lineWidth=3;c.beginPath();c.moveTo(me[1]*Z+21,me[0]*Z+21);c.lineTo(s.q[1]*Z+21-(s.hit?0:60),s.q[0]*Z+21-(s.hit?0:26));c.stroke();}
+ c.fillStyle=COL.y;c.beginPath();c.arc(me[1]*Z+21,me[0]*Z+21,13,0,7);c.fill();const d=at();c.fillStyle=hp?COL.g:'#555';c.beginPath();c.arc(d[1]*Z+21,d[0]*Z+21,15,0,7);c.fill();$('#say').textContent=msg;}
+cv.onclick=e=>{const[x,y]=where(cv,e),q=[Math.min(H-1,y/Z|0),Math.min(WW-1,x/Z|0)];if(q[0]!==me[0]||q[1]!==me[1]){end=q;reset();msg=`${line().length} squares are watched now.`;draw();}};
+$('#new').onclick=()=>{reset();draw();};reset();draw();player($('#play'),step);
+</script></html>

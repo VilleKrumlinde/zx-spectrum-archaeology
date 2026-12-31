@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: computer wizards</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>How a computer wizard thinks</h1>
+<p class="lead">No plan, no look into the future. A few sums, done again for every single step.</p>
+<h2>Fear is a sum</h2>
+<p>Each kind of creature has a number for how dangerous it is: 4 for a zombie, 27 for a golden dragon, 9 for another wizard. A creature that is far away counts less. The game takes this number, adds four, and takes away the distance. If something is left, it is added to the sum.</p>
+<p>Distance is simple too: twice the longer side plus the shorter side. One straight step counts 2 and one diagonal step 3.</p>
+<p>The wizard looks at the eight squares around it and goes to the one with the smallest sum. Castles and magic woods have tiny numbers, so a wizard always likes them. A free unicorn or horse comes next. Put some enemies on the board and see where the wizard goes.</p>
+<div class="lab"><canvas id="c" width="720" height="480" style="width:100%"></canvas>
+<div class="row"><label>A click puts or removes <select id="k"><option value="zombie">a zombie (4)</option><option value="goblin">a goblin (7)</option><option value="enemy">a wizard (9)</option><option value="giant">a giant (16)</option><option value="vampire">a vampire (19)</option><option value="dragon" selected>a golden dragon (27)</option></select></label></div>
+<div class="row"><button id="s">One step</button><button id="p"></button><button id="r">Start again</button><label><input type="checkbox" id="n" checked> Show sums</label></div>
+<p id="say" class="big" role="status"></p><p class="cap">Redder squares are worse. The yellow frame is the choice. When two squares are equal, the game's own order decides. Enemies stand still here. In the game, a wizard attacks if an enemy is on its best square.</p></div>
+<p>There is one odd thing. Staying where you are is not on the list. A computer wizard always wants to move, unless it stands in a wood or castle.</p>
+<h2>Creatures think of their master</h2>
+<p>Creatures are not afraid. Each one looks for the enemy that worries <em>its own wizard</em> most, and that is not too far from the creature itself. If the enemy's wizard is nearer than this target, it goes for the wizard instead. Then it takes the step that brings it closest. This one rule gives you bodyguards, and hunters when there is nothing to guard against.</p>
+<p>If no enemy is near its wizard, a creature goes for the wizard with the strongest army. And there is a last resort. After six turns, a computer wizard without any creature stops running away. It uses the hunting rule for itself.</p>
+<h2 id="keys">The computer presses your keys</h2>
+<p>All these sums end in a list of letters. On the Spectrum's keyboard, the keys around S are the eight directions:</p>
+<pre><code>Q W E
+A   D
+Z X C</code></pre>
+<p>The movement routine asks for a key. For a human it reads the keyboard. For the computer it takes the next letter from the list, and after that nothing is different. Is the square taken? Is the creature stuck next to an enemy? Is the enemy undead? These rules exist only once. If a step isn't allowed, the routine asks again and gets the second best letter. At the end of the list waits the letter K, which means "done".</p>
+<h2 id="spells">Choose a spell by trying</h2>
+<p>Every spell has a number that says how much the computer likes it. Castles, armour and shields come first, then nearly all creatures and attack spells, then woods, and spells for the balance of law and chaos last. The list is sorted once, before the first turn. "Disbelieve" gets a new random place in every turn.</p>
+<p>Then the game simply starts the first spell. Each spell checks for itself if it makes sense: am I wearing armour already? Is there a target in range, with a free line? If not, it reports back and the next one starts. In 231 choices, the first spell was good 147 times and the second 61 times.</p>
+<h2 id="race">A wrong number, once in 150 decisions</h2>
+<p>To check all this, I wrote my own copy of the rules and compared it with the running game. It agreed almost always. But in 28 of 4,182 lists there was one wrong distance.</p>
+<p>The reason is a small accident. A helper routine that finds the place of a square on the screen gets its question through a fixed spot in memory. The animation uses the same helper, fifty times a second, whenever it likes. If it comes in at exactly the wrong moment, the thinking part gets the answer for another square. When I repaired that spot after every interrupt, all 4,172 lists were as predicted.</p>
+<p>There is also a slip in the sum for the strongest army. It looks up each creature two places too far in the table, so a cobra counts as much as a goblin. My copy only matches with the same slip built in.</p>
+<footer>Fear: <code>$C67A</code>, sum <code>$CD92</code>, wizard's step <code>$CA92</code>, targets <code>$C7BC</code>, strongest army <code>$C825</code> (slip at <code>$C891</code>), step of a creature <code>$C8C7</code>, danger numbers <code>$C6D4</code>, letters <code>$CD88</code>, reading them <code>$CDC0</code>, spells <code>$96F3</code>, likes in the fifth byte of the table at <code>$7D60</code>. Shared address: <code>$E005</code>. Also compared: 517 lists for flying wizards, which look at every square in reach, all as predicted.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d');let en,me,t=0,acc=0,n=0;
+const reset=()=>{en={[2*16+4]:'goblin',[5*16+10]:'dragon',[8*16+3]:'giant'};me=5*16+6;n=0;};reset();
+const fear=j=>{let s=3;for(const i in en){const v=CR[en[i]].v+4-distZ(j,+i);if(v>0)s+=v;}return s;};
+function options(){const l=[];DIRS.forEach(([r,q],d)=>{const y=(me>>4)+r,x=(me&15)+q;if(y>=0&&y<10&&x>=0&&x<15)l.push([fear(y*16+x),y*16+x]);});return l.map((e,i)=>[...e,i]).sort((a,b)=>b[0]-a[0]||a[2]-b[2]).reverse();}
+const best=()=>options().find(o=>!en[o[1]]);
+function draw(){boardBg(c,48);const b=best(),near=new Set(options().map(o=>o[1]));
+ for(let i=0;i<160;i++){if((i&15)==15)continue;const f=fear(i),X=(i&15)*48,Y=(i>>4)*48;c.fillStyle=`rgba(200,40,40,${Math.min(.75,(f-3)/70)})`;c.fillRect(X,Y,48,48);}
+ for(const i in en)sprite(c,en[i],Math.floor(t/CR[en[i]].sp)&3,(i&15)*48,(i>>4)*48,3);
+ sprite(c,'wizard',0,(me&15)*48,(me>>4)*48,3);
+ if($('#n').checked)for(let i=0;i<160;i++)if((i&15)<15&&i!=me&&!en[i])text(c,''+fear(i),(i&15)*48+24,(i>>4)*48+30,near.has(i)?'#fff':'#999',(near.has(i)?'bold 17px':'13px')+' system-ui,sans-serif','center');
+ if(b){c.strokeStyle=COL.y;c.lineWidth=3;c.strokeRect((b[1]&15)*48+2,(b[1]>>4)*48+2,44,44);}}
+function say(){const b=best();$('#say').textContent=b?`Step ${n}. Fear here: ${fear(me)}. Best square next to it: ${b[0]}.`:'No free square.';}
+function step(){const b=best();if(b){me=b[1];n++;}say();draw();}
+cv.onclick=e=>{const i=cellAt(cv,e,48);if(i<0||i==me)return;if(en[i])delete en[i];else en[i]=$('#k').value;say();draw();};
+$('#s').onclick=step;$('#r').onclick=()=>{reset();say();draw();};$('#n').onchange=draw;
+player($('#p'),dt=>{t+=dt/20;acc+=dt;if(acc>900){acc=0;step();}else draw();},false);say();draw();
+</script></html>

@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Towers from a lathe</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Towers from a lathe</h1>
+<p>A normal solid 3D object is a set of flat faces. When you fly around it, all its corners must be turned and moved. That's a lot of multiplying for a processor that can't multiply.</p>
+<p>Pete Cooke found another way. He says in an <a href="https://www.crashonline.org.uk/42/cooke.htm">interview</a> that it began with the spheres in the game <i>Gyron</i>. He worked out that they were drawn from a table of line widths. Then he used the same idea for everything.</p>
+<h2>A shape is a list of widths</h2>
+<p>All buildings in Tau Ceti are round, like a chess piece turned on a lathe. Look at one from any side, and you see the same outline. The outline is also the same on the left and the right. So one half is enough: how wide is it at each height?</p>
+<div class="lab">
+<canvas id="c" width="760" height="430" style="width:100%" role="img" aria-label="Left: the list of widths of a shape. Right: the picture made from it"></canvas>
+<div class="row"><label>Shape <select id="t"><option value="20">Tower with a wide foot</option><option value="22">Mast with cross arms</option><option value="21">Two balls</option><option value="13">Domed house</option><option value="5">Cross</option><option value="11">Hill</option><option value="19">Slatted dome</option><option value="8">Ball</option></select></label><label style="flex:1">Distance <input id="d" type="range" min="66" max="900" value="150"></label></div>
+<div class="row"><button id="b"></button></div>
+<p class="cap" id="i"></p>
+</div>
+<p>The picture is built from the ground up. The step through the list depends on the distance. A tower that is 128 lines high takes every second entry. One that is 32 lines high takes every eighth. No smaller versions are stored.</p>
+<h2>One multiplication for each line</h2>
+<p>The width must shrink with the distance too. For that, the program multiplies the number in the list by the scale. It does so by shifting and adding, and stops as soon as no more bits are left. Another multiplication on each line places the shadow, as the <a href="light.html">next page</a> shows.</p>
+<pre><code>C7FF  LD A,(HL)        <i>; width from the list</i>
+C800  AND $7F
+C802  CP (HL)          <i>; is the highest bit set?</i>
+C803  JR Z,$C80B
+C805  LD IX,$F830      <i>; yes: use the lamp pattern</i>
+C80B  LD A,D           <i>; step through the list:</i>
+C80C  ADD A,C          <i>; fraction</i>
+C80D  LD D,A
+C80F  LD A,L           <i>; position</i>
+C810  ADC A,B
+C811  LD L,A</code></pre>
+<p>A width needs only seven bits. The spare eighth bit means "this line is a row of lamps". Lamps ignore the sun. Once a second, the program switches the lamp pattern between solid and dotted, so all of them blink together. It changes four bytes for that.</p>
+<h2>What it costs</h2>
+<p>A zero in the list ends the shape, so low buildings finish early. For shapes at a distance of 259 units, a whole object took 74,000 cycles on average, about one TV frame. At 1,088 units it was 17,000. The 27 lists use one page of 256 bytes each, so finding a list takes no arithmetic: the number of the shape is the high half of its address.</p>
+<p>The price is variety. There are no walls with corners and no streets. <a href="../starstrike-2/index.html">Starstrike II</a> and <a href="../the-sentinel/index.html">The Sentinel</a> draw solid shapes with flat faces and have to do more for every corner. Here, a mast with six arms costs no more thinking than a ball.</p>
+<footer>Painter <code>$C7D6</code>, lists <code>$8000-$9AFF</code> (27 pages). The demo is a JavaScript copy of the painter with the original lists of some shapes. It gave the same 2,048 bytes as the game in 400 of 400 random cases. Costs: mean over all 27 shapes, without memory contention.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let n=0;
+function draw(){const t=+$('#t').value,d=+$('#d').value,sc=Math.floor(16320/d),base=96+Math.floor(64*32/d),P=prof(t),step=Math.floor(65535/sc),b=new Uint8Array(2048);
+ paint(b,t,64,base,sc,64,0);const N=Math.min(sc,Math.ceil(P.length*256/step)),k=Math.min(N,Math.floor(n)),top=base-k;
+ for(let i=0;i<Math.max(0,Math.min(128,top+1))*16;i++)b[i]=0;
+ c.fillStyle='#15171c';c.fillRect(0,0,760,430);text(c,'The list',20,26,COL.dim);
+ for(let i=0;i<P.length;i++){const w=(P[i]&127)*1.6;c.fillStyle=P[i]>127?COL.c:'#4b5060';c.fillRect(30,400-i*1.4,w,1.5);}
+ for(let i=0;i<k;i++){const p=i*step>>8;if(p<P.length){c.fillStyle=COL.y;c.fillRect(30,400-p*1.4,(P[p]&127)*1.6,sc>180?1:1.5);}}
+ c.strokeStyle='#888';c.beginPath();c.moveTo(30,38);c.lineTo(30,401);c.stroke();
+ const p=Math.min(P.length-1,Math.max(0,k-1)*step>>8);text(c,'entry '+p+': '+(P[p]&127),250,400-p*1.4+5,COL.y,'14px ui-monospace,monospace');
+ text(c,'The view',372,26,COL.dim);show(c,b,372,38,2.9);
+ $('#i').textContent=`Scale ${sc}: the program steps ${(step/256).toFixed(2)} entries per line. Line ${k} of ${N}. Yellow: entries in use. Blue: rows of lamps.`;}
+$('#t').onchange=$('#d').oninput=()=>{n=999;draw();};
+player($('#b'),dt=>{const sc=16320/$('#d').value;n+=dt*sc/2600;if(n>sc*1.35&&n<999)n=0;if(n>=999)n+=dt;if(n>5000)n=0;draw();});n=999;draw();
+</script></html>

@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, the author's own words, methods and limits.</p>
+<h2 id="sound">Ten bytes make a sound</h2>
+<p>A sound is a list of ten numbers: how often to repeat the whole thing, how often to repeat the inner part, four pauses, and four changes. The routine switches the loudspeaker four times, with the four pauses in between. After each round it adds the changes to the pauses. So a sound can rise, fall, or break up into noise. The player needs about 60 bytes, and all 26 sounds together 260 (<code>$C2F9</code>).</p>
+<p>The routine can also play just one more round of the current sound. The effects use it as their clock. When a wizard dies, his own picture flies away in eight directions, 29 steps far, in eight colours one after the other. After each step comes a round of sound, and this sets the speed. No other timing is needed (<code>$B3C9</code>).</p>
+<p><img src="img/boom.png" alt="A wizard in the upper right corner dies. Copies of his small picture form long yellow and white lines to the left, down and diagonally across the board" width="512"></p>
+<h2 id="names">The author's own words</h2>
+<p>Part of the assembler's list of names was left in the snapshot, in memory the game doesn't use. The assembler is the tool that turned Gollop's text into machine code. For each name it kept up to six letters, an address and two links to other names. I could read 161 of them, and every address fits the program: 95 are places in the code and 65 are tables, texts or variables. One is a system variable of the Spectrum.</p>
+<p>So we know what he called things. The routine that kills a wizard is <code>WIZKIL</code>. The dice are <code>RANDO</code>, the target of a creature is <code>AIM</code>, and the danger numbers are <code>THRTAB</code>, probably "threat table". Copies of the <a href="board.html">boards</a> have names with their distance inside: <code>FRA321</code>, <code>FLA481</code>, <code>HID641</code> and <code>BOD801</code>. I read them as frame, flags, hidden and body. These are exactly the numbers you have to add (list from <code>$A426</code>).</p>
+<h2>Spells that never came</h2>
+<p>The text table holds eight spell names that no spell uses, among them "Teleport", "Tempest" and "Magic Sleep". The word "asleep" is there too. If you set one unused bit on a creature, the game reports it as asleep. Nothing in the program does that.</p>
+<h2 id="turmoil">Turmoil comes only from a tree</h2>
+<p>"Turmoil" throws all creatures to random places. The routine that deals the spells keeps only six bits of its random number, so it reaches 63 at most. Turmoil has the numbers 64 and 65. I found it in none of 1,549 dealt spells. A wizard who waits in a magic wood gets a new spell from another routine, and there 64 is allowed. It gave me Turmoil two times in 56 (<code>$8D9F</code>, <code>$8FF5</code>).</p>
+<p>The computer's rule for using it is broken. It should probably add up the danger of several enemies. In fact it mixes in the numbers of their squares, and tries to store the sum in the ROM, where nothing can be stored. It worked anyway in 20 tests on crowded boards.</p>
+<h2>More small finds</h2>
+<ul>
+<li><b>Flying takes thought.</b> For a wizard on foot, the choice of a step takes about five TV pictures. If he can fly, all squares in reach are compared, and I measured up to four seconds. The list has room for 79 squares when it's read. In 5 of 517 cases there were more, and the safest ones were lost.</li>
+<li><b>Levels don't think better.</b> The level of the computer wizards adds strength, defence and spells. The rules of thought stay the same.</li>
+<li><b>Stuck in a fight.</b> If you stand next to an enemy, a throw against your "manoeuvre rating" decides if you can walk on.</li>
+<li><b>Time is limited.</b> A game ends after 15 turns plus two for each player. Between computer wizards, most of my games ended in a draw.</li>
+<li><b>Whose are these?</b> Hold a number key while you look at the board, and all things of that player light up.</li>
+<li><b>The ROM helps.</b> Chaos uses it to read the keyboard, to print the cursor and to light single dots. The interrupt needs the address of its routine from a table, and the game takes it from two bytes that happen to lie in the ROM (<code>$09FF</code>). The letters are the game's own, two cells high.</li>
+<li><b>A second copy.</b> 730 bytes of the program lie in memory twice. The second copy is never used.</li>
+<li><b>A key that doesn't exist.</b> The animation stops if the keyboard reports key 40. The highest key number is 39. Perhaps this was a pause button during development.</li></ul>
+<h2>The next game</h2>
+<p>One year later Julian Gollop's Rebelstar appeared. I compared the two memories. Only about 170 bytes are the same in both and look like the author's work: a small explosion drawn in several steps, a routine that clears the screen, and a few bytes that print a letter. The rest was written new.</p>
+<h2>How I worked</h2>
+<p>I read nearly all of the code. Then a script started games by typing names and choices, as a person does, with the computer as every wizard. The length of the key presses was the only difference between the games. I logged 204 games for the counts of dice, spells and fights, and more for single questions.</p>
+<p>For line of sight, casting chance and the decisions of the computer, I wrote the rules again in Python and compared each result with the game's. For blob, fire, Turmoil and timing, I put things on the board in memory and called the game's own routines.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The dice depend on a counter in the processor. My emulator counted it in a simplified way at first. The results then looked much worse for the game than they are. I corrected the counter (prefixes, waiting and interrupts count too) and measured everything again.</li>
+<li>Most runs ignore the slowdown of video memory. I repeated the test of the dice with an approximation of it, and the result was about the same.</li>
+<li>No human played. For the test with a human attacker, a script held the key for a random time.</li>
+<li>The test with the magic wood gave only 56 spells. It shows that Turmoil can come, not how often.</li>
+<li>I didn't test loading from tape, and I didn't look for other versions of the game.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. The title screen names Julian Gollop. Publisher, year and background: <a href="https://en.wikipedia.org/wiki/Chaos:_The_Battle_of_Wizards">Wikipedia</a>.</footer>
+</main>
+</html>

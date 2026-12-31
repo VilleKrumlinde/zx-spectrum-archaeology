@@ -1,5 +1,7 @@
-# The game itself is copyrighted: bring your own snapshot.
+# The games and the Spectrum ROM are copyrighted: bring your own.
 *.z80
+*.rom
+*.ROM
 *.zip
 *.tap
 *.tzx

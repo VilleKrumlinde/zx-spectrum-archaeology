@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Everybody paints everybody</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/city.js"></script>
+<main>
+<h1>Everybody paints everybody</h1>
+<p class="lead">Six droids, 36 drawings. It sounds foolish, and it is why nothing flickers.</p>
+<h2>A window for each droid</h2>
+<p>A droid that moves must be drawn in a new place, and its old picture must go. If you erase first and draw later, you see a blink. If two droids overlap, erasing one damages the other.</p>
+<p>Here each droid gets a window of 32 by 32 dots. KLP-2 gets a taller one. First the clean scenery is copied into it. Then the game goes through the list of all droids, from the back to the front, and draws every one of them into this window. Parts outside are cut off. When all windows are ready, they are copied to the screen, one after another.</p>
+<p>Now it doesn't matter which window comes last. Where two windows overlap, they show the same picture. The window is also bigger than the droid, so it covers the old place as well. No separate erasing is needed.</p>
+<div class="lab"><b>Windows on the move</b>
+<canvas id="c" width="640" height="360" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label><input type="checkbox" id="a" checked> Draw everybody into every window</label><label><input type="checkbox" id="w" checked> Show windows</label></div>
+<div class="row"><label>Droids <input type="range" id="n" min="1" max="6" value="4"></label></div>
+<p id="o"></p><p class="cap">The dome is the game's own picture. The letters are drawn by the page.</p></div>
+<p>I switched the trick off in the running game for a single turn, with five droids close together. 270 dots were wrong at once:</p>
+<div class="cols"><p><img src="img/windows-all.png" width="360" alt="Five droids standing close together, each one complete"><br><span class="cap">As the game does it</span></p><p><img src="img/windows-own.png" width="360" alt="The same place, but the droids are cut off by the square windows of their neighbours"><br><span class="cap">Each window shows only its own droid</span></p></div>
+<p><a href="../head-over-heels/window.html">Head over Heels</a> has a similar idea, but it rebuilds the scenery itself in the window. Quazatron can copy it from memory.</p>
+<h2 id="pace">Waiting on purpose</h2>
+<p>The more droids, the more work. That makes a game run fast in empty places and slow in a crowd. After drawing, the game counts who is on screen. For everyone fewer than six it waits a little.</p>
+<div class="scroll"><table><tr><th>In view, with you</th><th>Without waiting</th><th>As it is</th></tr>
+<tr><td>1</td><td>1.3 TV pictures</td><td>3.9</td></tr><tr><td>2</td><td>2.0</td><td>4.0</td></tr><tr><td>3</td><td>2.8</td><td>4.4</td></tr><tr><td>4</td><td>3.7</td><td>4.8</td></tr><tr><td>5</td><td>5.0</td><td>5.5</td></tr><tr><td>6</td><td>6.4</td><td>6.1</td></tr><tr><td>7</td><td>7.3</td><td>7.2</td></tr></table></div>
+<p class="cap">Average length of one turn of the game. For six and seven the two columns should be the same. They come from different runs, so they differ a little.</p>
+<p>Eight are never seen. If another droid would come into view while seven are there, the game removes it from the city. I put ten droids next to KLP-2, and the counter fell from 12 to 6 without a point. In normal play the droids are spread out, so this should be rare.</p>
+<h2 id="face">A face made of layers</h2>
+<p>KLP-2 has no fixed picture. He is a body, a mouth, eyes, pupils and a spinning hat, drawn over each other. When he stands still and looks at you, the mouth is chosen by his energy. There are four mouths. The hat turns faster with more energy, and drops down on his head when he rests.</p>
+<p>If you leave him alone, he looks around at random. After a bad fall he stares for a moment.</p>
+<div class="lab"><b>How do you feel?</b><canvas id="f" width="640" height="260" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><label>Energy <input type="range" id="e" min="0" max="63" value="63"></label></div><p class="cap">The body and the mouth are the game's own pictures. The speed of the hat is only shown roughly.</p></div>
+<p>The other droids are even cheaper. All 32 types share one body with a turning dome. Only the letter and the digit on the chest change, and those come from the game's normal alphabet.</p>
+<footer>Windows <code>$DC24</code> to <code>$DD79</code>, sorted list <code>$C265</code>, scenery copied by <code>$C20D</code>, windows shown by <code>$E656</code>. Waiting <code>$DD79</code>. Removal of an eighth droid <code>$D640</code>. Layers of KLP-2 from <code>$DCEF</code>, choice of mouth <code>$DBC2</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),f=$('#f').getContext('2d'),W=128,H=72,Z=5;
+const bg=pic(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)bg.d[y*W+x]=(x+y&1)&&((x+2*y>>4)+(x-2*y+160>>4)&1)?1:0;
+let scr=pic(W,H);scr.d.set(bg.d);const names=['A1','L4','R7','S3','X9','C5'];
+const D=names.map((n,i)=>({n,x:30+i*14,y:38+(i*17%24),a:i*1.7}));let dr=0;
+function step(){const n=+$('#n').value,L=D.slice(0,n);for(const d of L){d.a+=.05;d.x=64+Math.round(38*Math.sin(d.a*1.3+d.y));d.y=44+Math.round(17*Math.cos(d.a*.9));}
+ L.sort((a,b)=>a.y-b.y);dr=0;const wins=L.map(d=>{const w={x:d.x-16,y:d.y-27,p:pic(W,H)};w.p.d.set(bg.d);for(const e of L)if(e===d||$('#a').checked){dr++;paint(w.p,CITY.spr['d'+(names.indexOf(e.n)+(e.a*4|0)&3)],e.x,e.y,w.x,w.x+32,w.y,w.y+32);
+   const lt=(ch,ox)=>{for(let y=0;y<7;y++)for(let x=0;x<5;x++)if(FONT[ch][y]>>(4-x)&1){const X=e.x+ox+x,Y=e.y-15+y;if(X>=w.x&&X<w.x+32&&Y>=w.y&&Y<w.y+32&&X>=0&&X<W&&Y>=0&&Y<H)w.p.d[Y*W+X]=0;}};
+   for(let y=-16;y<-7;y++)for(let x=-8;x<8;x++){const X=e.x+x,Y=e.y+y;if(X>=w.x&&X<w.x+32&&Y>=w.y&&Y<w.y+32&&X>=0&&X<W&&Y>=0&&Y<H)w.p.d[Y*W+X]=1;}lt(e.n[0],-6);lt(e.n[1],1);}return w;});
+ for(const w of wins)for(let y=Math.max(0,w.y);y<Math.min(H,w.y+32);y++)for(let x=Math.max(0,w.x);x<Math.min(W,w.x+32);x++)scr.d[y*W+x]=w.p.d[y*W+x];
+ show(c,scr,0,0,Z);if($('#w').checked){c.lineWidth=2;c.strokeStyle='#e8590c';for(const w of wins)c.strokeRect(w.x*Z,w.y*Z,32*Z,32*Z);}
+ $('#o').textContent=`${n} droid${n>1?'s':''}, ${n} window${n>1?'s':''}, ${dr} drawings per turn.`;}
+// a small alphabet drawn for this page
+const FONT={A:[14,17,17,31,17,17,17],L:[16,16,16,16,16,16,31],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],X:[17,17,10,4,10,17,17],C:[14,17,16,16,16,17,14],1:[4,12,4,4,4,4,14],3:[30,1,1,14,1,1,30],4:[2,6,10,18,31,2,2],5:[31,16,30,1,1,17,14],7:[31,1,2,4,4,4,4],9:[14,17,17,15,1,1,14]};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<100)return;t=0;step();});for(const i of['a','w','n'])$('#'+i).oninput=()=>{if(i==='n'||i==='a')scr.d.set(bg.d);step();};step();
+let hat=0,u=0;function face(){const e=+$('#e').value,m=(7-(e>>3)&6)>>1,Q=pic(64,40);const x=32,y=34;paint(Q,CITY.spr.front,x,y);paint(Q,CITY.spr['mouth'+m],x,y);paint(Q,CITY.spr['hat'+(hat&3)],x,y+4);paint(Q,CITY.spr.eyes,x,y);
+ f.fillStyle='#15171c';f.fillRect(0,0,640,260);show(f,Q,60,0,6.5,['#e5e7eb','#111318','#000']);text(f,`Energy ${e} of 63`,490,90,COL.y);text(f,['smile','straight','wavy','frown'][m],490,120);text(f,'mouth '+(m+1)+' of 4',490,146,COL.dim);}
+player($('#q'),dt=>{u+=dt;if(u<420-5*$('#e').value)return;u=0;hat++;face();});$('#e').oninput=face;face();
+</script></html>

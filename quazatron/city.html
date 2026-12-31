@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A city with nowhere to hide</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/city.js"></script>
+<main>
+<h1>A city with nowhere to hide</h1>
+<p class="lead">The cheapest way to solve a problem is to build a world where it can't happen.</p>
+<h2>The problem</h2>
+<p>When you look at a landscape from above at an angle, near things cover far things. A droid behind a high wall should be partly hidden. <a href="../head-over-heels/sorting.html">Head over Heels</a> sorts its boxes for this. <a href="../fairlight-2/stencil.html">Fairlight II</a> cuts its hero out with a stencil.</p>
+<p>Quazatron does nothing of the kind. It draws the ground first, and later puts the droids on top. I found no code that asks whether a wall is in the way.</p>
+<h2>The answer is in the map</h2>
+<p>Every level is a hillside. The far corner is high, and the ground steps down towards you on both sides. A wall always faces you, and never turns its back. So there is no place behind a wall where a droid could stand.</p>
+<p>I compared each square with its two neighbours nearer to you, on all eight levels. Of 3,840 pairs, 3,839 are level or go down. The only exception is a square beside the foot of a ramp, one step high.</p>
+<div class="lab"><b>A level, drawn as the game draws it</b>
+<canvas id="c" width="512" height="440" style="width:100%"></canvas>
+<div class="row"><label>Level <select id="l"><option value="0">1</option><option value="3">4</option><option value="6">7</option></select></label><button id="p"></button><label>Columns drawn <input type="range" id="n" min="0" max="32" value="32"></label></div>
+<div class="row"><label><input type="checkbox" id="t"> Build a tower in front of the droid</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Real map and real pieces. The colours are mine. The droid is drawn after the ground, as in the game. With the tower the picture becomes impossible. The game's own painter can't go up at all, so I had to add that for the tower.</p></div>
+<h2 id="map">One byte for each square</h2>
+<p>A level has 16 by 16 squares, and each is one byte. The high half is the height, from 0 to 15. The low half is the kind of square:</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Meaning</th><th>In all eight levels</th></tr><tr><td>0</td><td>floor</td><td>1,547</td></tr><tr><td>1 and 2</td><td>ramps in two directions</td><td>318</td></tr><tr><td>3</td><td>lift</td><td>21</td></tr><tr><td>4</td><td>computer</td><td>26</td></tr><tr><td>5</td><td>dark floor, only for looks</td><td>114</td></tr><tr><td>6</td><td>energy point</td><td>22</td></tr></table></div>
+<p>Nothing says "wall". The game goes down the screen from the back to the front and remembers the last height. If the next square is lower, it adds a piece of wall for every step in between. At the front edge it adds walls down to the bottom, and a fringe.</p>
+<pre><code>AFAF = height of the last square     <i>; in this column</i>
+BF82  SUB C          <i>; how much lower is this one?</i>
+BF83  CALL BFFF      <i>; that many pieces of wall</i>
+...
+BFA0  CALL BE08      <i>; then the floor or ramp</i></code></pre>
+<p>There are only 46 pieces, 1,330 bytes together. Each one is 16 dots wide, half a diamond. Four styles of floor and wall take turns, so the levels look different. My own version of this rule gives the same picture as the game, dot for dot, in 106 views (five levels while driving around, three only at the start).</p>
+<h2>Sixteen dots at a time</h2>
+<p>The game keeps a copy of the scenery in memory, 256 by 152 dots. To draw it all takes about 1.27 million processor cycles, or 18 TV pictures. That is far too slow for scrolling.</p>
+<p>So the view stands still until you come close to its edge. Then the world stops. The copy is pushed sideways by 16 dots, and only the new strip is drawn. This happens seven times in a row, or eight times by 8 dots for up and down. In my runs the whole move took between 1.2 and 2.4 seconds. Droids don't move while the view does, so nobody can surprise you.</p>
+<h2>Colour from two numbers</h2>
+<p>A colour on the Spectrum belongs to a block of 8 by 8 dots. This game doesn't store the colours of the scenery. For each strip of 16 dots it remembers just two rows: where the city begins and where it ends. Between them goes the city's colour, and outside the sky's. That is 32 bytes for the whole view. Clear a level, and the same table paints everything dark.</p>
+<footer>Maps at <code>$61C5</code>, 256 bytes for each level. Column painter <code>$BE38</code>, walls <code>$BFFF</code>, piece painter <code>$B07D</code>, pieces at <code>$9670</code>. Scrolling <code>$E0F4</code>, scenery copy at <code>$8300</code>. Colour table <code>$B024</code>, painted by <code>$C05A</code>. Times without the slowdown of video memory.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let P,lv;
+function make(){lv=+$('#l').value;const m=Uint8Array.from(CITY.map[lv]);const [x,y]={0:[8,6],3:[4,11],6:[7,9]}[lv],h=m[y*16+x]>>4;
+ if($('#t').checked)for(const[a,b]of[[x-1,y+1],[x-1,y+2],[x-2,y+1],[x-2,y+2]])m[b*16+a]=Math.min(15,h+7)<<4;
+ P={m,h,x,y,full:drawCity(m,lv)};
+ if(P.count===undefined){P.count=[];for(let j=0;j<32;j++){const q=[];cityColumn(pic(512,CITY_H),m,lv,j,q);P.count.push(q.length);}}}
+function draw(){const n=+$('#n').value,Q=pic(512,CITY_H,2);for(let y=0;y<CITY_H;y++)for(let x=0;x<16*n;x++)Q.d[y*512+x]=P.full.d[y*512+x];
+ if(n===32){const px=P.x*16+8,py=P.y*16+8;for(let j=-16;j<-7;j++)for(let i=-8;i<8;i++)Q.d[((py-px)/2-P.h*8+CITY_OY+j)*512+px+py+i]=1;paint(Q,CITY.spr.d1,px+py,(py-px)/2-P.h*8+CITY_OY);}
+ show(c,Q,0,0,1);const tot=P.count.slice(0,n).reduce((a,b)=>a+b,0);
+ if(n>0&&n<32){c.fillStyle=COL.y;c.fillRect(16*n,0,1,CITY_H);}
+ $('#o').textContent=n<32?`${n} of 32 columns, ${tot} pieces so far.`:$('#t').checked?'Wrong! The droid stands behind the tower, but is painted over it.':`${tot} pieces from 256 bytes. The droid in the middle needs no test at all.`;}
+$('#l').onchange=()=>{make();draw();};$('#t').onchange=()=>{make();$('#n').value=32;pl.pause();draw();};$('#n').oninput=()=>{pl.pause();draw();};
+let t=0;const pl=player($('#p'),dt=>{t+=dt;if(t<120)return;t=0;$('#n').value=(+$('#n').value+1)%33;draw();},false);make();draw();
+</script></html>

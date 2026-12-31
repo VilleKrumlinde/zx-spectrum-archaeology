@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p>Smaller finds, how I worked, and what I don't know.</p>
+<h2 id="towns">Thirty-two towns</h2>
+<p>Each town has a list of up to 32 objects with three bytes each: kind, north-south, east-west. All 32 lists together hold 1,013 objects in 3,072 bytes. Places are whole steps of 256 units, from -16 to 16. When you jump to a town, the list is unpacked into records of 20 bytes, with room for speed, damage and distance.</p>
+<p>The towns are joined by jump pads. Another small table has four bytes for each town, one for each direction. There are 72 pads, and every one has a way back. Two of the links are bent: you leave one town at its west side and arrive at the south side of the other. The pads aren't in the object lists. They are added at the edges of the town when it's unpacked.</p>
+<p>To save a game, the program copies the kinds of all objects to spare memory, but not the places. Those are the same in every game. With the notepad and the rods, the block on tape has 2,702 bytes. With the places, it would have about 2,000 more. A sum over all bytes, checked after loading, tells if the tape was read well.</p>
+<h2 id="rooms">Seven rooms</h2>
+<p><img src="img/room.png" alt="A room with a counter, two stools and a screen on the wall, once as stored and once mirrored" width="520"></p>
+<p>The lists use two bytes for a command: two bits for what to do and seven bits each for left-right and up-down. A command moves the pen, draws a line, or fills. Patterns take one byte. The seven lists need between 95 and 226 bytes.</p>
+<p>The number of the town plus the kind of building, divided by seven, leaves a remainder that picks the list. In towns with odd numbers, all points are mirrored while the list is read. So the same place always looks the same, and nothing about it is stored.</p>
+<p>The fill is simple, and needs no memory for places it still has to visit. It starts at a point and goes up and down. In each line it runs left and right until it meets a line. It can't go around corners, so a room with much furniture has up to 21 fills. A room takes 79 to 123 TV frames, about two seconds. It is hidden until it's done, and then shown with an effect that opens from the middle.</p>
+<h2>More small finds</h2>
+<ul>
+<li><b>Doors made of noise.</b> When you come close to a building where you can dock, a door grows from the ground. It's filled with random dots. Since buildings are round, the door is always on your side.</li>
+<li><b>Explosions.</b> One table of random bytes gives all the pieces. They only move outwards from the centre by the age of the explosion. Small ones have 32 dots, large ones 128.</li>
+<li><b>Lasers that tremble.</b> Your two lasers aim at a random point near the middle, a new one for each picture.</li>
+<li><b>Things that can't be destroyed.</b> Damage counts up to 128. Things that start above that are simply never hit.</li>
+<li><b>Damage that picks a system.</b> When your shield is weak, a hit can break the compass, the scanner, the lasers or the infrared view, or destroy a kind of ammunition.</li>
+<li><b>Shooting stars.</b> Now and then a meteor crosses the sky for no reason.</li>
+<li><b>A piece of the source code.</b> About 270 bytes of the author's own program text were left in memory. It is a part of the meteor routine, 21 lines with its labels and one comment. The finished routine is elsewhere in the program.</li>
+<li><b>Use of the ROM.</b> The game calls the Spectrum's ROM for the keyboard, for sounds and for the tape. Everything else, also the text, is its own.</li>
+<li><b>A small bend in the range.</b> Things are left out when they are too far north, south, east or west. The limit is 2,047 units on one side, but 1,792 on the other, because the test looks only at the high byte. You won't notice it.</li>
+</ul>
+<h2>Where the time goes</h2>
+<div class="scroll"><table><tr><th>Part of a picture</th><th>Share</th></tr>
+<tr><td>Direction, distance, size and sorting</td><td>44%</td></tr><tr><td>Drawing the towers</td><td>12%</td></tr><tr><td>Copying the view to the screen</td><td>12%</td></tr><tr><td>Scanner</td><td>9%</td></tr><tr><td>Clearing the spare picture</td><td>4%</td></tr><tr><td>Gauges and compass</td><td>3%</td></tr><tr><td>Stars</td><td>3%</td></tr><tr><td>Moving everything</td><td>3%</td></tr><tr><td>The rest</td><td>10%</td></tr></table></div>
+<p>This is the average for 128 random places, four in each town, with a standing pilot. Part of the first line is multiplying and dividing that belongs to the towers and the scanner. Near a tower, the share for drawing is much larger.</p>
+<h2>How I worked</h2>
+<p>I ran the game in a small emulator with the real 48K ROM. The snapshot was stopped before the title. I started it with a key, left the demo, and gave the command to launch. Then I read the program, wrote my own versions of the main routines, and compared both on random input. For the timing test, I put the skimmer into random places by changing its position in memory. The pictures on these pages were set up the same way.</p>
+<p>The check for the field of view was done by the emulator and took no time in the game. A real one would cost a little. It skips just the objects that the game itself drops after the calculation.</p>
+<h2>Limits and open questions</h2>
+<ul>
+<li>I didn't finish the game. I read the reactor part, but tested only the rods.</li>
+<li>Timing is without memory contention, the small delays that the video chip causes. An approximation changed the average by less than 1%.</li>
+<li>Pete Cooke's 60% is a memory from an interview. I don't know which scene he had in mind. In crowded places the gain is larger than the average.</li>
+<li>Not all object kinds were studied. Some only stand still. One hops around, and mines wait for you.</li>
+<li>I tested the robots' course in single steps, but not their success against a real player.</li>
+</ul>
+<footer>Towns <code>$5E00-$69FF</code> (unpacking <code>$7C95</code>), pads <code>$6A20</code>, planet map <code>$B1BE</code>, saving <code>$75EF</code>, rooms <code>$6BA0-$7071</code>, reader <code>$DBFD</code>, fill <code>$DCAC</code>, door <code>$C90F</code>, explosion <code>$CCAD</code>, meteor <code>$CD81</code>, source text <code>$B4F0-$B601</code>, screen buffers <code>$E800</code> and <code>$F000</code>. The tools <code>tools/solids.py</code> and <code>tools/measure.py</code> repeat the main tests with your own snapshot and ROM. Sources: <a href="https://www.crashonline.org.uk/42/cooke.htm">Crash 42</a>, <a href="https://rk.nvg.ntnu.no/sinclair/industry/programmers/petecooke_zx1286.htm">ZX Computing 12/86</a>, <a href="https://en.wikipedia.org/wiki/Tau_Ceti_(video_game)">Wikipedia</a>.</footer>
+</main>
+</html>

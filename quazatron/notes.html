@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quazatron: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="button">One button, four meanings</h2>
+<p>The game counts the turns in which KLP-2 has no direction. Below eight, the fire button shoots. From eight on, it looks at the kind of square he stands on: lift, computer, or anything else, which starts grapple mode. I tried floor, lift and computer, each once moving and once standing, and all six did what the code says (<code>$E245</code>).</p>
+<h2 id="monitor">A workshop door left in the wall</h2>
+<p>The program still contains a small tool for its maker. It shows an address and the bytes behind it in the top line of the screen, and the cursor keys can change them while the game runs. It should open with the 1 key. But one instruction, "return if no key is pressed", was turned into "always return". I changed that one byte back and the tool still works (<code>$B2F4</code>).</p>
+<p><img src="img/monitor.png" width="512" alt="The game with a line of numbers across the top of the screen, showing an address and the bytes stored there"></p>
+<h2>Dice from the ROM</h2>
+<p>For each random number the game takes the next byte from the first kilobyte of the machine's own ROM. It mixes it with the refresh counter of the processor. The ROM is free, and nobody had to write a formula. All 256 values came up in my sample of 11,180 (<code>$B5A3</code>).</p>
+<h2>Eight cities, one map</h2>
+<p>After eight levels you move on to another city, and after eight cities the first one returns. The cities are named after home computers of the time, slightly twisted: "Commodo" or "Spectoron", for example. The maps are the same in all of them. What changes is the style and colour of each level, and who lives there. A level has twelve droids. Six are chosen by the depth of the level and six by the number of the city, both with a little chance (<code>$DF2B</code>).</p>
+<p>Off screen, a droid on another level needs just three bytes: type and two coordinates. That is 288 bytes for the whole population.</p>
+<h2>Mirrors made at the start</h2>
+<p>KLP-2 looks in eight directions, and the lower droids turn their domes. Some views are mirror images of others. The game doesn't store those. A mark in the list says "make me from my neighbour", and the first time the group is needed, 656 bytes of pictures are built in free memory. A second list remembers which groups are done (<code>$B4F1</code>). Head over Heels and Fairlight II flip pictures too, but in place and again and again.</p>
+<h2>One painter for everything</h2>
+<p>Ground, walls, droids, shots and lamps on the map all go through the same routine. A picture is a list of strips eight dots wide. Each strip has its own position and height, so empty corners cost nothing. The routine changes its own code to set the shift, and to add dark dots or cut out light ones (<code>$B07D</code>).</p>
+<h2>Sound in slices</h2>
+<p>During play, the interrupt makes the sounds. It takes about a tenth of each TV picture for the beeper, and only while a sound is active. Each sound is eight bytes: pitch, slide, length, how it repeats, and which sound comes next (<code>$BD2D</code>).</p>
+<p>The title tune has 656 notes of one byte each, and lasts about 86 seconds. Each note is played by two counters, one of them one step shorter than the other. The small difference makes the note shimmer (<code>$B6E9</code>).</p>
+<h2>Keep the pressure up</h2>
+<p>Every droid you beat raises a hidden value, which then falls slowly. While it is high, you get points all the time, up to 15 every 16 turns. A small lamp on the panel shows the level. So it pays to hurry (<code>$DBFC</code>).</p>
+<h2 id="bugs">Bugs and leftovers</h2>
+<ul><li>Droids can <a href="minds.html#shoot">only aim in one of two directions</a>.</li>
+<li>An eighth figure in view is <a href="bodies.html#pace">removed from the city</a>, and counts as cleared.</li>
+<li>At the upper and lower edge of a map, a droid that looks one square ahead reads the map of the next level, or whatever lies there. I saw no harm come from it.</li>
+</ul>
+<h2>How I worked</h2>
+<p>I read nearly all of the program, which is about 14 KB of code. Then I wrote my own copies of the main rules and let them run beside the game: scenery, droids, shooting, driving, duel and part sums. Random keys steered KLP-2. For many tests I set his place or his parts in memory first, and in long runs I filled up his energy so that he survived.</p>
+<h2>Limits</h2>
+<ul><li>I didn't finish a city. Levels were chosen by changing the starting level in memory.</li>
+<li>Most times are measured without the slowdown of video memory. With an approximation of it, turns with four or five figures in view took about the same time, within a tenth.</li>
+<li>The speed of the scroll was measured only six times.</li>
+<li>I read the droid library, the lift map and the entry of initials only quickly.</li>
+<li>I don't know which version of the tape this snapshot comes from, and I didn't compare the game with Paradroid's code.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Sources: <a href="https://en.wikipedia.org/wiki/Quazatron">Wikipedia</a>, <a href="https://www.zx-spectrum.cz/data/info/Quazatron.txt">instructions</a>.</footer>
+</main>
+</html>

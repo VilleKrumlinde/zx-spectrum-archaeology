@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: illusions and balance</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Illusions, law and chaos</h1>
+<p class="lead">You see the odds before you cast. Or you cheat, and hope that nobody checks.</p>
+<h2>An illusion is one bit</h2>
+<p>A golden dragon is the strongest creature, and its spell works one time in ten. But the game asks: "Illusion?" If you say yes, the spell always works. The dragon walks, breathes fire and kills like a real one. It has only one weakness. Any other wizard can use a turn to disbelieve it, and then it's gone. If the dragon was real, that turn is wasted.</p>
+<p>In memory, the two dragons differ by a single bit in the byte that also says who owns them. Very few places look at this bit: the spell "disbelieve", the spell "subversion", which can't win over an illusion, and the end of a fight, because an illusion leaves no body.</p>
+<p>A second bit means "somebody has checked this one". The computer wizards use it. They never doubt the same creature twice.</p>
+<h2>Does the computer cheat?</h2>
+<p>It knows the bit, so it could look. I found no such place in its code. I also counted what it does:</p>
+<ul><li>It made an illusion in 1,590 of 7,741 creature spells, that is 21%. The rule is a throw of the dice, two numbers out of ten. It doesn't matter if the spell is hard or easy. So it sometimes bluffs with a giant rat.</li><li>It cast "disbelieve" 1,943 times and hit an illusion in 28%. It simply chooses the enemy that worries it most.</li></ul>
+<h2 id="balance">The world leans</h2>
+<p>Many spells belong to law or to chaos. Each one that works moves the balance of the whole world by one or two points, for all players. An illusion counts too. For every four points, spells of the same side become 10% easier. Spells of the other side don't become harder.</p>
+<div class="lab"><div class="row"><label>Spell <select id="s"></select></label></div>
+<div class="row"><label style="flex:1">Chaos <input type="range" id="w" min="-40" max="40" value="0"> Law</label></div>
+<div class="row"><label style="flex:1">Talent of the wizard <input type="range" id="a" min="0" max="2" value="0"></label></div>
+<canvas id="c" width="720" height="230" style="width:100%"></canvas>
+<p id="say" class="big" role="status"></p><button id="go">Cast it 100 times</button><p id="r" class="cap" role="status">Values and rule are the game's. The dice in this demo are fair.</p></div>
+<p>If all players work together on one side, dragons become normal. In my games the balance went up to 34 points, enough to turn 10% into 90%.</p>
+<h2>Do the numbers on screen tell the truth?</h2>
+<p>The game shows its chances to human players. I compared them with 9,538 spells of computer wizards. My copy of the rule gave the same chance as the game in all 2,144 cases I checked. The results are close to the promise too, though the dice <a href="dice.html">have a problem</a>.</p>
+<div class="scroll"><table><tr><th>Chance</th><td>10%</td><td>20%</td><td>30%</td><td>40%</td><td>50%</td><td>60%</td><td>70%</td><td>80%</td><td>90%</td><td>100%</td></tr>
+<tr><th>Worked</th><td>6%</td><td>22%</td><td>36%</td><td>34%</td><td>42%</td><td>65%</td><td>72%</td><td>78%</td><td>88%</td><td>100%</td></tr>
+<tr><th>Spells</th><td>246</td><td>249</td><td>153</td><td>572</td><td>1138</td><td>1362</td><td>1687</td><td>1449</td><td>1297</td><td>1385</td></tr></table></div>
+<footer>Chance at <code>$92F9</code>, throw at <code>$9760</code>, balance at <code>$C3A4</code>, the computer's bluff at <code>$99D1</code>, disbelieve at <code>$99F1</code>. Bit 4 of the owner byte marks an illusion and bit 5 a tested creature. Counts are from 204 games between computer wizards.</footer>
+</main>
+<script>
+const SP=[['Golden dragon',0,2],['Vampire',1,-2],['Giant',3,1],['Pegasus',5,2],['Elf',6,2],['Gorilla',6,0],['Goblin',8,-1]],sd=l=>l>0?'law '+l:l<0?'chaos '+-l:'neutral';
+$('#s').innerHTML=SP.map((x,i)=>`<option value="${i}">${x[0]} (${sd(x[2])})</option>`).join('');const c=$('#c').getContext('2d');let marks=null;
+const ch=()=>{const [n,b,l]=SP[+$('#s').value],w=+$('#w').value;return Math.min(9,b+ +$('#a').value+(w&&l&&(w>0)==(l>0)?Math.abs(w)>>2:0))+1;};
+function draw(){const w=+$('#w').value,k=ch();c.fillStyle='#15171c';c.fillRect(0,0,720,230);const x=360+w*8;c.strokeStyle='#555';c.lineWidth=2;c.beginPath();c.moveTo(40,40);c.lineTo(680,40);c.stroke();text(c,'chaos',40,24,'#c79bf2');text(c,'law',680,24,COL.c,undefined,'right');
+ for(let i=-10;i<=10;i++){c.fillStyle='#555';c.fillRect(359+i*32,34,2,12);}c.fillStyle=w<0?'#c79bf2':w>0?COL.c:'#eee';c.beginPath();c.arc(x,40,11,0,7);c.fill();
+ for(let i=0;i<100;i++){const X=50+(i%25)*25,Y=75+(i/25|0)*36,m=marks&&marks[i];c.fillStyle=m===undefined||m===null?'#333845':m?COL.g:COL.r;c.fillRect(X,Y,19,28);}
+ $('#say').textContent=`Chance ${k*10}%.${w?` The world leans ${Math.abs(w)} to ${w>0?'law':'chaos'}.`:''}`;}
+for(const i of['s','w','a'])$('#'+i).oninput=()=>{marks=null;$('#r').textContent='Values and rule are the game\'s. The dice in this demo are fair.';draw();};
+$('#go').onclick=()=>{const k=ch();marks=Array.from({length:100},()=>Math.random()*10<k);$('#r').textContent=`${marks.filter(Boolean).length} of 100 worked. As an illusion it would have been 100.`;draw();};draw();
+</script></html>

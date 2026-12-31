@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Two jobs at once</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Two jobs at once</h1>
+<p>The Spectrum runs one program at a time. Still, in Tau Ceti messages type themselves letter by letter while you fly, the clock ticks, and the view keeps moving. None of them waits for the others.</p>
+<div class="lab">
+<canvas id="c" width="760" height="330" style="width:100%" role="img" aria-label="Time line: the main program draws pictures of different length, the interrupt types letters"></canvas>
+<div class="row"><button id="b"></button><label>Letters are typed by <select id="w"><option value="i">the interrupt</option><option value="m">the main program, one for each picture</option></select></label></div>
+<p class="cap" id="i"></p>
+</div>
+<h2>Leave a note, carry on</h2>
+<p>The Spectrum's hardware interrupts the program 50 times a second. The game uses that for small jobs. It scans the keys, and it types.</p>
+<p>When something happens, the game only writes the address of the message into a ring of 16 places. That takes a moment, and then it goes on drawing. At every second interrupt, a small routine takes one letter from the current message, puts it on the screen and moves the note one step ahead. At the end of the text it goes to the next note.</p>
+<p>So a message runs at 25 letters a second, whatever else happens. I measured the gaps during a message, and they were two TV frames each, apart from one place at the end of a line. The view needs between 2.6 and 12 TV frames for one picture. If the main program did the typing, the text would stutter.</p>
+<p>The clock lives in the same routine. It counts 50 interrupts for a second. At the same moment it switches the pattern of the lamps on the towers.</p>
+<h2>Letters without shifting</h2>
+<p>The text window has narrow letters, four pixels wide. Two of them share a byte on the screen. Normally, you'd have to shift the letter to the right for every second place.</p>
+<p>The game stores each letter twice in the same byte, side by side. To print, it cuts out the half it needs. No shifting, and no extra memory, because the other half of the byte would have been empty.</p>
+<div class="lab">
+<canvas id="f" width="760" height="230" style="width:100%" role="img" aria-label="A letter is stored twice in each byte. A mask keeps one half"></canvas>
+<div class="row"><label>Place <select id="p"><option value="0">left half</option><option value="1">right half</option></select></label></div>
+</div>
+<pre><code>E04E  LD C,$F0         <i>; keep the left half</i>
+E050  LD A,(COLUMN)
+E053  SRL A            <i>; odd column?</i>
+E055  JR NC,$E059
+E057  LD C,$0F         <i>; then keep the right half</i></code></pre>
+<h2>A view inside the terminal</h2>
+<p>You can read the status page in the middle of a flight. The world goes on, so the game shows a tiny window with the view in the corner of the page.</p>
+<p><img src="img/mini.png" alt="Status page with a small picture of the masts in the top right corner" width="288"></p>
+<p>It is not drawn again at a smaller size. The program takes the finished picture, reads every fourth line, and turns each group of four pixels into one. If any of the four is set, the small pixel is set. That way thin things like masts and the horizon don't vanish, but grey areas become solid. It reads only a quarter of the picture.</p>
+<h2>Only draw what changed?</h2>
+<p>Not here. The scanner, the compass and all gauges are drawn afresh for each picture. Pete Cooke says in the <a href="https://www.crashonline.org.uk/42/cooke.htm">interview</a> that a view of the full screen, or half of it, was too slow to play. So he gave it about a third. The rest holds instruments, which are cheaper to update than a larger view.</p>
+<footer>Interrupt <code>$DF24</code>, ring of notes <code>$DF74</code>, letters <code>$E023-$E070</code>, small view <code>$DAE1</code>. The times in the first demo are simulated. The letter in the second demo is my own drawing.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),T='SHIP TO BASE: THIS TEXT TYPES ITSELF ';let t=0,pic=0,next=5,start=0,n=0,H=[],ty=[],acc=0;
+const dur=()=>3+Math.round(Math.abs(Math.sin(pic*1.7))*7+(pic%7===3?3:0));
+function tick(){t++;const im=$('#w').value==='i';if(im&&t%2===0){n++;ty.push(t);}
+ if(t>=next){H.push([start,t]);pic++;start=t;next=t+dur();if(!im){n++;ty.push(t);}if(H.length>60)H.shift();}if(ty.length>120)ty.shift();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);const X=f=>740-(t-f)*9;
+ text(c,'Main program: one box for each picture',20,28,COL.dim);[...H,[start,t]].forEach(([a,b],i)=>{if(X(b)<0)return;const x=Math.max(0,X(a));c.fillStyle=(pic-(H.length-i))&1?'#6a5a20':'#8a7630';c.fillRect(x,40,Math.max(1,X(b)-x-1),44);if(b-a>1&&b<t)text(c,String(b-a),(x+X(b))/2,67,'#eee','13px system-ui,sans-serif','center');});
+ text(c,'Interrupts, 50 a second',20,118,COL.dim);for(let f=Math.max(0,t-82);f<=t;f++){c.fillStyle='#667';c.fillRect(X(f)-1,130,2,10);}
+ text(c,'Letters typed',20,172,COL.dim);for(const f of ty){if(X(f)<0)continue;c.fillStyle=COL.c;c.fillRect(X(f)-3,182,6,18);}
+ c.fillStyle='#0000c8';c.fillRect(20,226,720,80);const k=n%(T.length*3),rows=[T.slice(0,Math.min(k,T.length)),T.slice(0,Math.max(0,Math.min(k-T.length,T.length))),T.slice(0,Math.max(0,k-2*T.length))];
+ const at=Math.min(2,Math.floor(k/T.length));rows.forEach((r,i)=>text(c,r+(i===at?'\u2588':''),34,250+i*23,'#fff','16px ui-monospace,monospace'));
+ $('#i').textContent=$('#w').value==='i'?'25 letters a second, evenly spaced. The boxes show TV frames for each picture.':'Now a letter comes only when a picture is ready. It is slow and uneven.';}
+$('#w').onchange=draw;for(let i=0;i<90;i++)tick();player($('#b'),dt=>{acc+=dt;while(acc>60){acc-=60;tick();}draw();});draw();
+const g=$('#f').getContext('2d'),G=[0,2,5,5,7,5,5,0];
+function font(){const r=+$('#p').value,m=r?15:240,s=22;g.fillStyle='#15171c';g.fillRect(0,0,760,230);const cell=(x,f,ttl)=>{text(g,ttl,x,24,COL.dim);for(let y=0;y<8;y++)for(let i=0;i<8;i++){g.fillStyle=f(y,i);g.fillRect(x+i*s,36+y*s,s-1,s-1);}};
+ const B=G.map(v=>v|v<<4),on=(v,i)=>v>>(7-i)&1;cell(30,(y,i)=>on(B[y],i)?COL.y:'#2a2d36','In memory: twice');cell(290,(y,i)=>on(m,i)?COL.c:'#2a2d36','Mask');cell(550,(y,i)=>on(B[y]&m,i)?'#fff':on(m,i)?'#0000c8':'#2a2d36','On the screen');text(g,'and',236,130,'#eee');text(g,'=',506,130,'#eee','22px system-ui,sans-serif');}
+$('#p').onchange=font;font();
+</script></html>

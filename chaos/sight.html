@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: line of sight</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>It looks at the picture to see</h1>
+<p class="lead">The screen is not only for you. The game reads it too.</p>
+<p>Magic bolts, dragon fire and nearly all spells need a free line to their target. Many games keep a map of what blocks the view. Chaos already has such a map: the picture on the screen. So it does this:</p>
+<ol><li>Wipe everything that shouldn't block: the two ends of the line, dead bodies, and three things you can see through (fire, ghost and wraith).</li><li>Walk from the middle of one square to the middle of the other, dot by dot.</li><li>If any dot on the way is lit, there is no line of sight.</li><li>Draw everything again.</li></ol>
+<p>You choose the target by clicking on the board, or with the two sliders.</p>
+<div class="lab"><canvas id="c" width="720" height="480" style="width:100%"></canvas>
+<div class="row"><label>Column <input type="range" id="tx" min="0" max="14" value="13"></label><label>Row <input type="range" id="ty" min="0" max="9" value="7"></label></div>
+<div class="row"><label>In the middle stands <select id="k"><option value="bat">a bat</option><option value="eagle">an eagle</option><option value="cobra">a king cobra</option><option value="vampire">a vampire</option><option value="giant">a giant</option><option value="dragon">a golden dragon</option><option value="wall">a wall</option><option value="citadel">a dark citadel</option><option value="ghost">a ghost</option></select></label><button id="p"></button><button id="st">Next picture</button></div>
+<label><input type="checkbox" id="w"> Show the board as the game prepares it</label>
+<p id="say" class="big" role="status"></p><p class="cap">Pictures and rule are the game's. The red dot is the first lit dot on the line. A yellow wizard looks at the green one.</p></div>
+<h2>Small things hide less</h2>
+<p>This gives a natural rule for free. A thin creature is hard to hide behind. I placed each creature alone in the middle of the board, and tested every line that crosses its square, with all four of its pictures.</p>
+<div class="scroll"><table><tr><th>In the way</th><th>Lines blocked</th><th>Lines that depend on the moment</th></tr>
+<tr><td>Bat</td><td>26%</td><td>15%</td></tr><tr><td>King cobra</td><td>38%</td><td>5%</td></tr><tr><td>Eagle</td><td>40%</td><td>26%</td></tr><tr><td>Vampire</td><td>45%</td><td>2%</td></tr><tr><td>Goblin</td><td>60%</td><td>7%</td></tr><tr><td>Giant</td><td>77%</td><td>7%</td></tr><tr><td>Golden dragon</td><td>79%</td><td>7%</td></tr><tr><td>Wall</td><td>88%</td><td>0%</td></tr><tr><td>Dark citadel</td><td>94%</td><td>0%</td></tr></table></div>
+<p>The right column shows the price. If an eagle flaps its wings, the same line can be free now and blocked a moment later. On real boards with something in the way, this was true for about one line in twenty. And a wall has thin dark joints between its stones. A few lines slip through.</p>
+<h2>A line borrowed from BASIC</h2>
+<p>The Spectrum's ROM, its built-in program, contains a routine for the BASIC command DRAW. Chaos has its own copy of the inner part. Two pieces, 35 and 9 bytes long, are identical. In the original, the routine lights dots. Here each dot first goes to a small choice:</p>
+<pre><code>LD   A,(mode)      <i>; 0 = only look</i>
+OR   A
+JR   Z,look        <i>; is this dot lit? then remember "blocked"</i>
+CALL fire          <i>; 1 to 6 = draw a beam of this kind</i></code></pre>
+<p>So the same loop sees the target and then shoots at it. A beam is a tail of up to 51 points that follows its own head. New dots are switched on at the front, and old ones are switched off at the end.</p>
+<footer>Test at <code>$98DB</code> and <code>$B98B</code>, wiping at <code>$BA77</code>, line at <code>$B626</code>, looking at <code>$B755</code>, beams at <code>$B7D3</code>. My copy of the rule read the emulated screen and predicted 3,290 of 3,291 answers of the game. The table and the "one in twenty" come from that copy: 7,543 random lines with something in between, on 624 boards from real games.</footer>
+</main>
+<script>
+const S=3,cv=$('#c'),c=cv.getContext('2d'),me=2*16+1;let obj=new Array(160).fill(''),t=0,target=7*16+13;
+const FIX={[1*16+4]:'goblin',[7*16+4]:'unicorn',[8*16+9]:'fire',[2*16+10]:'zombie',[5*16+2]:'cobra',[4*16+11]:'ghost'};
+const NOP={fire:1,ghost:1};
+function pts(a,b){let x=(a&15)*16+7+1,y=(a>>4)*16+7;const X=(b&15)*16+8,Y=(b>>4)*16+7,dx=Math.abs(X-x),dy=Math.abs(Y-y),sx=X>=x?1:-1,sy=Y>=y?1:-1,H=Math.max(dx,dy),L=Math.min(dx,dy),o=[];let e=H>>1;
+ for(let i=0;i<H;i++){e+=L;if(e>=H){e-=H;x+=sx;y+=sy;}else if(dx>=dy)x+=sx;else y+=sy;o.push([x,y]);}return o;}
+const fr=k=>Math.floor(t/CR[k].sp)&3;
+function draw(){obj.fill('');for(const i in FIX)obj[i]=FIX[i];obj[4*16+7]=$('#k').value;obj[me]='wizard';if(target==me)target=me+1;
+ $('#tx').value=target&15;$('#ty').value=target>>4;const under=obj[target];
+ boardBg(c,48);const prep=$('#w').checked;
+ for(let i=0;i<160;i++){const k=obj[i];if(!k||i==me||i==target)continue;if(prep&&NOP[k])continue;sprite(c,k,fr(k),(i&15)*48,(i>>4)*48,S);}
+ if(!prep){sprite(c,under||'enemy',under?fr(under):0,(target&15)*48,(target>>4)*48,S);}
+ if(!prep){const d=CR.wizard.px[0];c.fillStyle='#ffff00';for(let y=0;y<16;y++)for(let x=0;x<16;x++)if(dotOf(d,x,y))c.fillRect((me&15)*48+x*3,(me>>4)*48+y*3,3,3);}
+ let hit=null;const P=pts(me,target);for(const [x,y] of P){const i=(y>>4)*16+(x>>4),k=obj[i];if(i==me||i==target||!k||NOP[k])continue;const o=CR[k];if(dotOf(o.px[o.i[fr(k)]],x&15,y&15)){hit=[x,y,k];break;}}
+ for(const [x,y] of P){const past=hit&&(P.findIndex(q=>q[0]==hit[0]&&q[1]==hit[1])<P.findIndex(q=>q[0]==x&&q[1]==y));c.fillStyle=past?'#555':'#22b8cf';c.fillRect(x*3,y*3,3,3);}
+ if(hit){c.fillStyle='#ff6b6b';c.beginPath();c.arc(hit[0]*3+1,hit[1]*3+1,7,0,7);c.fill();}
+ c.strokeStyle='#ffd43b';c.lineWidth=2;c.strokeRect((target&15)*48+1,(target>>4)*48+1,46,46);
+ const s=hit?`Blocked by the ${{dragon:'golden dragon',cobra:'king cobra',citadel:'dark citadel'}[hit[2]]||hit[2]}.`:'Free line of sight.';if($('#say').textContent!=s)$('#say').textContent=s;}
+cv.onclick=e=>{const i=cellAt(cv,e,48);if(i>=0&&i!=me){target=i;draw();}};
+$('#tx').oninput=$('#ty').oninput=()=>{target=+$('#ty').value*16+ +$('#tx').value;draw();};$('#k').onchange=$('#w').onchange=draw;
+const pl=player($('#p'),dt=>{t+=dt/20;draw();});$('#st').onclick=()=>{pl.pause();t+=6;draw();};target=5*16+13;draw();
+</script></html>

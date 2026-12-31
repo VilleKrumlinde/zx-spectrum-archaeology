@@ -1,0 +1,1 @@
+siteNav([['index.html','Chaos'],['sight.html','Line of sight'],['mind.html','Computer wizards'],['board.html','Six boards'],['magic.html','Illusions'],['spread.html','Blob and fire'],['dice.html','Loaded dice'],['notes.html','Field notes']]);

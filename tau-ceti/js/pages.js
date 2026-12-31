@@ -1,0 +1,1 @@
+siteNav([['index.html','Tau Ceti'],['solid.html','Turned solids'],['light.html','Light'],['view.html','What you see'],['robots.html','Robots'],['text.html','Two jobs at once'],['rods.html','Rods'],['notes.html','Field notes']]);

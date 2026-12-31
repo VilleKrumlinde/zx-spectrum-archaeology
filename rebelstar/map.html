@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: one byte per square</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script>
+<main>
+<h1>One number for each square</h1>
+<p class="lead">Walls, beds, guns, people and droids all live in the same 4,000 bytes.</p>
+<p>The map has 50 rows with 80 squares. Each square is one byte, and the size of the number tells what it is:</p>
+<div class="scroll"><table><tr><th>Number</th><th>Meaning</th><th>Record behind it</th></tr>
+<tr><td>0 to 145</td><td>floor, walls, doors, furniture</td><td>10 bytes for each kind</td></tr><tr><td>146 to 199</td><td>a thing on the ground, or a wreck</td><td>16 bytes for each kind</td></tr><tr><td>200 to 254</td><td>a person or a droid</td><td>40 bytes for each one</td></tr></table></div>
+<p>All of them have a picture and a name in the same two tables. So the routine that draws the map has no idea what it draws. It just copies the picture for the number. The panel shows "sliding door" and the name of a soldier with the same few lines of code.</p>
+<div class="lab"><canvas id="c" width="576" height="512" style="width:100%"></canvas><p id="say" class="big" role="status">Tap a square.</p>
+<div class="scroll"><table><tr><th>Person</th><th>Walking droid</th><th>Patrol droid</th><th>Breaks at</th><th>Cover</th><th>Droids look past it</th></tr><tr id="row"></tr></table></div>
+<p class="cap">Part of the crew's rooms, with the game's numbers. The first three columns are the price for a straight step. A diagonal step costs one point more.</p></div>
+<h2>Under your feet</h2>
+<p>If a person replaces the floor in the map, what happens to the floor? It moves into the person's record. When he walks on, the old number goes back to the map.</p>
+<p>This also works for two people. You may walk through a friend in a corridor. For a moment, the number under your feet is not a floor but your friend. The game only checks that you don't stop there. If you press K, it puts you back where you came from and returns the points. I tried this with two Raiders: cancel gave back both points. Two big droids are too wide to pass each other, because the game adds up their sizes.</p>
+<h2 id="prices">One price list for the world</h2>
+<p>The ten bytes for a kind of square say almost everything about it. There are three prices, for people, for walking droids and for patrol droids. A price of 255 means "never". That one number makes a bed into an obstacle for a big droid, while your soldier jumps over it. The small patrol droid crosses all furniture for two points.</p>
+<p>A sliding door is only a square that costs four and blocks the view. It never opens. When someone stands in it, his picture replaces the door, and that looks right. A security door has two extra bytes, the key that fits and the number of the open door. The routine for this still works through the table, but in this version nobody carries such a key, and none lies on the ground. The other way is a strong gun.</p>
+<h2>What you hold is what they see</h2>
+<p>Each kind of unit has a list of pictures, one for each thing it can hold. Pick up a rifle, and the picture on the map becomes a man with a rifle. No extra drawing is needed, only another address. All the pictures together, for the map, the people and the aiming view, are 200 blocks of 32 bytes.</p>
+<footer>Map at <code>$C350</code>, kinds of squares at <code>$F3E8</code>, things at <code>$F1FE</code>, people at <code>$B608</code>, names at <code>$AF4C</code>, step prices at <code>$789C</code>, pictures by held thing at <code>$B04C</code>.</footer>
+</main>
+<script>
+const T={};for(const t of TILES)T[t[0]]={n:t[1],at:t[2],p:unb64(t[3]),r:t[5]};
+const map=unb64(REG.d),cv=$('#c'),c=cv.getContext('2d');let sel=[3,1];
+const price=v=>v===255?'never':v;
+function draw(){c.fillStyle='#000';c.fillRect(0,0,576,512);for(let r=0;r<REG.h;r++)for(let k=0;k<REG.w;k++){const t=T[map[r*REG.w+k]];tile(c,t.p,k*32,r*32,2,t.at);}
+ c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(sel[1]*32+1,sel[0]*32+1,30,30);const n=map[sel[0]*REG.w+sel[1]],t=T[n];$('#say').textContent=`Number ${n}: ${t.n.toLowerCase()}`;
+ $('#row').innerHTML=[price(t.r[0]),price(t.r[1]),price(t.r[2]),t.r[4]===255?'never':t.r[4]||'-',t.r[7],t.r[6]?'yes':'no'].map(x=>`<td>${x}</td>`).join('');}
+cv.onclick=e=>{const[x,y]=where(cv,e);sel=[Math.min(REG.h-1,y>>5),Math.min(REG.w-1,x>>5)];draw();};draw();
+</script></html>

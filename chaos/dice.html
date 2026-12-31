@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chaos: loaded dice</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Dice made of leftovers</h1>
+<p class="lead">A computer has no dice. This one collects numbers that happen to lie around.</p>
+<p>When the game needs a number from 0 to 9, it adds three things:</p>
+<ul><li>a counter inside the processor, which goes up by one for each instruction fetched, and starts again after 127</li><li>one byte from a stretch of 128 bytes in the board's memory, chosen by the same counter. Most of these bytes are the little clocks of the animation</li><li>a number that depends on how long the last player held down a key</li></ul>
+<p>It keeps the last four bits. If the result is 10 or more, it tries again. There is no formula and hardly any code, and a single throw is good enough. In 15,908 attacks, each number came up between 9% and 14% of the time.</p>
+<h2>Two throws are not independent</h2>
+<p>In a fight, the attacker adds a throw to his strength, and the defender adds a throw to his defence. The higher sum wins, and the defender wins a tie. The two throws follow each other quickly. Between them, the processor always runs nearly the same instructions, so its counter moves on by the same amount. Most animation clocks nearby are 0 or 1. So the second number has a lot to do with the first.</p>
+<p>Here are all 15,908 pairs from fights between computer players. With fair dice, every square would have about the same colour.</p>
+<div class="lab"><div class="cols"><canvas id="c" width="420" height="420" style="width:100%"></canvas><canvas id="b" width="420" height="420" style="width:100%"></canvas></div>
+<div class="row"><label style="flex:1">Attacker's strength minus defender's defence <input type="range" id="m" min="-5" max="5" value="0"></label></div>
+<div class="row"><label><input type="checkbox" id="f"> Show fair dice on the left</label></div>
+<p id="say" class="big" role="status"></p><p class="cap">Left: how often each pair was thrown. Squares above and left of the yellow steps are wins for the attacker. Right: chance that the attacker wins.</p></div>
+<p>In 53% of all fights the defender's throw is exactly one lower than the attacker's. Fair would be 9%. So the attacker wins two of three fights between equals. But if he is only one point weaker, he wins one of eight, where fair dice would give more than one of three. The throws nearly cancel out. The fight is decided by who is stronger, with a present of one point for the attacker.</p>
+<h2>Only when the computer attacks</h2>
+<p>If a human attacks, the game waits between the two throws until the player has let go of the key. It counts how long that takes and uses this as its new third number. That repairs the dice. I let the program believe that a human gave the order, and held the key for a random time. Now the attacker threw higher in 45% of 1,210 fights, just as it should be.</p>
+<p>So it seems the computer has a small advantage when it attacks you, and I guess nobody planned it.</p>
+<h2>Sixteen steps in a circle</h2>
+<p>There is another weak point. When a number is too high, the program goes back and tries again. This loop fetches exactly 16 instructions. But only the last four bits count, and adding 16 doesn't change them. So the second try starts from the same number, and only the byte from the board can make a difference. If the board had only zeros there, the loop could run until the next interrupt.</p>
+<footer>Dice at <code>$BE94</code>, the bytes start at <code>$E0B5</code>, the throws of a fight at <code>$B284</code> and <code>$B29C</code>, waiting for the key at <code>$BBCC</code>. The processor's counter is the R register, used by the hardware to refresh memory. The emulator had to be corrected for this test, see the <a href="notes.html#limits">field notes</a>. With an approximation of slow video memory, the attacker's throw was higher in 68% of 994 fights. A second, similar routine at <code>$904B</code> gives the wizards their talents.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),b=$('#b').getContext('2d'),N=PAIRS.flat().reduce((x,y)=>x+y,0);
+const win=(m,fair)=>{let s=0;for(let a=0;a<10;a++)for(let d=0;d<10;d++)if(a+m>d)s+=fair?.01:PAIRS[a][d]/N;return s*100;};
+function draw(){const m=+$('#m').value,fair=$('#f').checked;c.fillStyle='#15171c';c.fillRect(0,0,420,420);
+ for(let a=0;a<10;a++)for(let d=0;d<10;d++){const v=fair?N/100:PAIRS[a][d],k=Math.min(1,v/950);c.fillStyle=`rgb(${27+k*7|0},${29+k*155|0},${36+k*171|0})`;c.fillRect(52+d*36,16+(9-a)*36,34,34);
+  const w=a+m>d;for(const [da,dd,x1,y1,x2,y2] of [[1,0,0,0,36,0],[-1,0,0,36,36,36],[0,1,36,0,36,36],[0,-1,0,0,0,36]]){const A=a+da,B=d+dd;if(w&&A>=0&&A<10&&B>=0&&B<10&&!(A+m>B)){c.strokeStyle=COL.y;c.lineWidth=3;c.beginPath();const X=51+d*36,Y=15+(9-a)*36;c.moveTo(X+x1,Y+y1);c.lineTo(X+x2,Y+y2);c.stroke();}}}
+ for(let i=0;i<10;i++){text(c,''+i,69+i*36,396,'#ccc','15px system-ui,sans-serif','center');text(c,''+(9-i),36,38+i*36,'#ccc','15px system-ui,sans-serif','center');}
+ text(c,"defender's throw",232,414,COL.dim,'14px system-ui,sans-serif','center');c.save();c.translate(16,196);c.rotate(-Math.PI/2);text(c,"attacker's throw",0,0,COL.dim,'14px system-ui,sans-serif','center');c.restore();
+ b.fillStyle='#15171c';b.fillRect(0,0,420,420);const B=[["the game's dice",win(m),COL.c],['fair dice',win(m,1),'#8a8f9c']];B.forEach(([n,v,col],i)=>{const x=90+i*150;b.fillStyle=COL.panel;b.fillRect(x,40,90,320);b.fillStyle=col;b.fillRect(x,360-v*3.2,90,v*3.2);text(b,Math.round(v)+'%',x+45,30,'#eee','bold 20px system-ui,sans-serif','center');text(b,n,x+45,385,COL.dim,'15px system-ui,sans-serif','center');});
+ $('#say').textContent=`${m?`The attacker is ${Math.abs(m)} ${m>0?'stronger':'weaker'}`:'Both are equal'}: he wins ${Math.round(win(m))}% of the fights. Fair would be ${Math.round(win(m,1))}%.`;}
+$('#m').oninput=$('#f').onchange=draw;draw();
+</script></html>

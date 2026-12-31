@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Droids on the move</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/city.js"></script>
+<main>
+<h1>Droids on the move</h1>
+<p class="lead">No plans, no routes and no eyes. Dice and one careful look are enough.</p>
+<h2>What a droid thinks</h2>
+<p>A droid makes up its mind only in the middle of a square. Then it does this:</p>
+<ol><li>Roll a number from 0 to 255. Below 208, keep going. Otherwise pick one of the four directions. A droid that stands still always picks.</li>
+<li>Look at the next square. If the ground there differs by more than 7 dots in height, stop. A normal step between terraces is 8.</li>
+<li>Ramps may only be entered along their length.</li></ol>
+<p>So droids keep to their terrace, use ramps, and don't fall off edges by themselves. The game stores no routes. <a href="https://en.wikipedia.org/wiki/Quazatron">Wikipedia</a> mentions patrol paths taken from Paradroid, but I found no such paths in this program. I compared my copy of the rules with the running game on all eight levels. It made the same choice 61,011 times, and never a different one.</p>
+<div class="lab"><b>A level from above</b><canvas id="c" width="640" height="640" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Level <select id="l"><option value="0">1</option><option value="3">4</option><option value="6">7</option></select></label><button id="mv">Move KLP-2</button></div>
+<p id="o"></p><p class="cap">Brighter squares are higher. Arrows are ramps and point up. Yellow is KLP-2. The band shows where droids may shoot from.</p></div>
+<h2 id="shoot">They can only aim one way</h2>
+<p>Droids don't look for you, but they do shoot. Every eighth turn, a droid in view rolls again. Its class and the number of the city decide how likely a shot is. Then it checks whether you are in line with it. It doesn't check for walls or distance.</p>
+<p>The code clearly wants to shoot along both directions of the floor. But the second test is only reached if the first one has already said yes. So droids fire along one direction, and never along the other. In my runs they fired 120 aimed shots, all along that line. In 152 cases you stood in line the other way, the dice said yes, and nothing happened.</p>
+<p>So step up beside a droid on the other side. The exception is a weapon that hits everything on screen at once. It needs no aim.</p>
+<h2 id="drive">Meeting halfway</h2>
+<p>KLP-2 moves differently. The keys don't set his speed, they set a wish. On each turn the new speed is halfway between the old speed and the wish. If you let go, the speed is halved until it is gone.</p>
+<pre><code>C4DE  INC A          <i>; wished speed, plus one for rounding</i>
+C4DF  ADD A,B        <i>; add the old speed</i>
+C4E0  SRA A          <i>; and halve the sum</i></code></pre>
+<p>A ramp works before that. On the way up it sets your speed to zero on each turn, so you only ever get half of what you wish. On the way down it adds two. If you stop on a ramp, you slide down.</p>
+<div class="lab"><b>Speed on each turn</b><canvas id="d" width="640" height="260" style="width:100%"></canvas>
+<div class="row"><label>Ground <select id="g"><option value="0">flat</option><option value="1">up a ramp</option><option value="-1">down a ramp</option></select></label><label>Top speed <input type="range" id="s" min="3" max="6" value="3"></label></div><p id="q"></p>
+<p class="cap">The key is held for ten turns, then released.</p></div>
+<p>A wall simply turns the speed around. Falling costs about one point of energy for each dot of height, and energy never goes above 63. From 56 dots, seven terraces, KLP-2 lost 51.</p>
+<footer>Choice of direction <code>$C537</code>, look ahead <code>$C588</code>. Shooting <code>$D6C4</code>, the test that hides the second direction <code>$DE15</code>. Speed <code>$C4C4</code>, ramps <code>$C3B9</code>, falls <code>$C451</code>. The rule for speed matched in 7,128 turns, and the one for ramps in 410.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),q=$('#d').getContext('2d'),DIR=[[0,1],[1,0],[-1,0],[0,-1]],Z=2.5;let M,R=[],me,shots=[],n=0;
+const at=(x,y)=>M[(y>>4)*16+(x>>4)],rnd=()=>Math.random()*256|0;
+function init(){M=CITY.map[$('#l').value];R=[];shots=[];for(let i=0;i<6;i++){const x=16*(2*i+4)+8,y=16*(rnd()>>4)+8;R.push({x,y,vx:0,vy:0,h:M[(y>>4)*16+(x>>4)]>>4<<3});}place();}
+function place(){me={x:16*(2+rnd()%12)+8,y:16*(3+rnd()%11)+8};}
+function think(r){let w=null;if(!r.vx&&!r.vy)w=DIR[(rnd()&6)>>1];else if((r.x&15)===8&&(r.y&15)===8){const k=rnd();if(k>=208)w=DIR[(k&6)>>1];}else return;
+ if(w)[r.vx,r.vy]=w;const dx=Math.sign(r.vx),dy=dx?0:Math.sign(r.vy),X=(r.x>>4)+dx,Y=(r.y>>4)+dy;if(X<0||Y<0||X>15||Y>15){r.vx=r.vy=0;return;}
+ const there=M[Y*16+X];if(there===at(r.x,r.y))return;const t=there&7;let f=there>>1&120;if(t===1){r.vy=0;if(dx===1)f-=8;}if(t===2){r.vx=0;if(dy!==1)f-=8;}
+ if(Math.abs(r.h-f)>7)r.vx=r.vy=0;}
+function ground(x,y){const v=at(x,y),t=v&7,h=v>>1&120;return t===1?h-8+((x&15)>>1):t===2?h-((y&15)>>1):h;}
+function turn(){n++;for(const r of R){think(r);r.x+=r.vx;r.y+=r.vy;r.h=ground(r.x,r.y);if(n%8===0&&rnd()<80&&Math.abs(me.x-r.x)<=8&&shots.length<3)shots.push({x:r.x,y:r.y,v:me.y>r.y?8:-8});}
+ for(const s of shots)s.y+=s.v;shots=shots.filter(s=>s.y>0&&s.y<256&&Math.abs(s.y-me.y)>5);}
+function draw(){for(let y=0;y<16;y++)for(let x=0;x<16;x++){const v=M[y*16+x],h=v>>4,t=v&7,g=40+h*11;c.fillStyle=`rgb(${g*.6|0},${g*.8|0},${g})`;c.fillRect(x*40,y*40,40,40);if(t===1||t===2)text(c,t===1?'\u2192':'\u2191',x*40+20,y*40+27,'#111','22px system-ui,sans-serif','center');else if(t===3||t===4||t===6)text(c,{3:'lift',4:'comp.',6:'energy'}[t],x*40+20,y*40+24,'#111','11px system-ui,sans-serif','center');}
+ c.fillStyle='rgba(255,107,107,.22)';c.fillRect((me.x-8)*Z,0,16*Z,640);const dot=(o,col)=>{c.fillStyle=col;c.beginPath();c.arc(o.x*Z,o.y*Z,13,0,7);c.fill();c.strokeStyle='#111';c.lineWidth=2;c.stroke();};
+ R.forEach(r=>dot(r,'#f8f9fa'));dot(me,COL.y);c.fillStyle=COL.r;for(const s of shots)c.fillRect(s.x*Z-3,s.y*Z-9,6,18);
+ $('#o').textContent=`${R.filter(r=>!r.vx&&!r.vy).length} of 6 droids are standing still and rolling the dice.`;}
+let t=0;player($('#p'),dt=>{t+=dt;if(t<55)return;t=0;turn();draw();});$('#l').onchange=()=>{init();draw();};$('#mv').onclick=()=>{place();draw();};init();draw();
+function speed(){const g=+$('#g').value,S=+$('#s').value;let v=0;const a=[];for(let i=0;i<18;i++){if(g>0)v=v>0?0:v-2;if(g<0)v=v<0?0:v+2;v=i<10?(v+S+1)>>1:v===-1?0:v>>1;a.push(v);}
+ q.fillStyle='#15171c';q.fillRect(0,0,640,260);const y0=170;q.fillStyle='#555';q.fillRect(20,y0,600,1);a.forEach((v,i)=>{q.fillStyle=i<10?COL.y:COL.c;const h=v*18;q.fillRect(28+i*33,h>0?y0-h:y0,24,Math.abs(h)||2);text(q,v,40+i*33,h>=0?y0-h-8:y0-h+18,'#eee','14px system-ui,sans-serif','center');});text(q,'key held',28,245,COL.y);text(q,'key released',358,245,COL.c);
+ $('#q').textContent=`Fastest: ${Math.max(...a)}. `+(g>0?'Without the key you slide back.':g<0?'Without the key you keep rolling.':'It takes a few turns to start and to stop.');}
+$('#g').onchange=speed;$('#s').oninput=speed;speed();
+</script></html>

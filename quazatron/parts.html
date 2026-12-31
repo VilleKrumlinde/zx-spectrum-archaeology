@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>You are what you steal</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>You are what you steal</h1>
+<p class="lead">Five parts, ten numbers and two sums. That is a whole system of upgrades.</p>
+<h2>Two numbers for each part</h2>
+<p>When you win a duel, you may take parts from the loser. There are eight drives, eight power units, eight kinds of chassis, five weapons and six devices. For each one the game stores a push and an energy value. A drive pushes. A power unit gives energy. A heavy chassis pulls the other way, and a big gun eats power.</p>
+<p>After every change the game adds up the five pushes and the five energy values. The first sum is your top speed, but at least 3 and at most 6. The second says how much power is missing.</p>
+<div class="lab"><b>Build a robot</b>
+<div class="row"><label>Drive <input type="range" id="a" min="1" max="8" value="1"></label><span id="av"></span></div>
+<div class="row"><label>Power unit <input type="range" id="b" min="1" max="8" value="1"></label><span id="bv"></span></div>
+<div class="row"><label>Chassis <input type="range" id="d" min="1" max="8" value="1"></label><span id="dv"></span></div>
+<div class="row"><label>Weapon <input type="range" id="w" min="0" max="5" value="1"></label><span id="wv"></span></div>
+<div class="row"><label>Device <input type="range" id="x" min="0" max="6" value="0"></label><span id="xv"></span></div>
+<canvas id="c" width="640" height="210" style="width:100%"></canvas><p id="o" aria-live="polite"></p>
+<p class="cap">Real numbers from the game. The setting at the start is KLP-2 as you first meet him.</p></div>
+<h2>Every power unit wears out</h2>
+<p>You start with 63 points of energy, and there is a second number: the most your power unit can hold. Every 64 turns it goes down, by one point for a well balanced robot, by up to four for a greedy one. Energy points in the city fill you up only to that limit.</p>
+<p>Nothing repairs a power unit. The limit jumps back to 63 only if you take a new one from a droid. So you can't hide in a corner. The game pushes you into the next duel without ever saying so.</p>
+<h2>How clean was the win?</h2>
+<p>Parts can break in the duel. For each of the five, the game rolls a number from 0 to 7. The part survives if the number is smaller than your lead in lamps. If you win 7 to 5, only one part in four is left. A lead of eight saves all of them.</p>
+<div class="scroll"><table><tr><th>Lamps</th><th>Expected</th><th>Measured in the game, 300 parts each</th></tr><tr><td>7 to 5</td><td>25%</td><td>25%</td></tr><tr><td>8 to 4</td><td>50%</td><td>48%</td></tr><tr><td>9 to 3</td><td>75%</td><td>81%</td></tr><tr><td>10 to 2</td><td>100%</td><td>100%</td></tr></table></div>
+<h2>Better parts, better everything</h2>
+<ul><li>The power unit also cools the gun. With the weakest unit you wait ten turns between two shots, and with the fifth only four.</li>
+<li>In a crash, the heavier chassis wins. The bigger the difference, the bigger the damage, and only the loser takes it.</li>
+<li>Winning gives you the class of the beaten droid. A high class means more pulses in the next duel.</li></ul>
+<h2>Stolen lives</h2>
+<p>If your energy runs out after you have beaten a droid of class 1 or higher, you don't die. KLP-2 bursts, loses all he has collected, and goes on as the small robot he was. He has only a few points of energy left, so he had better hurry. I tried both cases, and only the bare KLP-2 is really lost. So your loot is also your extra life.</p>
+<footer>Part table <code>$6D59</code>, sums <code>$BA84</code> (my copy agreed for 400 of 400 random robots), wear <code>$E38A</code>, survival of parts <code>$BBCC</code>, choice <code>$BC23</code>, cooling <code>$E33E</code>, second chance <code>$E3EB</code> and <code>$E497</code>.</footer>
+</main>
+<script>
+const T={a:[[6,-1],[7,-1],[8,-2],[9,-3],[10,-3],[12,-8],[13,-16],[15,-24]],b:[[-1,2],[-1,4],[-1,6],[-1,10],[1,16],[-2,24],[-3,32],[-4,40]],d:[[-1,0],[-1,0],[-1,-1],[-1,-2],[-1,-3],[-2,-4],[-2,-6],[-2,-8]],w:[[0,0],[-1,-1],[-2,-2],[-3,-3],[-8,-6],[-5,-8]],x:[[0,0],[-1,0],[4,-8],[0,8],[-1,-8],[-1,-16],[-1,-16]]};
+const N={a:'drive',b:'power unit',d:'chassis',w:'weapon',x:'device'},c=$('#c').getContext('2d'),sg=v=>v>0?'+'+v:''+v;
+function go(){let D=0,E=0;const L=[];for(const k in T){const v=+$('#'+k).value,p=T[k][v-(k==='w'||k==='x'?0:1)];D+=p[0];E+=p[1];L.push([N[k],...p]);$('#'+k+'v').textContent=v?`push ${sg(p[0])}, energy ${sg(p[1])}`:'none';}
+ const speed=D<3?3:D>6?6:D,miss=-E,drain=miss<0?1:miss<8?miss:6,wear=(drain>>1)+1,turns=Math.ceil(63/wear)*64;
+ c.fillStyle='#15171c';c.fillRect(0,0,640,210);text(c,'push',220,24,COL.y,'15px system-ui,sans-serif','center');text(c,'energy',480,24,COL.c,'15px system-ui,sans-serif','center');
+ L.forEach(([n,a,b],i)=>{const y=48+i*24;text(c,n,14,y+5);for(const[v,x,col,z]of[[a,220,COL.y,6],[b,480,COL.c,3]]){c.fillStyle=v<0?COL.r:col;c.fillRect(v<0?x+v*z:x,y-8,Math.abs(v)*z||1,14);}});
+ c.fillStyle='#777';c.fillRect(220,34,1,122);c.fillRect(480,34,1,122);text(c,'sum '+sg(D),220,182,'#eee','bold 16px system-ui,sans-serif','center');text(c,'sum '+sg(E),480,182,'#eee','bold 16px system-ui,sans-serif','center');
+ $('#o').textContent=`Top speed ${speed} of 6. The power unit loses ${wear} point${wear>1?'s':''} every 64 turns and is empty after about ${Math.round(turns*.1/6)/10} minutes, at ten turns a second.`;}
+for(const k in T)$('#'+k).oninput=go;go();
+</script></html>

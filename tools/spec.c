@@ -49,13 +49,15 @@ static u16 hlx(){return ixp?*ixp:HL;} static void shlx(u16 v){if(ixp)*ixp=v;else
 static u16 ea(){if(!ixp)return HL;s8 d=nx();T+=8;return *ixp+d;}
 static u16 g16(int n){return n==0?BC:n==1?DE:n==2?hlx():SP;} static void s16(int n,u16 v){if(n==0)sBC(v);else if(n==1)sDE(v);else if(n==2)shlx(v);else SP=v;}
 #define SWP(a,b){u8 t=a;a=b;b=t;}
-static void step(){ ixp=0; u8 op=nx(); R=(R&128)|((R+1)&127);
- while(op==0xdd||op==0xfd){ixp=op==0xdd?&IX:&IY;op=nx();T+=4;}
+/* the refresh counter: one step for each opcode byte fetched, prefixes included, and also while halted and when an interrupt is accepted */
+#define REFRESH() (R=(R&128)|((R+1)&127))
+static void step(){ ixp=0; u8 op=nx(); REFRESH();
+ while(op==0xdd||op==0xfd){ixp=op==0xdd?&IX:&IY;op=nx();REFRESH();T+=4;}
  int x=op>>6,y=op>>3&7,z=op&7;
- if(op==0xcb){ u16 a=0;u8 v; if(ixp){a=*ixp+(s8)nx();op=nx();x=op>>6;y=op>>3&7;z=op&7;v=rd(a);T+=x==1?16:19;}else{op=nx();x=op>>6;y=op>>3&7;z=op&7;v=z==6?rd(HL):g(z);a=HL;T+=z==6?(x==1?12:15):8;}
+ if(op==0xcb){ u16 a=0;u8 v; if(ixp){a=*ixp+(s8)nx();op=nx();x=op>>6;y=op>>3&7;z=op&7;v=rd(a);T+=x==1?16:19;}else{op=nx();REFRESH();x=op>>6;y=op>>3&7;z=op&7;v=z==6?rd(HL):g(z);a=HL;T+=z==6?(x==1?12:15):8;}
   int mm=ixp||z==6; if(x==1){F=(F&CF)|HF|((v>>y&1)?(y==7?SF:0):ZF|PF);return;}
   v=x==0?rot(y,v):x==2?v&~(1<<y):v|1<<y; if(mm)wr(a,v); if(z!=6)stp(z,v);return;}
- if(op==0xed){ ixp=0;op=nx();x=op>>6;y=op>>3&7;z=op&7;T+=8; if(x==1){switch(z){
+ if(op==0xed){ ixp=0;op=nx();REFRESH();x=op>>6;y=op>>3&7;z=op&7;T+=8; if(x==1){switch(z){
    case 0:{u8 v=in(BC);T+=4;F=(F&CF)|szp[v];if(y!=6)st(y,v);break;} case 1:T+=4;out(BC,y==6?0:g(y));break;
    case 2:{int a=HL,b=g16(y>>1),c=F&CF,r;T+=7;if(y&1){r=a+b+c;F=(((a^~b)&(a^r)&0x8000)?PF:0);}else{r=a-b-c;F=NF|(((a^b)&(a^r)&0x8000)?PF:0);}F|=(((a^b^r)>>8)&HF)|(r>>16&1)|((r&0xffff)?0:ZF)|(r>>8&SF);sHL(r);break;}
    case 3:{u16 a=nw();T+=12;if(y&1)s16(y>>1,rw(a));else ww(a,g16(y>>1));break;}
@@ -90,11 +92,11 @@ static void step(){ ixp=0; u8 op=nx(); R=(R&128)|((R+1)&127);
   case 7:push(PC);PC=y*8;T+=7;}
 }
 
-static int interrupt(void){ if(!iff)return 0; if(halted){halted=0;PC++;} iff=0; push(PC); if(im==2){PC=rw(I<<8|0xff);T+=19;}else{PC=0x38;T+=13;} return 1; }
+static int interrupt(void){ if(!iff)return 0; REFRESH(); if(halted){halted=0;PC++;} iff=0; push(PC); if(im==2){PC=rw(I<<8|0xff);T+=19;}else{PC=0x38;T+=13;} return 1; }
 /* run until T-state budget is used. returns 0 budget, 1 breakpoint (before executing it), 2 PC in ROM, 3 frame edge */
 int run(long long budget,int stopframe){ long long end=T+budget; static int stopped=-1; int from=stopped; stopped=-1; ixp=0; /* 'from': the breakpoint we resume from, not to be hit again at once */
  while(T<end){ if(T>=nextint){ nextint+=flen; frames++; if(!eid)interrupt(); else eid=2; if(stopframe)return 3; }
-  if(halted){ long long t=T; T+=4; haltT+=4; continue; }
+  if(halted){ REFRESH(); T+=4; haltT+=4; continue; }
   if(bp[PC]&&PC!=from){stopped=PC;return 1;} if(PC<0x4000&&romimg[PC]==0xff&&PC!=0){return 2;} from=-1;
   ipc=PC; hist[hi_++]=PC; u16 p=PC; long long t=T; int was=eid; step(); prof[p]++; proft[p]+=T-t; if(was==2){eid=0;interrupt();} else if(was)eid=0; }
  return 0; }

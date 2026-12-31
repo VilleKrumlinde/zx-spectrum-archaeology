@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rebelstar: signposts</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script>
+<main>
+<h1>Signposts instead of a map search</h1>
+<p class="lead">A droid at one end of the base wants to reach the other end. It knows only the next door.</p>
+<p>The usual way to find a path is to try many squares and keep notes. Here that would cost time and memory for up to 35 droids in each turn. Rebelstar does the hard work in advance. The base is cut into 40 areas, made of 52 rectangles. For each area there is a list of signposts. A signpost is one square, usually in a doorway, followed by the numbers of the areas you can reach that way.</p>
+<div class="lab"><canvas id="c" width="720" height="450" style="width:100%"></canvas>
+<div class="row"><label>A tap sets the <select id="w"><option value="1">goal</option><option value="0">start</option></select></label><button id="play"></button></div>
+<p id="say" class="big" role="status"></p><p class="cap">The real base with its areas and signposts. White lines are walls, yellow squares are locked security doors. The droid walks in a straight line in this drawing. The real one walks from square to square.</p></div>
+<p>The last signpost of a list has a second job. If an area is not mentioned anywhere, the droid takes the last sign. So the author could leave out most of the entries. The lists contain 513 entries for 1,560 possible trips. All others use "otherwise go this way". Computers on the internet use the same idea, with a default route.</p>
+<h2>The last few metres</h2>
+<p>Between two signposts a droid sorts the eight squares around it by their distance to the goal and takes the best one it can enter. It also remembers up to 24 squares it has already visited in this turn, and doesn't go back to them. That is how it gets around a table without getting stuck in front of it.</p>
+<p>Distance is counted in the same cheap way all over the game: two for each straight step, three for each diagonal one. The true value for a diagonal would be 2.83. So there is no multiplication and no square root.</p>
+<pre><code>        LD  HL,$630B     <i>; is the first side the longer one?</i>
+        CP  (HL)
+        JR  C,other
+        SLA A            <i>; twice the longer side</i>
+        ADD A,(HL)       <i>; plus the shorter one</i>
+        RET</code></pre>
+<h2>Do the signs lead everywhere?</h2>
+<p>I followed the signs on paper for all 1,560 pairs of areas. 1,382 arrive, after eleven areas at most. In 103 cases the trip ends at the same locked security door, near the computer room. The droids have no way to open it, but a strong shot can destroy it. The last 75 trips go back and forth between two areas. I didn't check how often that happens in real games.</p>
+<footer>Areas at <code>$6FC6</code>, signposts at <code>$6BF6</code>, search at <code>$62D9</code>, steps at <code>$6692</code>, distance at <code>$630C</code>. The whole computer player with its tables and work space takes 4,440 bytes.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d');let S=[30,16],G=[24,66],trip=[],pos=0;
+function plan(){trip=[S];let z=zoneAt(...S),g=zoneAt(...G),names=[z],end='';for(let i=0;i<14&&z!==g;i++){const p=signpost(z,g);trip.push(p);if(LOCKED.includes(p[0]*80+p[1])&&zoneAt(...p)===z){end='locked';break;}const n=zoneAt(...p);if(n===z){end='stuck';break;}z=n;names.push(z);if(i===13)end='loop';}
+ if(!end)trip.push(G);pos=0;$('#say').textContent=`Areas: ${names.join(', ')}. `+(end==='locked'?'The way ends at a locked door.':end?'The signs lead back and forth.':`The droid arrives after ${names.length-1} signpost${names.length===2?'':'s'}.`);}
+const X=q=>q[1]*9+4,Y=q=>q[0]*9+4;
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,720,450);for(let r=0;r<50;r++)for(let k=0;k<80;k++){const z=zoneAt(r,k);if(z!==255){c.fillStyle=`hsl(${z*137%360} 45% ${zoneAt(...S)===z||zoneAt(...G)===z?38:20}%)`;c.fillRect(k*9,r*9,9,9);}if(isWall(r,k)){c.fillStyle='#ddd';c.fillRect(k*9+2,r*9+2,5,5);}}
+ c.fillStyle=COL.y;for(const d of LOCKED)c.fillRect(d%80*9,(d/80|0)*9,9,9);
+ c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();trip.forEach((q,i)=>i?c.lineTo(X(q),Y(q)):c.moveTo(X(q),Y(q)));c.stroke();for(const q of trip.slice(1,-1)){c.fillStyle=COL.c;c.fillRect(X(q)-6,Y(q)-6,12,12);}
+ const i=Math.min(trip.length-1,pos|0),j=Math.min(trip.length-1,i+1),f=pos-(pos|0);const a=trip[i],b=trip[j];c.fillStyle=COL.g;c.beginPath();c.arc(X(a)+(X(b)-X(a))*f,Y(a)+(Y(b)-Y(a))*f,7,0,7);c.fill();c.strokeStyle=COL.r;c.strokeRect(X(G)-7,Y(G)-7,14,14);}
+cv.onclick=e=>{const[x,y]=where(cv,e),q=[Math.min(49,y/9|0),Math.min(79,x/9|0)];if(zoneAt(...q)===255){$('#say').textContent='This place belongs to no area.';return;}if($('#w').value==='1')G=q;else S=q;plan();draw();};
+plan();draw();player($('#play'),dt=>{pos+=dt/700;if(pos>trip.length+1)pos=0;draw();});
+</script></html>

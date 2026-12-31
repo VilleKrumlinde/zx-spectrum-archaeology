@@ -1,0 +1,1 @@
+siteNav([['index.html','Quazatron'],['city.html','The city'],['bodies.html','Droids on screen'],['minds.html','Droids on the move'],['grapple.html','The duel'],['parts.html','Stolen parts'],['notes.html','Field notes']]);
