@@ -60,7 +60,7 @@ The reports are online at **[villekrumlinde.github.io/zx-spectrum-archaeology](h
 
 Plain HTML, CSS and JavaScript, with no build step.
 
-**To add a game:** make a folder for it, link `../style.css` and `../nav.js` from its pages, call `siteNav([...])` with its page list (see `flying-shark/js/pages.js`), and add it to `index.html` and this file.
+**To add a game:** make a folder for it, link `../style.css` and `../nav.js` from its pages, call `siteNav([...])` with its page list (see `flying-shark/js/pages.js`), and add it to `index.html` (the list and the table of latest updates) and this file.
 
 ## Credits
 
