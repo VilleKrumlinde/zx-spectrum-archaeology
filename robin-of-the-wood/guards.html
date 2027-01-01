@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guards in the next room</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/wood.js"></script>
+<main>
+<h1>Guards in the next room</h1>
+<p class="lead">Sixteen guards police 320 screens. They don't wait for you to come in.</p>
+<h2>A street of 16 screens</h2>
+<p>In many games with separate screens, enemies appear when you enter. Here every row of the map is like a street that runs in a circle. Four guards patrol it. The game stores three bytes for each: which screen, where on that screen, and which way he faces.</p>
+<p>There are 20 rows but only four groups of guards. Row 1 and row 5 share a group, and so on. You can't notice, because when you enter a screen, the group belonging to the row two above you is shuffled. All four come back to life there and are thrown to random screens.</p>
+<p>In each turn of the game one of the four is moved. He takes a step only if he is on your screen or on one next to it. Further away he stands still, and nobody sees it.</p>
+<h2>A memory of one row</h2>
+<p>A guard needs to know where the walls are. On your own screen that is easy, since the <a href="colours.html">colour table</a> is there. But he may be next door, and that picture is gone.</p>
+<p>So the game saves one row of colours, 28 bytes, at the height where the guards' legs are. It has three such rows: left neighbour, your screen, right neighbour. When you walk to the right, the row of your old screen moves into the left place, and the right one is filled with zeros, meaning "no walls known". The guard behind you keeps turning round at real walls of a screen that no longer exists in memory.</p>
+<div class="lab"><b>Three screens of the same street</b>
+<canvas id="c" width="672" height="250" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>You came from <select id="f"><option value="0">the left</option><option value="2">the right</option></select></label><label><input type="checkbox" id="m" checked> Remember the last screen</label></div>
+<div class="row" id="look"><label>Looks at you <select id="l"><option value="32">one step in 32 (the game)</option><option value="4">one step in 4</option><option value="1">at every step</option><option value="0">never</option></select></label><label>Robin <input type="range" id="r" min="0" max="108" value="60"></label></div>
+<p id="o"></p><p class="cap">Real screens and guards. The bars below are the three remembered rows: light squares are walls. The dark screens are not visible in the game. Here the guards start at chosen places and can't hurt you.</p></div>
+<p>The screen ahead counts as empty until you have seen it. So a guard may walk into a tree there. When you arrive, a second routine looks for guards inside walls and moves them to the next free place. All this happens before the picture appears.</p>
+<p>How much does the memory matter? Less than I expected. In eight runs of 15,000 TV pictures, guards turned at a wall 189 times. Ten of these walls were on a screen that was only remembered.</p>
+<h2>One look in 32</h2>
+<p>At each step a guard without a wall ahead takes a random number from 0 to 31. If it is zero, he compares his place with yours, as if all three screens were one long line, and faces you. In all other cases he walks on. In the same runs there were 24,207 moves. 760 were looks, and 296 of them made the guard turn round.</p>
+<pre><code>LD  A,R        <i>; a number from the refresh counter</i>
+AND $1F        <i>; 0 to 31</i>
+JR  NZ,walk    <i>; 31 times out of 32: just walk on</i>
+               <i>; else: am I left or right of him?</i></code></pre>
+<p>Try "at every step" in the demo. The guard sticks to you like a magnet, and can't be tricked. Try "never", and he is a machine. One look in 32 lies in between: he seems to have noticed you.</p>
+<p>The wild boars at the bottom of the map use a copy of the same routine. They move two units instead of one and ignore walls.</p>
+<h2>Arrows</h2>
+<p>A guard on your screen has a chance of 1 in 64 per step to shoot. Three of his side's arrows can fly at once. An arrow needs no picture. It is a single byte of the hidden screen turned inside out, which moves one square per turn. The same operation at the old place removes it.</p>
+<footer>Guards <code>$8F39</code> (16 times 3 bytes), moved by <code>$AF31</code>. Rows <code>$E371</code>, <code>$E38D</code>, <code>$E3A9</code>, shifted by <code>$E34F</code> to <code>$E36C</code>. Guards freed from walls by <code>$E2B2</code>. Shuffle <code>$C73B</code>. Boars <code>$E0BA</code>. Arrows <code>$C187</code>. In my eight runs 135,691 of 135,691 calls gave the same result, 24,207 of them real moves. <code>tools/guards.py</code> repeats the comparison with a shorter run.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),IDS=[145,146,147],RM=IDS.map(n=>paint(recipe(n))),LEN=112;
+const row=RM.map(R=>Array.from({length:28},(_,i)=>R.a[12*W8+2+i]?1:0));
+let G=[],wallTurns=0,looks=0,t=0;const reset=()=>{G=[{s:0,x:60,d:1,f:0},{s:1,x:20,d:-1,f:0},{s:2,x:60,d:-1,f:0}];wallTurns=looks=0;};reset();
+function strips(){const e=Array(28).fill(0),f=+$('#f').value;return row.map((r,i)=>i===1?r:(i===f&&$('#m').checked?r:e));}
+function move(g,S){const all=[0,0,0,0,...S[0],...S[1],...S[2],0,0,0,0],i=28*g.s+(g.x>>2),n=3+(g.x&3?1:0);let wall=0;for(let k=i;k<i+n;k++)wall|=all[k]||0;
+ const die=+$('#l').value;if(wall){g.d=-g.d;wallTurns++;}else if(die&&Math.random()*die<1){looks++;g.d=28+((+$('#r').value+8)>>2)>=i?1:-1;}
+ g.x+=g.d;g.f++;if(g.x<0){g.x+=LEN;g.s--;}if(g.x>=LEN){g.x-=LEN;g.s++;}if(g.s<0){g.s=0;g.x=0;g.d=1;}if(g.s>2){g.s=2;g.x=LEN-1;g.d=-1;}}
+function draw(){const S=strips();c.fillStyle='#15171c';c.fillRect(0,0,672,250);
+ RM.forEach((R0,s)=>{const R=copyOf(R0),put=(x,spr,col)=>{for(const i of stamp(R,spr,x,80))if(!R0.a[i])R.a[i]=col;};
+  for(let n=s-1;n<=s+1;n++)for(const g of G)if(g.s===n)put(g.x*2-16+(n-s)*224,g.d>0?SPR.guard[g.f>>2&3]:flipSpr(SPR.guard[g.f>>2&3]),5);
+  if(s===1)put(+$('#r').value*2,SPR.robin[0],4);show(c,R,s*224,0,1);if(s!==1){c.fillStyle='rgba(21,23,28,.45)';c.fillRect(s*224,0,224,144);}
+  for(let i=0;i<28;i++){c.fillStyle=S[s][i]?'#eee':'#2b2f3a';c.fillRect(s*224+i*8+1,164,6,14);}
+  text(c,['left neighbour','your screen','right neighbour'][s],s*224+112,204,s===1?COL.y:COL.dim,'15px system-ui,sans-serif','center');
+  text(c,s===1?'known':(S[s].some(x=>x)?'remembered':'nothing known'),s*224+112,228,COL.dim,'14px system-ui,sans-serif','center');});
+ c.strokeStyle='#3b4150';c.lineWidth=2;for(const x of[224,448]){c.beginPath();c.moveTo(x,0);c.lineTo(x,182);c.stroke();}
+ $('#o').textContent=`Turned at a wall: ${wallTurns}. Looked for Robin: ${looks}.`;}
+player($('#p'),dt=>{t+=dt;if(t<50)return;t=0;const S=strips();for(const g of G)move(g,S);draw();});for(const i of['f','m','l'])$('#'+i).oninput=()=>{reset();draw();};$('#r').oninput=draw;draw();
+</script></html>

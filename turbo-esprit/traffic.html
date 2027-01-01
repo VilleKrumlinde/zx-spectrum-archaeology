@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The street is a strip of memory</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>The street is a strip of memory</h1>
+<p class="lead">Up to fifteen cars share the road. None of them knows the others. They only look at the piece of road in front of them.</p>
+<h2>One byte for a piece of road</h2>
+<p>A wide street has up to eight lanes. The game gives each lane 256 bytes of memory in a row. The place in the row is the place along the street. An empty piece is zero. A car puts its number in the first of its four pieces, and a mark in the other three. Side streets have smaller strips of their own.</p>
+<p>In every round the strips are wiped and filled again. They then do four jobs:</p>
+<ul><li><b>Order.</b> The drawing routine walks down the strips from far to near. Cars come out in the right order, and nothing needs sorting.</li><li><b>Sight.</b> A driver reads the next pieces of his lane. If something is there, he slows down.</li><li><b>Room.</b> A car that wants to move first looks if the new place is free. If not, it stays.</li><li><b>Hits.</b> Your shots and crashes look in the same strips.</li></ul>
+<div class="lab"><b>A crossing with traffic lights, seen from above</b>
+<canvas id="c" width="576" height="600" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Round <input type="range" id="n" min="0" max="149" value="0"></label></div>
+<div class="row"><label><input type="checkbox" id="g"> Show the memory cells</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Recorded from the real game while I stood still in the yellow car. Blue cars drive in the main street, green ones in the side street. A small orange light is an indicator. The game never draws this view. About five rounds are one second.</p></div>
+<h2 id="rules">The rules of the road</h2>
+<p>Each car has twelve bytes: where it is, its lane, its speed, and what it plans to do. When a car appears, the game rolls dice to choose its next turn, from the exits that the crossing really has. After that only small rules are at work:</p>
+<ul><li>Keep to the speed limit of your lane.</li><li>If there is a car close ahead, drive as slowly as it does.</li><li>If you will turn, switch on the indicator and move over to the right lane, one at a time.</li><li>Stop at the line if the light is not green.</li></ul>
+<p>Queues, gaps and people who wait to change lanes are not programmed. They come from these rules.</p>
+<h2>Do they really keep the law?</h2>
+<p>I parked at 40 crossings with lights and watched for 20,000 rounds in all.</p>
+<div class="scroll"><table><tr><th>What I counted</th><th>Result</th></tr><tr><td>Cars that crossed the stop line on green</td><td>328 of 328</td></tr><tr><td>Turns signalled beforehand</td><td>1,438 of 1,438</td></tr><tr><td>Steps sideways with the indicator on</td><td>4,047 of 4,049</td></tr><tr><td>Cars and people near you, on average</td><td>8.5</td></tr></table></div>
+<p>Then I broke the rule about looking. In 6,000 normal rounds, two cars were never in the same place. With both of their checks switched off, some cars overlapped in 1,823 of 6,000 rounds. With only one check switched off it was at most four. So there are two safety nets, and one is nearly enough.</p>
+<h2>British lights</h2>
+<p>The lights go through eight steps: red, red with amber, green, amber, red, and the same for the other street. One byte holds both streets, half a byte for each. Green lasts 40 rounds, about eight seconds. The whole cycle takes 126 rounds.</p>
+<h2>The rest of the town is empty</h2>
+<p>These cars exist only in the street you are in and its next side street. Drive away and they are forgotten. New ones are made by rolling dice. Only the smugglers are kept, and they have <a href="smugglers.html">a page of their own</a>.</p>
+<footer>Lanes at <code>$5C00</code> to <code>$63FF</code>, side streets at <code>$FD60</code> and <code>$FEBB</code>. Cars at <code>$779E</code>, moved by <code>$AB47</code>. Checks for a free place <code>$B412</code> and <code>$B913</code>. Lights <code>$8F12</code>.</footer>
+</main>
+<script>
+const T=unb64(TE.traffic),F=[];for(let i=0;i<T.length;){const ph=T[i],n=T[i+1];i+=2;const q=[];for(let k=0;k<n;k++,i+=4){const f=T[i];q.push({id:f&15,sig:f>>4&3,side:f>>6&1,hit:f>>7,x:T[i+1]-128,y:T[i+2],d:T[i+3]&15,v:T[i+3]>>4});}F.push([ph,q]);}
+const cv=$('#c'),c=cv.getContext('2d'),U=3,X0=288,Y0=40;let t=0;
+const X=x=>X0+x*U,Y=y=>(y-Y0)*U;
+const NAME={2:'green',8:'red',9:'red and amber',11:'amber'};
+function lamp(v,x,y){const on={2:[0,0,1],8:[1,0,0],9:[1,1,0],11:[0,1,0]}[v]||[0,0,0];c.fillStyle='#000';c.fillRect(x-9,y-26,18,52);['#ff5a5a','#ffb020','#4ade80'].forEach((k,i)=>{c.fillStyle=on[i]?k:'#333';c.beginPath();c.arc(x,y-16+16*i,6,0,7);c.fill();});}
+function draw(){const[ph,q]=F[Math.floor(t)%F.length],lo=ph&15,hi=ph>>4;
+  c.fillStyle='#2f3a33';c.fillRect(0,0,576,600);c.fillStyle='#454a54';c.fillRect(X(-24),0,48*U,600);c.fillRect(0,Y(100),576,28*U);
+  c.strokeStyle='#9aa0aa';c.lineWidth=1;c.setLineDash([8,10]);c.beginPath();for(const l of[-16,-8,8,16]){c.moveTo(X(l),0);c.lineTo(X(l),Y(100));c.moveTo(X(l),Y(128));c.lineTo(X(l),600);}c.stroke();c.setLineDash([]);
+  c.strokeStyle='#eee';c.beginPath();c.moveTo(X(0),0);c.lineTo(X(0),Y(100));c.moveTo(X(0),Y(128));c.lineTo(X(0),600);c.moveTo(X(-24),Y(131));c.lineTo(X(0),Y(131));c.stroke();
+  if($('#g').checked){c.strokeStyle='#ffffff30';c.beginPath();for(let l=-24;l<=24;l+=8){c.moveTo(X(l),0);c.lineTo(X(l),600);}for(let y=Y0;y<240;y++){c.moveTo(X(-24),Y(y));c.lineTo(X(24),Y(y));}c.stroke();}
+  const car=(x,y,col,id,sig,d)=>{const w=18,h=12;if(d&1){c.fillStyle=col;c.fillRect(X(x)-h,Y(y)-w/2+1,24,w-8);}else{c.fillStyle=col;c.fillRect(X(x)-6,Y(y),12,12);c.fillRect(X(x)-5,Y(y)-4,10,4);}
+    if(sig){c.fillStyle='#ff9f1a';const dx=[0,1,0,-1][d],dy=[-1,0,1,0][d],s=sig===1?1:-1,lx=dy*s,ly=-dx*s;c.beginPath();c.arc(X(x)+(lx||0)*11,Y(y)+4+(ly||0)*11,4,0,7);c.fill();}};
+  for(const k of q)if(k.y>Y0&&k.y<238&&Math.abs(k.x)<100)car(k.x,k.y,k.side?COL.g:COL.c,k.id,k.sig,k.d);
+  car(-4,178,COL.y,0,0,0);text(c,'you',X(-4),Y(188)+4,COL.y,'15px system-ui,sans-serif','center');
+  lamp(lo,X(-24)-16,Y(135));lamp(hi,X(24)+16,Y(135));text(c,'your light',X(-24)-30,Y(135)+5,'#eee',undefined,'right');text(c,'side street',X(24)+30,Y(135)+5);
+  $('#n').value=Math.floor(t)%F.length;const wait=q.filter(k=>k.v===0).length;
+  $('#o').textContent='Your light is '+NAME[lo]+', the side street has '+NAME[hi]+'. '+q.length+' cars near you, '+wait+' of them standing still, '+q.filter(k=>k.sig).length+' signalling.';}
+const pl=player($('#p'),dt=>{t=(t+dt*.005)%F.length;draw();});$('#n').oninput=e=>{pl.pause();t=+e.target.value;draw();};$('#g').onchange=draw;draw();
+</script></html>

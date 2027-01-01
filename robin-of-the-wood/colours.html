@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The forest keeps its colours</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/wood.js"></script>
+<main>
+<h1>The forest keeps its colours</h1>
+<p class="lead">One small table of colours answers three questions: what can I walk through, who is in front, and what must be redrawn?</p>
+<h2>Who gives way?</h2>
+<p>The Spectrum stores dots and colours apart. For every square of 8 by 8 dots there is one byte with a colour for the dots and one for the background. When two things share a square, they share its colour.</p>
+<p>Robin of the Wood keeps a clean table with the colours of the scenery. An empty square is zero. When a square is copied to the screen, the game looks there first. If the scenery has a colour, that colour is used. Only if the square is empty does it get the colour of the figure.</p>
+<p>The dots themselves are mixed by "exclusive or": a dot on a dot goes out. Drawing the same figure again at the old place removes it exactly. So no copy of the background is needed.</p>
+<div class="lab"><b>Robin among the bushes</b>
+<canvas id="c" width="672" height="432" style="width:100%"></canvas>
+<div class="row"><label>Across <input type="range" id="x" min="0" max="108" value="48"></label><label>Down <input type="range" id="y" min="5" max="13" value="10"></label></div>
+<div class="row"><button id="p"></button><label>In a shared square <select id="r"><option value="0">the scenery wins (the game)</option><option value="1">Robin wins</option></select></label></div>
+<div class="row"><label><input type="checkbox" id="s"> Show solid squares</label><label><input type="checkbox" id="t"> Show squares to copy</label></div>
+<p id="o"></p><p class="cap">Robin walks at the height you choose, and turns when something is in the way.</p></div>
+<p>I changed the test in the running game and let Robin take the same walk. He leaves a green trail over everything he brushes against, because nobody puts the old colours back:</p>
+<div class="cols"><p><img src="img/rule-on.png" width="288" alt="Robin beside yellow grass and a light blue stone"><br><span class="cap">As the game does it</span></p><p><img src="img/rule-off.png" width="288" alt="The same place, but the grass next to Robin and the stone have turned green"><br><span class="cap">With the rule turned round</span></p></div>
+<h2>Colour means solid</h2>
+<p>The same clean table is the map for walking. A square with a colour is solid. Before Robin takes a step to the side he checks two squares, and for a step up or down three. They are at the height of his legs, so his head and shoulders may overlap a bush. I compared this rule with the game in 32,000 places and all agreed.</p>
+<p>Things you can pick up have colours too, but must not stop you. They are marked with the bit that normally makes a square flash. The game removes this bit on the way to the screen, so nobody sees it. <a href="../starquake/index.html">Starquake</a> reads its walls from the colours as well.</p>
+<h2 id="todo">A to-do list made of colours</h2>
+<p>After drawing, the game must copy the changed parts to the screen. It keeps a table with one byte per square. Zero means "nothing to do". Anything else means "copy me", and the number itself is the colour of the figure that was there. So one byte is both a mark and a message.</p>
+<p>The copy routine walks over all 504 squares in each turn. I counted 120,825 copied squares in 6,271 turns, about 19 per turn. A figure is removed and drawn in hidden memory, and only the finished square reaches the screen. That is why nothing blinks.</p>
+<p>The game never waits for the TV picture. A turn takes about 0.8 of a picture when it is quiet and 1.2 and more when several figures move. So its speed changes a little with the work.</p>
+<footer>Clean colours <code>$E800</code>, marks <code>$E500</code>, hidden picture <code>$EB00</code>. Copy routine <code>$CD21</code> to <code>$CD7B</code>, the test at <code>$CD45</code>. Walking tests <code>$E231</code> to <code>$E2B1</code>. The images show the same walk with the jump at <code>$CD46</code> disabled.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),base=paint(recipe(145));let dir=1,fr=0,fx=[];
+const solid=(r,k)=>r>=0&&r<H8&&k>=0&&k<W8&&base.a[r*W8+k]>0;
+function go(){const u=+$('#x').value,x=u*2+8,y=$('#y').value*8,R=copyOf(base),s=SPR.robin[fr&7],sq=stamp(R,dir>0?s:flipSpr(s),x,y);let sh=0;
+ for(const i of sq){if(base.a[i])sh++;if(!base.a[i]||$('#r').value==='1')R.a[i]=4;}
+ show(c,R,0,0,3);c.lineWidth=1;
+ if($('#s').checked){c.fillStyle='rgba(255,90,90,.35)';for(let i=0;i<576;i++)if(base.a[i]){const k=i%32-2;if(k>=0&&k<28)c.fillRect(k*24,(i>>5)*24,24,24);}}
+ if($('#t').checked){c.strokeStyle='#fff';c.lineWidth=2;for(const i of sq)c.strokeRect((i%32-2)*24+1,(i>>5)*24+1,22,22);}
+ $('#o').textContent=`Robin touches ${sq.size} squares. ${sh} of them already belong to the scenery.`;}
+let t=0;player($('#p'),dt=>{t+=dt;if(t<45)return;t=0;let u=+$('#x').value,x=u+4,r=+$('#y').value,k=x>>2;
+ if(!(x&3)){const e=dir>0?k+3:k-1;if(solid(r+1,e)||solid(r+2,e))dir=-dir;}
+ u+=dir;if(u>107||u<1)dir=-dir;$('#x').value=Math.max(0,Math.min(108,u));fr=(u>>1)&7;go();});
+for(const i of['x','y','r','s','t'])$('#'+i).oninput=go;go();
+</script></html>

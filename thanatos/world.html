@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The journey</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>The journey</h1>
+<p class="lead">At full speed the trip takes more than ten minutes. The plan for it is 30 bytes long. The rest is dice that always fall the same way.</p>
+<div class="lab"><b id="planes">Fly through the land</b><canvas id="c" width="768" height="384" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><button id="dice">New dice</button><label><input type="checkbox" id="tint"> Mark the nearest plane</label></div>
+<div class="row"><label style="flex:1">Place <input type="range" id="x" min="0" max="3000" value="300"></label></div>
+<div class="row"><label style="flex:1">Planes <input type="range" id="n" min="1" max="12" value="12"></label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">The game's lists, pictures and planes, but dice from your browser. Roads are left out.</p></div>
+<h2>Thirty bytes</h2>
+<div class="lab"><b>The whole route</b><canvas id="r" width="768" height="120" style="width:100%"></canvas>
+<div class="row"><label style="flex:1">Skill <input type="range" id="k" min="1" max="8" value="1"></label></div>
+<p id="p" aria-live="polite"></p>
+<p class="cap">Each box is one place, about ten screens wide at the distance of the dragon.</p></div>
+<p>Each byte has two halves. One says how many places follow. The other one says what they are: open land, sea, cave or castle grounds. Skill 1 has 64 places. On harder levels, every fourth byte gets a bigger count, and the same route grows to 104 places.</p>
+<h2>Dice from the ROM</h2>
+<p>Which hill, which tree? A program could call a random number. But then the land would change whenever you turn round. It could also store the answer, but that needs memory.</p>
+<p>Thanatos reads the ROM, the program that was built into every Spectrum. To us its bytes look random. They never change, and they cost nothing. The number of a place picks a byte, and this byte picks another stretch of the ROM. There, one byte decides for each spot: two bits say whether anything stands there, and four bits choose from a short list.</p>
+<pre><code>LD  A,(DE)     <i>; DE points into the ROM</i>
+AND $C0        <i>; one chance in four: nothing here</i>
+LD  A,(DE)
+INC DE
+JR  Z,empty
+AND $0F        <i>; otherwise a number from 0 to 15</i>
+CP  C          <i>; reduce it to the length of the list</i></code></pre>
+<p>Fly back, and every tree is where it was. <a href="../quazatron/notes.html">Quazatron</a> from the same year takes random numbers from the ROM too, but mixes them so that they don't repeat.</p>
+<h2>Planes</h2>
+<p>Real perspective needs a division for each dot. Here every thing stands on one of twelve planes, and the division has been done in advance. A plane knows how many dots to move for each step of the dragon, and where its ground is.</p>
+<div class="scroll"><table id="t"><tr><th>Plane</th><th>Dots per step</th><th>Ground at row</th></tr></table></div>
+<p>The nearest plane moves four times as fast as the farthest. Things keep their size, because pictures can't be scaled. Each plane simply has pictures drawn for its distance: tiny towers at the back, big rocks in front.</p>
+<p>The game goes through the planes from back to front and paints over what is there. Nothing has to be sorted. In open country all this takes about a fifth of the time.</p>
+<h2>Not quite smooth</h2>
+<p>The whole picture is made new each time, and things can stand at any dot. They don't jump from cell to cell. But there are only seven to eight pictures a second. The game doesn't wait for the TV beam either, so a picture can be torn now and then.</p>
+<footer>Route <code>$739D</code>, planes <code>$870E</code>, scenery <code>$8742</code>, dice at <code>$1000</code> and <code>$2800</code> in the ROM. My copy chose the same things at the same places as the game in all 2,686 pictures of a trip along the route, 57,652 decisions. It also agreed in 18,942 positions on the screen. Length of a place: 3,008 steps.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),page0=new Uint8Array(256);page0.set(unb64(SCRIPT));let D;
+function dice(){D=Uint8Array.from({length:256},()=>Math.random()*256|0);draw();}
+const names=['open land','sea','cave','castle'];
+function draw(){const cam=+$('#x').value+1504,n=+$('#n').value,P=picture();let k=0,cnt=0;const L=LAND[0];
+ for(let pl=0;pl<12;pl++)for(const[q,y,ids]of L){if(q!==pl)continue;for(let i=0;i<8;i++){const v=D[(k++)&255];if(v<64||pl>=n)continue;const id=ids[(v&15)%ids.length],wx=i*752+pl*211-400,[w]=PLANES[pl];if(wx<cam-w||wx>=cam+w)continue;
+   const[X]=project(wx,cam,0,pl),Y=y<0?PLANES[pl][2]:y;cnt++;if(id&128)paint(P,shape(id&127),X,Y,0,0x80);else if(OBJECTS[id])for(const t of place(unb64(OBJECTS[id]),page0,X,Y))paint(P,t.s,t.x,t.y,t.flags,$('#tint').checked&&pl===near(n)?6:t.col);}}
+ show(c,P,3);$('#o').textContent=`${n} of 12 planes, ${cnt} things in reach. The farthest moves ${(PLANES[0][1]/128).toFixed(2)} dots per step, the nearest shown ${(PLANES[n-1][1]/128).toFixed(2)}.`;}
+const near=n=>Math.max(...LAND[0].map(e=>e[0]).filter(v=>v<n));
+for(const i of['x','n','tint'])$('#'+i).oninput=draw;$('#dice').onclick=dice;
+player($('#play'),d=>{const x=$('#x');x.value=(+x.value+d*.12)%3000;draw();});dice();
+const r=$('#r').getContext('2d'),CO=['#4ade80','#4dabf7','#adb5bd','#ff6b6b'];
+function route(){const s=+$('#k').value-1,hi=(s+(s>>1))*8&0xF0,J=JOURNEY.map((b,i)=>i%4===1?b&15|hi:b),A=[];J.forEach((b,i)=>{for(let k=0;k<=b>>4;k++)A.push([b&3,i]);});
+ r.fillStyle='#15171c';r.fillRect(0,0,768,120);const cols=52,w=14;A.forEach(([t,i],n)=>{const x=16+(n%cols)*w,y=16+(n/cols|0)*36;r.fillStyle=CO[t];r.fillRect(x,y,w-2,24);});names.forEach((t,i)=>{r.fillStyle=CO[i];r.fillRect(16+i*150,96,14,14);text(r,t,36+i*150,109);});
+ $('#p').textContent=`Skill ${s+1}: ${A.length} places from ${J.length} bytes.`;}
+$('#k').oninput=route;route();
+$('#t').insertAdjacentHTML('beforeend',[0,3,6,9,11].map(i=>`<tr><td>${i+1}</td><td>${(PLANES[i][1]/128).toFixed(2)}</td><td>${PLANES[i][2]}</td></tr>`).join(''));
+</script></html>

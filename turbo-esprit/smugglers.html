@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A crime that happens without you</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/city.js"></script>
+<main>
+<h1>A crime that happens without you</h1>
+<p class="lead">Park the car and do nothing. Somewhere in the city the deal still goes through.</p>
+<h2>Dots on a map</h2>
+<p>An armoured car and two smugglers' cars at a time are kept in short records of ten bytes. Each says: from this crossing to that one, so far along, and this is my job. In each round they move on a little, wherever you are. That costs about 1,000 processor cycles, next to nothing.</p>
+<p>When one of them drives into your street, it gets a place among the real cars, with a number in the <a href="traffic.html">strip of memory</a>. Now you can see it, chase it and shoot at it. When it leaves, it goes back to being a dot on the map.</p>
+<h2>The plot</h2>
+<p>I sat still for 9,000 rounds, about half an hour, and wrote down what the records said. The armoured car drives to a secret crossing and waits there by going round the block. Four cars come in from the edge of the city, one after another, and meet it. Each then drives to a hiding place of its own. At last the armoured car heads for an exit. Messages from your headquarters give you hints on the way.</p>
+<h2 id="plan">Five streets ahead</h2>
+<p>How does a smuggler find his way? He can't see the whole city. At every crossing he tries all possible routes of up to five streets. One-way streets count, and turning back is not allowed. Then he picks the best end point:</p>
+<ol><li>First, the route that passes <b>you</b> the fewest times.</li><li>Then, the one that ends nearest to the goal.</li><li>Then, the shortest.</li></ol>
+<p>He drives one street, and thinks again. On the way to a hiding place he looks only three streets ahead, and near a meeting only two.</p>
+<div class="lab"><b>Send a smuggler through Wellington</b>
+<canvas id="c" width="576" height="576" style="width:100%"></canvas>
+<div class="row"><label>A tap on the map moves <select id="w"><option value="you">you</option><option value="car">the smuggler</option><option value="goal">the goal</option></select></label><label>Streets ahead <input type="range" id="d" min="1" max="5" value="5"></label></div>
+<div class="row"><button id="p"></button><button id="s">One crossing</button><button id="r">Start again</button></div>
+<div class="row"><label><input type="checkbox" id="a" checked> He avoids you</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Real map, my own copy of the planner. The start and the goal are my choice, not places from the game. Red is the smuggler, green his goal, yellow is you. Try three streets ahead: on this trip he drives round and round.</p></div>
+<h2>Does it matter that he avoids you?</h2>
+<p>I let the same 60 games run twice, up to 3,000 rounds each. I stood still every time. In one half I changed a single instruction, so that the planner no longer counted you. Then smugglers came into my street 126 times. In the real game it was 33.</p>
+<h2>The price of short sight</h2>
+<p>Someone who sees only three streets ahead can get caught behind a gap in the map. Every turn he makes looks sensible, and still he ends up where he was. In one of my games a smuggler drove round the same eight crossings more than 20 times, until I stopped the run.</p>
+<p>How often does it happen? I let my copy drive all trips from every crossing that can be a meeting place to the hiding places, in all starting directions. Of 1,664 trips, 206 never arrive. In the second city it is more than one in five. Trips to the meeting look five ahead, and there only 4 of 208 fail.</p>
+<p>For you it is a gift: a car going in circles is easy to catch. I don't think it was planned.</p>
+<h2>Can I trust the copy?</h2>
+<p>I gave the game and my copy the same 1,600 questions, 400 for each city. The answers were the same every time. They also agreed in more than 9,000 decisions during running games. The longest search took 208,000 processor cycles, about three TV pictures. It happens only when a car comes to a crossing, so you hardly feel it.</p>
+<footer>Records at <code>$785E</code>, <code>$7868</code> and <code>$7872</code>. Planner <code>$DCE8</code>, entry into your street <code>$DA97</code> and <code>$DC5F</code>. The experiment changed the instruction at <code>$DD7D</code>. Try <code>tools/routes.py</code> with your own snapshot.</footer>
+</main>
+<script>
+const S=18,cv=$('#c'),c=cv.getContext('2d'),m=city(0),start={car:[4,26],goal:[26,26],you:[15,24]};
+let car,h,trail,seen,msg,done,acc=0;const P=v=>v*S+S/2,Q=v=>(31-v)*S+S/2;
+function reset(){car=[...start.car];h=2;trail=[[...car]];seen={};msg='Press play, or move one crossing at a time.';done=false;acc=0;draw();}
+function step(){if(done)return;const dep=+$('#d').value,a=$('#a').checked?start.you:[255,255],[b,d,n]=route(m,car[0],car[1],h,dep,...start.goal,...a);
+  const key=car+','+h;seen[key]=(seen[key]||0)+1;
+  if(d===255){h^=2;const[x,y]=STEP[h];if(blocked(m,...car)[h]){msg='No way out of here.';done=true;draw();return;}msg='A dead end. He has to turn back.';car=[car[0]+x,car[1]+y];}
+  else{h=d;car=[car[0]+STEP[d][0],car[1]+STEP[d][1]];msg='He compared '+n+' routes and went '+['north','east','south','west'][d]+'.'+(b[0]?' He could not find a way around you.':'');}
+  trail.push([...car]);if(seen[key]>1)msg+=' He has been here before, in the same direction. He is going in circles.';
+  if(car[0]===start.goal[0]&&car[1]===start.goal[1]){msg='He arrived after '+(trail.length-1)+' streets.';done=true;}
+  if(car[0]<0||car[1]<0||car[0]>31||car[1]>31){msg='He left the city.';done=true;}
+  draw();}
+function draw(){drawCity(c,m,S,false);c.strokeStyle='#ff6b6b';c.lineWidth=3;c.beginPath();trail.slice(-60).forEach(([x,y],i)=>i?c.lineTo(P(x),Q(y)):c.moveTo(P(x),Q(y)));c.stroke();
+  for(const[v,k]of[[start.goal,COL.g],[start.you,COL.y],[car,COL.r]]){c.fillStyle=k;c.beginPath();c.arc(P(v[0]),Q(v[1]),9,0,7);c.fill();c.strokeStyle='#000';c.lineWidth=2;c.stroke();}
+  $('#o').textContent='Looking '+$('#d').value+' streets ahead. '+msg;}
+const pl=player($('#p'),dt=>{acc+=dt;if(acc>300){acc=0;if(done){if(trail.wait=(trail.wait||0)+1,trail.wait>8)reset();}else if(trail.length>150)reset();else step();}},false);
+$('#s').onclick=()=>{pl.pause();step();};$('#r').onclick=reset;$('#d').oninput=()=>{reset();};$('#a').onchange=reset;
+cv.onclick=e=>{const v=cellAt(cv,e,S);if(!blocked(m,...v).includes(0)){msg='There is no street at that place.';draw();return;}start[$('#w').value]=v;if($('#w').value==='you')draw();else reset();};reset();
+</script></html>

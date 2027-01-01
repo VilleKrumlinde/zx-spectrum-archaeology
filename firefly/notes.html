@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Firefly: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods, and what I am not sure about.</p>
+<h2>The two games of timing</h2>
+<p><b>Generator.</b> You need four collected parts to open one. Two pictures light up in turn. Fire on the right one and the generator is gone. Fire on the wrong one and you lose shield. I tried both (<code>$A778</code>).</p>
+<p><b>Teleporter.</b> A light runs around a ring of 16 lamps. Stop it on a lamp of the right colour three times. After each hit it turns around and runs faster: a step takes 4 TV pictures, then 3, then 2. One miss costs fuel and shield. Three hits took me to the partner teleporter (<code>$AA2E</code>).</p>
+<h2>Enemies</h2>
+<p>There are eight places for enemies, pickups and their shots, 12 bytes each. The first byte is a number that picks a routine from a table. Some fly straight and turn at walls. Some drift on a wave taken from a table of 64 numbers. Some wait, and then leave their path to circle around a point, with a growing or shrinking ring (<code>$9208</code>, table at <code>$8964</code>).</p>
+<p>Shots aimed at you follow a straight line at any angle. The game stores the two distances and steps along the longer one. That is the well-known method of Bresenham, one pixel step at a time and without division (<code>$9EED</code>).</p>
+<p>Each sector names four kinds of enemy, and one list decides which one comes next (<code>$8990</code>).</p>
+<h2>Stars behind everything</h2>
+<p>A star is only drawn if its byte on the screen is empty. So stars pass behind walls and ships without any sorting. At full speed the world moves 4 pixels per update and the stars only 1, so they look far away. There are eight, and one of them gets a new random place in every second update (<code>$A354</code>).</p>
+<h2>A game of chance on the chart</h2>
+<p>At a teleport square your ship jumps between the five rows, up to 30 times. Press fire on the second or fourth row, and the square is yours. Otherwise you slide back to the left edge. During the slide, random columns of the chart turn by one place (<code>$B2E9</code>). I read this part in the code and did not play all of it.</p>
+<h2>One digit at a time</h2>
+<p>The score has eight large digits. Only one is drawn in each update, in turn. Cobra does the same (<code>$A0C6</code>).</p>
+<h2>Dice</h2>
+<p>All chance comes from a shift register of 24 bits. Only 20 of them matter for what comes next, and it repeated after 130,305 steps in my test. While you are in the menus and on the chart it keeps running, so the moment you press a button decides the dice (<code>$AD26</code>).</p>
+<h2>Every joint fits</h2>
+<p>A shifted wall piece shows up to six pixels of its left neighbour. In the registers that neighbour is always the same one. So a map could easily show a wrong edge. I compared all 23,220 places in the 24 sectors where a wall starts, ends or continues. None shows a wrong pixel.</p>
+<h2>Shared code</h2>
+<p>I compared the snapshots byte by byte, counting identical runs of 12 bytes or more with at least six different values. Firefly shares about 800 bytes with Cobra, 690 with Terra Cresta, 590 with Green Beret and 440 with Mikie. These are mostly tools: dice and screen addresses (112 bytes in one piece), the routine that shifts textures, a text printer, the keyboard table, and sprite loops. The identical pieces support the credits, but they don't show who wrote which part.</p>
+<h2>Hidden text</h2>
+<p>The screen for choosing keys keeps six letters in a row, one for each control. In the program they start out as "JOFFA!". They are overwritten before you can see them. There are some other texts in the memory that were not meant for players.</p>
+<h2>How I worked</h2>
+<p>I found no published disassembly and read the code from a memory snapshot, which was taken on the title page. It ran in a small emulator with the real 48K ROM. A script chose the first sector and then steered at random. For single tests I changed memory: which sector is entered, where the ship is, or how many parts it carries.</p>
+<p>The picture above the top list is what the TV beam reads, not what is in memory at one moment. Those differ here, see <a href="stars.html">Stars</a>.</p>
+<h2>Limits</h2>
+<ul><li>I never won a sector by playing. I set the counter that says "all generators done" to see the end.</li><li>Times were measured in the first sector without the slowdown from shared video memory. An approximation of it gave the same 25 updates a second.</li><li>I read the unlocking sequence at the end of a chart, but didn't run it.</li><li>The names "part", "generator" and "shield" are mine. The manual may use others.</li><li>Sources give 1987 or 1988. The text in the program says 1987, and the databases list 1988.</li><li>The speaker's sound was read from the code and from logged port writes. I did not listen to it.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Scripts: <code>tools/world.py</code> and <code>tools/timing.py</code>.</footer>
+</main>
+</html>

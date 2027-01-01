@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The dragon</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>The dragon</h1>
+<p class="lead">It is half as wide as the screen and it bends smoothly. The trick is never to store it whole.</p>
+<div class="lab"><b>Take it apart</b><canvas id="c" width="768" height="400" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><button id="step">One step</button><label>Pose <select id="pose"><option value="fly">Flying</option><option value="fire">Fire, straight</option><option value="up">Fire, upwards</option><option value="down">Fire, downwards</option><option value="walk">Near the ground</option></select></label></div>
+<div class="row"><label style="flex:1">Parts <input type="range" id="n" min="1" max="16" value="16"></label></div>
+<div class="row"><label><input type="checkbox" id="j" checked> Show the joints</label><label><input type="checkbox" id="ap"> Pull apart</label><label><input type="checkbox" id="mi"> Mirror</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Yellow dots are joints. The last part added is drawn in yellow. Pictures, joints and scripts are the game's own.</p></div>
+<h2>Joints</h2>
+<p>The skeleton is a list of 16 parts, in the order in which they are painted. The far leg comes first and the tail last. Before the list is used, there is a row of empty slots for points. A part says: "put me at point 2". Its picture says: "and leave point 3 at my other end".</p>
+<p>So the neck hangs on the body, the head on the neck, and the jaw and the flame on the head. To look up, the game swaps the picture of the neck for a bent one. That picture has its end somewhere else. Head, jaw and fire move there by themselves.</p>
+<pre><code><i>; HL = a point that belongs to this picture, E,D = where the picture is</i>
+LD  A,(HL)     <i>; which slot?</i>
+LD  E,A
+INC HL
+LD  A,E'       <i>; place of the picture</i>
+ADD A,(HL)     <i>; plus the distance stored with it</i>
+LD  (DE),A     <i>; write the point, ready for the next part</i></code></pre>
+<p class="cap">Shortened. The same happens for the height.</p>
+<h2>A tiny script for each part</h2>
+<p>Most parts don't name a picture. They name a place in a page of scripts, which is just a list of pictures to show one after the other. Each part steps at its own pace: each time, every second time, every fourth, or by chance. That's why the jaw and the tail don't look mechanical.</p>
+<div class="scroll"><table><tr><th>In the script</th><th>Meaning</th></tr>
+<tr><td>a picture number</td><td>Show this one.</td></tr>
+<tr><td>7</td><td>Show nothing and go on at once.</td></tr>
+<tr><td>go to</td><td>Continue there. This makes loops.</td></tr>
+<tr><td>maybe go to</td><td>One chance in eight to take the jump.</td></tr>
+<tr><td>write</td><td>Change any bytes in memory. It can hang up a new part, for example.</td></tr></table></div>
+<p>All creatures share one page of 205 bytes. The last order is the strong one. When the dragon changes between flying legs and landing legs, a script runs to its end and then rewrites the legs in the skeleton itself.</p>
+<h2>What it costs</h2>
+<p>The 42 pictures for flying, walking and fire take 2,916 bytes, and the skeleton 56. One single picture of the whole dragon with a raised wing would need over 1,000 bytes, and even the wing and the legs alone give many combinations.</p>
+<p>The price is time. The dragon is painted piece by piece, which takes almost half of each round. The game shows seven to eight pictures a second.</p>
+<h2>Used again</h2>
+<p>After the second castle, other dragons come after you. They have their own skeleton with 13 parts, in cyan, but the pictures are yours. Spiders and soldiers are built by the same routine. So are the things in the landscape that have several parts.</p>
+<p>The Spectrum can't turn pictures cheaply, but it can mirror them. All pictures face right. For the other direction the painter starts at the opposite side and looks up each byte in a table of reversed bytes. Joints need no second version: their distance just changes sign at the end.</p>
+<footer>Skeleton <code>$7A99</code>, scripts <code>$7700</code>, joints <code>$7400</code>, walker <code>$7BD0</code>, painter <code>$7DF6</code>, table of pictures <code>$7228</code>, mirrored bytes <code>$5B00</code>. My copies placed and painted the dragon exactly like the game in all 40 pictures compared, and did 422 steps of the scripts correctly. Steps by chance were counted as right if one of the possible outcomes matched.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),NAMES=['far leg','far foot','body','neck','head','jaw','tip of the snout','flame','near leg','near foot','an empty place','the rider','wing, inner part','wing, outer part','tail','tip of the tail'];
+let o=pose('fly'),f=0;const rnd=()=>Math.random()*256|0;
+function draw(){const n=+$('#n').value,P=picture(128),ap=$('#ap').checked,mir=$('#mi').checked;P.ink.fill(0);
+ const m=o.m.slice();if(mir)m[0]^=128;let L=place(m,o.page,mir?140:112,70).slice(0,n);const bx=128,by=64;
+ if(ap)L=L.map(q=>{const mx=q.x+(q.s.w||0)/2,my=q.y-(q.s.h||0)/2;return{...q,x:Math.round(q.x+(mx-bx)*.42),y:Math.round(q.y+(my-by)*.7)};});
+ L.forEach((q,i)=>paint(P,q.s,q.x,q.y,q.flags,i===L.length-1&&n<16?6:q.col));show(c,P,3,0,8);
+ if($('#j').checked&&!ap){c.fillStyle=COL.y;for(const q of L)for(const[a,b]of q.left){const X=(mir?140-a:112+a)*3,Y=(70+b)*3+8;c.beginPath();c.arc(X,Y,5,0,7);c.fill();}}
+ const q=L[L.length-1];$('#o').textContent=(n<16?`Part ${n}, ${NAMES[n-1]}: ${q.s.h?'':'nothing to show right now. '}`:'All 16 parts. ')+(q.s.h&&n<16?`a picture of ${q.s.w} by ${q.s.h-2} dots, ${q.s.picBytes} bytes, hung on point ${q.joint}.`:'')+` Pictures in use: ${L.reduce((a,q)=>a+(q.s.picBytes||0)+(q.s.maskBytes||0),0)} bytes with outlines.`;}
+function step(){animate(o.m,o.page,f++,rnd);draw();}
+let t=0;player($('#play'),d=>{t+=d;if(t>130){t=0;step();}});
+$('#step').onclick=step;$('#pose').onchange=()=>{o=pose($('#pose').value);draw();};for(const i of['n','j','ap','mi'])$('#'+i).oninput=draw;draw();
+</script></html>

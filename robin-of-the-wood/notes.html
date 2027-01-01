@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robin of the Wood: field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, methods and what I am not sure about.</p>
+<h2 id="frame">The frame is your health</h2>
+<p>Energy is a number that starts at 15. Each hit takes one away. The fourteenth is the last. The number becomes a colour directly: the upper bits choose white, yellow, light blue, green, purple, red or blue, and the lowest bit chooses bright or dark. Then the two rows of colour squares under the picture are painted with it. The conversion is ten short instructions (<code>$C3FC</code>).</p>
+<h2 id="gold">A bishop with a timetable</h2>
+<p>A bishop and his guard walk through the forest. They have eight possible routes, each only four bytes: first screen, last screen. They move in real time on the map, even when you are far away. I logged them for 12,000 TV pictures without visiting, and they walked back and forth along their three screens.</p>
+<p>Beat the guard and the bishop drops two bags of gold. Then he is gone until you leave his row of the map. After that he starts again on another route. He also counts: with six bags about, he stops coming. Since the Ent takes three bags for each weapon, the supply never runs dry and never piles up (<code>$BDDE</code>).</p>
+<h2>A deal that always fits</h2>
+<p>There are 30 hiding places. At the start, six get an extra life, then flowers and quivers follow in random numbers. In 300 fresh games I counted 7 to 9 flowers and 9 to 11 quivers. If a place is taken, the next free one is used. The most that can be asked for is 28, so the search always ends. When something is used up, new ones are placed (<code>$D87D</code>). Your start, the Ent and the hermit's hut each have a few possible screens as well.</p>
+<h2>The refresh counter as a die</h2>
+<p>Most random numbers come straight from the register that counts memory refreshes. For better ones the counter also picks a byte from the lower half of memory, which is mixed in (<code>$D32F</code>).</p>
+<h2>Two voices, three levels</h2>
+<p>The Spectrum's speaker is a switch. To play two notes at once, the title music adds them: none on, one on, or both on. Each case is a different value sent to the sound port, using the speaker bit and the cassette bit. I saw all three in the output. On a real machine the last two differ only slightly in loudness, so I can't say how much it helps.</p>
+<p>Before each note there is a short crackle of random clicks, which works as a drum (<code>$8F79</code>).</p>
+<p>At the start of a game you hear a recording of 1,376 single bits. It is played 11 times, each time slower and so deeper. I can't tell what was recorded (<code>$918D</code>).</p>
+<h2>Interrupts through the ROM</h2>
+<p>Sound effects during the game are made by the interrupt. Its address is read from a stretch of the ROM that is full of the value 255. That leads to the last byte of memory, where a jump has been placed. The jump takes its distance from the first byte of the ROM. This is a well-known trick of the time, and it saves a 257-byte table.</p>
+<h2>A shapeless hermit</h2>
+<p>The hermit wanders near his hut and once per life he heals you and gives you an extra life. His animation pointer is set when he turns round for the first time, but not at the start. In the first seconds after loading it points to nothing. I put Robin next to the hut at once, and the hermit was a heap of coloured squares. A normal player can hardly get there in time.</p>
+<h2>How I worked</h2>
+<p>I read nearly all of the program, about 12 KB of code. Then I wrote my own copies of the screen builder, the walking test and the guards, and compared them with the running game. A small program walked Robin through the forest at random. In those runs I kept his energy full, and sometimes set his place directly.</p>
+<h2>Limits</h2>
+<ul><li>I didn't play the game to the end. I saw the final screen only by placing Robin there.</li>
+<li>Times are measured without the slowdown of video memory. With an approximation of it, they were about the same: 0.14 seconds to enter a screen, 0.8 of a TV picture per turn.</li>
+<li>Close combat I read but did not test.</li>
+<li>I named the figures with the help of the instructions. They don't mention the boars or the bishop, so those names are mine, from the pictures.</li>
+<li>I did not find out who programmed the Spectrum version. Sources list five people without their jobs.</li>
+<li>I don't know which release of the tape this snapshot comes from.</li></ul>
+<footer>The game belongs to its rights holders and is not included. Short data excerpts are shown for commentary. Sources: <a href="https://en.wikipedia.org/wiki/Robin_of_the_Wood">Wikipedia</a>, <a href="https://games.speccy.cz/data/info/RobinOfTheWood.txt">instructions</a>.</footer>
+</main>
+</html>

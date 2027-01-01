@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Everybody has a clock - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Everybody has a clock</h1>
+<p class="lead">The game begins on Monday at eight. From then on, 24 characters and trains share one clock.</p>
+<h2>Minutes instead of turns</h2>
+<p>In The Hobbit you take a turn, and then everybody else takes one. Here every action has a price in minutes. Opening a door costs one, walking to the next place two, and looking at something very closely five.</p>
+<p>The main loop is short. It moves the clock on by one minute. Then it goes through a list of 24 entries. Each says who it is, where the person is in their script, and when they will be free. If that time has come, the person does one thing, and the price is added.</p>
+<pre>for ever:
+    clock = clock + 1 minute
+    for each of the 24 in the list:
+        if clock &gt;= free[who]:
+            minutes = do one step of script[who]
+            free[who] = free[who] + minutes</pre>
+<p>So a quick person can do several things while you examine a chair. And a wait of an hour is nothing special: your own entry gets a later time, and all others go on living through each of these minutes.</p>
+<h2 id="hold">A day without you</h2>
+<p>I let the game run while the player only waited in Baker Street. Lestrade and a local policeman, Chief Constable Straker, went to work without me. Now hold somebody back, and see what happens to the plan.</p>
+<div class="lab">
+<div class="row"><label>Hold back <select id="v"><option value="normal">nobody</option><option value="notrains">all trains</option><option value="nostraker">Straker</option><option value="nocabs">the cabbies</option></select></label><button id="p" aria-label="Play or pause the day">Play</button><label style="flex:1">Time <input id="t" type="range" min="0" max="435" value="0"></label></div>
+<canvas id="c" width="760" height="330" style="width:100%" aria-label="Chart of where Lestrade and Straker are between 08:00 and 15:15"></canvas>
+<p id="o" class="big" aria-live="off"></p>
+<p class="cap">Recorded from four runs of the real game. Yellow is Lestrade, blue is Straker. Places are put together in rough groups.</p>
+</div>
+<p>Without trains, Lestrade stays on platform three. Without cabs, he sits in one that never moves. Without Straker, he gets to Leatherhead and waits at the station for a man who doesn't come. Nothing in the program says "if there is no train". It is just what follows when everybody uses the same world.</p>
+<p>Without your help, the game is over at three in the afternoon. I started it with twelve different random numbers, and the end came at 15:00 each time. In the three runs with somebody held back, it didn't come by 15:15.</p>
+<h2>What it costs</h2>
+<p>In this day, until the end, the list was served 11,274 times, and 14,151 script lines were carried out. That sounds like a lot, but most are trains and people that wait. I measured how long a Spectrum needs for it:</p>
+<div class="scroll"><table><tr><th>You type</th><th>Game time</th><th>Real time</th></tr>
+<tr><td>a simple command</td><td>1 to 2 minutes</td><td>0.5 to 1.4 s</td></tr>
+<tr><td>WAIT UNTIL, one hour ahead</td><td>60 minutes</td><td>9 and 10.5 s</td></tr>
+<tr><td>WAIT UNTIL, a longer wait</td><td>83 minutes</td><td>15.9 s</td></tr>
+<tr><td>nothing at all</td><td>5 minutes</td><td>after 59.9 s</td></tr></table></div>
+<p>The last line is an old friend from The Hobbit, which waits for you after 23 seconds. The manual of Sherlock says about 30. In my tests it was a minute, twice.</p>
+<h2>And later?</h2>
+<p>Lord of the Rings has the same list of people with scripts, but it went back to turns. There, a turn takes five seconds or more. In Sherlock I never saw one game minute that slow.</p>
+<footer>Main loop $A068, one minute $BFD9, list $9860 (24 entries of 8 bytes: who, script address, three saved bytes, next time). Prices are in the first byte of each verb. Times measured at 3.5 MHz without the slowdown from shared video memory. Characters were held back by setting their next time to 65,535. You can repeat the four runs with <code>tools/day.py</code>.</footer>
+<nav class="next" aria-label="Next pages"><a href="index.html">&larr; Start</a><a href="scripts.html">Life as a script &rarr;</a></nav>
+</main>
+<script>
+const PL=['London, street','in a cab','London station','train','Leatherhead station','main street',"Mrs Brown's house","Mrs Jones's house"],c=$('#c').getContext('2d');
+const X=t=>150+t*(600/435),Y=l=>24+l*36,clk=t=>hex2((480+t)/60|0)+':'+hex2(t%60);function hex2(n){return String(n|0).padStart(2,'0');}
+let t=0;const at=(L,t)=>{let r=null;for(const [a,b] of L)if(a<=t)r=b;return r;};
+function line(L,col,dy){c.strokeStyle=col;c.lineWidth=3;c.beginPath();let on=0,y=0;for(const [a,b] of L){if(a>t)break;const ny=Y(b)+dy;if(on){c.lineTo(X(a),y);c.lineTo(X(a),ny);}else c.moveTo(X(a),ny);y=ny;on=1;}if(on){c.lineTo(X(t),y);c.stroke();c.fillStyle=col;c.beginPath();c.arc(X(t),y,6,0,7);c.fill();}}
+function draw(){const d=DAY[$('#v').value];if(d.end&&t>d.end)t=d.end;c.fillStyle='#15171c';c.fillRect(0,0,760,330);
+PL.forEach((n,i)=>{c.fillStyle='#262a33';c.fillRect(150,Y(i),600,1);text(c,n,142,Y(i)+5,COL.dim,'14px system-ui,sans-serif','right');});
+for(let h=0;h<8;h++){c.fillStyle='#262a33';c.fillRect(X(h*60),14,1,276);text(c,(8+h)+':00',X(h*60),312,COL.dim,'13px system-ui,sans-serif','center');}
+line(d.S,COL.c,3);line(d.L,COL.y,-3);
+if(d.end&&t>=d.end)text(c,'The end',X(d.end)-8,Y(0)+5,COL.r,'bold 15px system-ui,sans-serif','right');
+$('#t').value=t;const a=at(d.L,t),b=at(d.S,t);$('#o').textContent=clk(t)+(a===null?'':'  Lestrade: '+PL[a]+'. Straker: '+PL[b]+'.');}
+$('#t').oninput=e=>{t=+e.target.value;draw();};$('#v').onchange=()=>{t=0;draw();};let acc=0;
+player($('#p'),dt=>{acc+=dt;if(acc>60){acc=0;if(t<435){t+=2;draw();}}});draw();
+</script></html>

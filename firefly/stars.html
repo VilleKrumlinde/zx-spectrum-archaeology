@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shown every other time</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/world.js"></script>
+<main>
+<h1>Shown every other time</h1>
+<p class="lead">The TV shows 50 pictures a second, and the game makes 25. What happens in the extra picture?</p>
+<h2>One update, two pictures</h2>
+<p>This is a typical update, measured in the first sector. Time runs to the right. The yellow line is the TV beam, which draws the playfield from top to bottom, twice.</p>
+<div class="lab"><b>Who works when</b>
+<canvas id="a" width="760" height="250" style="width:100%"></canvas>
+<p class="cap">Widths are middle values from 600 updates. After "next programs" the game makes sound until the next start.</p></div>
+<p>At the start, stars, sparks and shots are added to the finished picture, just in time before the beam arrives. The beam shows everything. But the painter is already following close behind, about 20 lines later, and paints the next view from nothing. Stars and shots are gone, and the game never has to erase them.</p>
+<p>Ship and enemies are drawn next, below the beam's back. So in the following picture the TV shows walls, ship and enemies, but no stars and no shots. Then the circle starts again.</p>
+<div class="lab"><b>Separate the two pictures</b>
+<canvas id="b" width="760" height="300" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Show <select id="s"><option value="2">both in turn, slowly</option><option value="0">only the first picture</option><option value="1">only the second picture</option><option value="3">as the eye sees it</option></select></label></div>
+<p class="cap">A sketch with the real ship. The eight dots around it are shots that you haven't fired yet. They circle the ship, so the ring shows how many are left.</p></div>
+<p>At 25 flashes a second, small bright dots shimmer a little. For stars, sparks and shots that looks right. For a wall it would be terrible. I recorded 60 pairs of pictures exactly as the beam reads them. In every pair the picture with stars contained everything that the other one had.</p>
+<p>In two long runs I also compared every sprite byte with the beam, 553,000 bytes in all. Not one was late.</p>
+<h2 id="home">Stars that fly home</h2>
+<p>When you enter a sector, 64 stars fly in from everywhere and meet near the middle. To plan that, you would need a starting place and a speed for each star that fit together. The game is lazier:</p>
+<ol><li>Put all stars in the middle, each with a random speed.</li><li>Let them fly outwards for 32 steps, without drawing anything.</li><li>Turn all speeds around, and now show it.</li></ol>
+<div class="lab"><b>Unseen flight, then the show</b>
+<canvas id="h" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="q">Enter a sector</button><label><input type="checkbox" id="v"> show the unseen part</label></div>
+<p class="mono" id="t"></p></div>
+<p>In the real game the 64 stars started spread over a square of 123 by 123 pixels. After 32 steps they were all back within a box of 12 by 12. The show runs for 40 steps, so they overshoot a little. The same routine, without the turn, makes the explosion of stars when a sector ends.</p>
+<p>There is one more neat detail. Each step erases the star at the old place and draws it at the new one. In the very first step there is nothing to erase. So the game replaces the erase call with a call to an empty routine, and puts the real one back after one round.</p>
+<footer>Main loop <code>$911E</code>, stars <code>$A354</code>, sparks <code>$A445</code>, shots <code>$9A82</code>, painter <code>$A141</code>. Star flight <code>$B5A9</code> and <code>$B61B</code>. Times without contention; with an approximation of it, the painter ends about 13 lines later and nothing changes in the order. Every update in my runs took exactly two pictures.</footer>
+</main>
+<script>
+const a=$('#a').getContext('2d'),F=69888,px=t=>10+t/(2*F)*740;
+[['stars, sparks, gauges, shots',748,18971,COL.y],['painter',18971,65231,COL.c],['ship, enemies',65231,75167,COL.g],['steering and enemy logic',75167,93421,'#c79bf2'],['next programs',93421,95713,COL.r],['sound',95713,2*F,'#4b5563']].forEach(([n,s,e,k],i)=>{if(!i){a.fillStyle='#15171c';a.fillRect(0,0,760,250);}a.fillStyle=k;a.fillRect(px(s),110,px(e)-px(s),34);a.fillRect(10+(i%3)*250,172+Math.floor(i/3)*30,16,16);text(a,n,32+(i%3)*250,185+Math.floor(i/3)*30,'#ddd','14px system-ui,sans-serif');});
+for(let k=0;k<2;k++){const s=k*F+14336,e=s+128*224;a.strokeStyle=COL.y;a.lineWidth=2;a.strokeRect(px(k*F)+1,30,px(F)-px(0)-2,70);a.beginPath();a.moveTo(px(s),34);a.lineTo(px(e),96);a.stroke();text(a,k?'second picture: no stars, no shots':'first picture: everything',px(k*F)+4,22,'#eee','14px system-ui,sans-serif');}
+const b=$('#b').getContext('2d'),ship=unb64(D.SHIP);let tm=0,st=[...Array(14)].map((_,i)=>[(i*137)%700+20,(i*71)%270+15]);
+function pic(){const md=+$('#s').value,full=md===0||md===3||(md===2&&Math.floor(tm/600)%2===0);b.fillStyle='#000';b.fillRect(0,0,760,300);b.fillStyle=COL.c;for(let i=0;i<28;i++)b.fillRect(20+i*26,30,16,22);bits(b,ship,3,24,332,110,4,'#eee',null);
+ b.globalAlpha=md===3?.5:1;if(full){st.forEach(([x,y])=>{b.fillStyle='#eee';if(y<26||y>56)b.fillRect(x,y,4,4);});for(let i=0;i<8;i++){const g=tm/900+i*Math.PI/4;b.fillStyle=COL.c;b.fillRect(374+Math.cos(g)*88,154+Math.sin(g)*88,12,12);}}b.globalAlpha=1;
+ text(b,md===3?'stars and shots at half brightness':full?'first picture':'second picture',12,290,COL.y,'15px system-ui,sans-serif');}
+player($('#p'),dt=>{tm+=dt;pic();});$('#s').onchange=pic;pic();
+const h=$('#h').getContext('2d');let S=[],ph=0,nn=0,ac=0,run=0;
+function reset(){S=[...Array(64)].map(()=>({x:128+Math.floor(Math.random()*8),y:64+Math.floor(Math.random()*8),dx:Math.random()<.5?-2:2,dy:Math.random()<.5?-2:2,a:Math.random(),b:Math.random(),p:0,q:0}));ph=0;nn=0;}
+function adv(){S.forEach(s=>{s.p+=s.a;if(s.p>=1){s.p--;s.x+=s.dx;}s.q+=s.b;if(s.q>=1){s.q--;s.y+=s.dy;}});nn++;if(!ph&&nn===32){S.forEach(s=>{s.dx=-s.dx;s.dy=-s.dy;});ph=1;nn=0;}else if(ph&&nn===40)run=0;}
+function sky(){h.fillStyle=ph?'#000':'#15171c';h.fillRect(0,0,760,330);h.fillStyle=ph?COL.c:'#666';S.forEach(s=>h.fillRect(s.x*2.6+40,s.y*2.4,5,5));text(h,ph?'speeds turned around, step '+nn+' of 40':'outwards, step '+nn+' of 32 (not shown in the game)',12,318,COL.dim,'14px system-ui,sans-serif');
+ const X=S.map(s=>s.x),Y=S.map(s=>s.y);$('#t').textContent=`box around all stars: ${Math.max(...X)-Math.min(...X)+1} by ${Math.max(...Y)-Math.min(...Y)+1} pixels`;}
+$('#q').onclick=()=>{reset();if(!$('#v').checked)while(!ph)adv();run=1;sky();};
+const tick=()=>{if(run&&++ac%4===0){adv();sky();}requestAnimationFrame(tick);};requestAnimationFrame(tick);reset();while(!ph)adv();sky();
+</script></html>

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Castle walls</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Castle walls</h1>
+<p class="lead">A wall that towers over the dragon and turns as you pass. It is drawn with a handful of lines.</p>
+<div class="lab"><b>Fly past the wall</b><canvas id="c" width="768" height="384" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><label><input type="checkbox" id="l"> Lines only</label><label><input type="checkbox" id="g"> Show the cells</label></div>
+<div class="row"><label style="flex:1">Place <input type="range" id="x" min="-280" max="280" value="-150"></label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Bright red: dots. Darker red: cells that got only a colour. In the game both look the same.</p></div>
+<h2>Corners in the landscape's own space</h2>
+<p>The <a href="world.html#planes">planes</a> give the perspective. The wall runs from the farthest plane to the eleventh, straight towards you. Its upper edge has three points, on planes 1, 6 and 11, with heights of 30, 88 and 140. The lower edge has three as well. The wall even gets taller towards you, more than perspective would ask for.</p>
+<p>Each point needs two multiplications, one for its place and one for its height. Lines join them. Roads and rivers in the fields are made in the same way.</p>
+<h2>Smear, then colour</h2>
+<p>Filling a shape dot by dot is slow. The game goes through the wall in columns, one cell wide. It starts at the sky and looks for the first cell with red ink. That's where the line is. From there it goes down and adds each row of dots to the next one. A dot of the line pulls a curtain behind it.</p>
+<pre><code>XOR A          <i>; an empty row of dots</i>
+LD  B,8
+OR  (HL)       <i>; add the dots found here</i>
+LD  (HL),A     <i>; and write all of them back</i>
+ADD HL,DE      <i>; one row down</i>
+DJNZ -4</code></pre>
+<p>After the last cell of the line, no dots are needed any more. The rest of the column is set to red paper. That's one byte for 64 dots. Then the same is done from the grass upwards for the lower edge.</p>
+<div class="cols"><img src="img/wall-lines.png" alt="The game's hidden picture after drawing the lines: only the thin upper and lower edge of a wall"><img src="img/wall-filled.png" alt="The same picture a moment later, with the wall filled in solid red"></div>
+<p class="cap">Left: my stop in the middle of the work. Right: just after filling.</p>
+<h2>The gatehouse</h2>
+<p>The front with its windows faces you. It is a strip of stored tiles on the dragon's own plane. The dots of the tiles are inverted on the way, so the windows come out black on red paper.</p>
+<p><img src="img/gate.png" width="512" alt="The dragon flies through a tall red castle front with rows of pointed windows and battlements"></p>
+<p>At the castle the dragon is stopped until the gate has given way to enough fire. The wall is painted first, together with the farthest plane. Everything nearer is painted over it.</p>
+<footer>Wall <code>$8CE5</code>, smear <code>$8DC9</code>, lines <code>$8320</code> and <code>$8411</code>, points at <code>$77ED</code>, front <code>$8CA2</code>. The formula for height was checked with 399 points while flying past. A frame with a large wall costs up to about 114,000 cycles for it, about a thirtieth of a second. My fill follows the steps of the game, but I compared it with the original only by eye.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),W=2000,TOP=[[0,0],[0,30],[5,88],[10,140]],LOW=[[0,0],[5,2],[10,4]];let dir=1;
+function draw(){const cam=W+ +$('#x').value,P=picture();P.ink.fill(0);for(let i=0;i<12*32;i++)P.ink[i]=1;
+ const pt=([pl,h])=>project(W,cam,h,pl);for(const E of[TOP,LOW])for(let i=1;i<E.length;i++)line(P,pt(E[i-1]),pt(E[i]));
+ const a=pt(TOP[0])[0]>>3,b=pt(TOP[3])[0]>>3,solid=new Uint8Array(512);let r={cells:0,bytes:0};const only=$('#l').checked;if(!only)r=smear(P,Math.min(a,b),Math.max(a,b),solid);
+ const s=3;c.fillStyle='#000';c.fillRect(0,0,768,288);c.fillStyle=INK[1];c.fillRect(0,288,768,96);
+ for(let i=0;i<512;i++)if(solid[i]){c.fillStyle='#a31d1d';c.fillRect((i&31)*24,(i>>5)*24,24,24);}
+ c.fillStyle='#ff4d4d';for(let y=0;y<128;y++)for(let x=0;x<256;x++)if(P.pix[y*256+x]&&!solid[(y>>3)*32+(x>>3)])c.fillRect(x*s,y*s,s,s);
+ if($('#g').checked){c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=1;c.beginPath();for(let i=0;i<=32;i++){c.moveTo(i*24,0);c.lineTo(i*24,384);}for(let i=0;i<=16;i++){c.moveTo(0,i*24);c.lineTo(768,i*24);}c.stroke();}
+ $('#o').textContent=only?'Two edges, five short lines.':`${r.bytes} bytes of dots smeared, ${r.cells} cells filled with one byte each. As dots they would be ${r.cells*8} bytes.`;}
+for(const i of['x','l','g'])$('#'+i).oninput=draw;
+player($('#play'),d=>{const x=$('#x');let v=+x.value+dir*d*.08;if(v>280||v<-280)dir=-dir;x.value=v;draw();});draw();
+</script></html>

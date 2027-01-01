@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The ship never moves</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/world.js"></script>
+<main>
+<h1>The ship never moves</h1>
+<p class="lead">It turns, drifts, bounces and burns fuel. But it is always drawn at the same place, and the program makes good use of that.</p>
+<h2>Eight feelers</h2>
+<p>How does the game know that you touch a wall? It doesn't calculate anything. Around the ship are eight fixed bytes of screen memory, each eight pixels wide and one line high. After the walls are painted, and before the ship is drawn, the game looks at them. If a byte isn't empty, something is there.</p>
+<p>Each feeler comes with a direction: away from it. That direction becomes your new speed.</p>
+<div class="lab"><b>Push the wall against the ship</b>
+<canvas id="c" width="760" height="400" style="width:100%;touch-action:none;cursor:move"></canvas>
+<div class="row"><label>wall x <input type="range" id="x" min="0" max="100" value="62"></label><label>wall y <input type="range" id="y" min="0" max="80" value="20"></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Drag the wall, or use the sliders. Yellow boxes are the feelers at their real places. The arrow is the push. In the game you steer, but it is the walls that move, just like here.</p></div>
+<p>The whole list takes 32 bytes: for each feeler an address, a push left or right, and a push up or down. I switched each feeler on by hand, by writing one byte on the screen. All eight pushed in the direction of the table.</p>
+<p>The order of drawing decides what is solid. Walls and two solid objects in each sector are drawn before the test. Enemies, teleporters and generators are drawn after it, so they don't push you. The game handles them by other rules.</p>
+<h2>Colours that stay put</h2>
+<p>The Spectrum has one pair of colours for each square of 8 by 8 pixels. That is a problem for anything that moves, because its colours jump from square to square. This ship doesn't move across the squares. So the game can give its cabin, wings and flame their own colours. For each of the eight main directions there is a short list of squares for the flame. An enemy that flies over the ship borrows those colours for a moment.</p>
+<h2>Weight</h2>
+<p>Speed has a direction and a strength. Holding the joystick adds 16 to the strength in every update, and letting go takes some away. The strength is subtracted from a counter, and each time the counter runs out, the world moves by two pixels. This happens twice per update. So you speed up gently, without any multiplication. At full speed the world moves 4 pixels per update. You cross a whole sector in about ten seconds.</p>
+<footer>Feelers <code>$9A13</code>, list at <code>$8F68</code>. Ship picture drawn at <code>$9B8F</code>, always to <code>$40EF</code>, 16 directions of 72 bytes. Colours <code>$A4B3</code>. Speed <code>$9BDE</code> and <code>$9C1A</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),ship=unb64(D.SHIP),S=6,OX=250,OY=110;
+// x and y in pixels from the ship's corner, then the push
+const F=[[8,-9,0,1],[16,2,-1,1],[24,12,-1,0],[16,22,-1,-1],[8,32,0,-1],[0,22,1,-1],[-8,12,1,0],[0,2,1,1]];
+function draw(){const wx=+$('#x').value-40,wy=+$('#y').value-18,W=30,H=12;c.fillStyle='#15171c';c.fillRect(0,0,760,400);
+ c.strokeStyle='#262932';c.lineWidth=1;for(let i=-5;i<11;i++){c.beginPath();c.moveTo(OX+i*8*S,0);c.lineTo(OX+i*8*S,400);c.stroke();}for(let i=-2;i<7;i++){c.beginPath();c.moveTo(0,OY+i*8*S);c.lineTo(760,OY+i*8*S);c.stroke();}
+ c.fillStyle=COL.c;c.fillRect(OX+wx*S,OY+wy*S,W*S,H*S);
+ let px=0,py=0,n=[];F.forEach(([x,y,a,b],i)=>{const hit=wy<=y&&wy+H>y&&wx<x+8&&wx+W>x;if(hit){n.push(i+1);if(a)px=a;if(b)py=b;}c.fillStyle=hit?COL.r:COL.y;c.fillRect(OX+x*S,OY+y*S-3,8*S,hit?12:6);});
+ bits(c,ship,3,24,OX,OY,S,'#eee',null);
+ if(px||py){const cx=OX+12*S,cy=OY+12*S;c.strokeStyle=COL.g;c.lineWidth=8;c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+px*110,cy+py*110);c.stroke();c.fillStyle=COL.g;c.beginPath();c.arc(cx+px*110,cy+py*110,13,0,7);c.fill();}
+ const nm=(px<0?'left ':px>0?'right ':'')+(py<0?'up':py>0?'down':'');$('#t').innerHTML=`touching feelers: ${n.join(', ')||'none'} &nbsp; push: <b>${nm||'none'}</b>`;}
+$('#x').oninput=$('#y').oninput=draw;let dn=0;const mv=e=>{if(!dn)return;const r=c.canvas.getBoundingClientRect(),k=760/r.width;$('#x').value=Math.round(((e.clientX-r.left)*k-OX)/S-15+40);$('#y').value=Math.round(((e.clientY-r.top)*k-OY)/S-6+18);draw();};
+c.canvas.onpointerdown=e=>{dn=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dn=0;draw();
+</script></html>

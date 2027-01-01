@@ -1,0 +1,1 @@
+siteNav([['index.html','Firefly'],['radar.html','Radar'],['painter.html','Painter'],['ship.html','Ship'],['sectors.html','Sectors'],['stars.html','Stars'],['title.html','Title tune'],['notes.html','Field notes']]);

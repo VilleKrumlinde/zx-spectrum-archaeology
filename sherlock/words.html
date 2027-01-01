@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Words - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Words</h1>
+<p class="lead">The texts hold almost no letters. They are lists of word numbers, with small commands that look at the world.</p>
+<h2>A dictionary that copies from its neighbour</h2>
+<p>The Hobbit stored <a href="../the-hobbit/text.html">one letter per byte</a> and used the spare bits for grammar. Sherlock has the format that <a href="../lord-of-the-rings/words.html">Lord of the Rings</a> also uses, two years later. Words are sorted. Each entry says how many letters it shares with the word before, and then gives the new letters in five bits each. The first letter isn't stored either, because there is an index for it.</p>
+<div class="lab"><label>Words <input id="q" value="wait waited walk wall want was watch water watson" size="40" style="max-width:100%"></label>
+<div class="scroll"><table id="d"></table></div><p id="s" class="big"></p><p class="cap">Your words, packed by the game's rule. Each word also needs two bytes for its class, its ending and the two counts.</p></div>
+<p>The real dictionary has 593 words with 2,980 letters. It takes 2,551 bytes, including the class of each word. 30 words only point to a synonym.</p>
+<h2>Sentences with commands inside</h2>
+<p>The 32 most useful words take one byte, the others two. Bytes below 32 are commands: print who is acting, print "your" or "his", pick one of several texts at random. Other commands ask for the time of day. So one text is enough for every greeting.</p>
+<div class="lab"><div class="row"><label>Who acts <select id="a"><option value="you">you</option><option value="watson">Watson</option><option value="maid">the maid</option><option value="old">the old man</option></select></label><label>Time <input id="h" type="range" min="0" max="23" value="8"> <output id="ho"></output></label><button id="n">Roll the dice</button></div>
+<div class="scroll"><table id="b"></table></div><p id="o" class="big"></p><p class="cap">My own sentence, built with the game's kinds of commands. Half of the time, the greeting is a simple "hello".</p></div>
+<p>I asked Watson for a greeting at all 24 hours. He says good morning from six until one, good afternoon until eight, and good evening after that, also at five in the morning. About half of the time he just said hello.</p>
+<p>About 2,700 words of messages fit into 6,754 bytes. Written out they would be about 14,300 letters. That is without the parts that are filled in while the game runs, and without the descriptions of places and things.</p>
+<h2>Descriptions nobody wrote</h2>
+<p>"In Watson's armchair there is Watson. Watson is carrying the daily chronicle." There is no such text in the game. Things are inside, on or carried by other things, and the program walks through this tree and says what it finds. Places are described in the same way: each way out names the door that is in it. By night, a street isn't described at all, because it is too dark.</p>
+<h2>One routine for speaking and listening</h2>
+<p>The list of verbs holds numbers of dictionary words. It is used to understand you, and again to print what was done. I exchanged two of these numbers in memory. Then the game understood HAIL YOUR DOOR, did what OPEN does, and printed "You hail your door".</p>
+<h2>It asks back</h2>
+<p>OPEN DOOR isn't clear if there are two of them, and the game asks which one you mean. It knows commands joined by AND or THEN. Orders and facts in quotes go through the same grammar as your own commands.</p>
+<footer>Letter index $5D80, dictionary from $5DC0, short words $67B7, messages $67F7 to $8258, commands $A55D, endings $A85C, verbs $8259. Sizes from my own decoder: every word number in the messages leads to a word, and the messages end exactly where the verbs begin. You can repeat the count with <code>tools/words.py</code>.</footer>
+<nav class="next" aria-label="Next pages"><a href="evidence.html">&larr; Proof</a><a href="notes.html">Field notes &rarr;</a></nav>
+</main>
+<script>
+function pack(){const w=[...new Set($('#q').value.toLowerCase().split(/[^a-z]+/).filter(Boolean))].sort();let prev='',h='<tr><th>Word</th><th>Kept</th><th>New letters</th><th>Bytes</th></tr>',sum=0,let_=0;
+ for(const x of w){let k=0;if(prev[0]===x[0]){while(k<7&&k+1<x.length&&prev[k+1]===x[k+1])k++;}const n=x.slice(1+k),b=2+Math.ceil(n.length*5/8);sum+=b;let_+=x.length;h+='<tr><td>'+x+'</td><td>'+k+'</td><td class="mono">'+(n||'-')+'</td><td>'+b+'</td></tr>';prev=x;}
+ $('#d').innerHTML=h;$('#s').textContent=let_+' letters in '+sum+' bytes, '+2*w.length+' of them for the class and the counts';}
+$('#q').oninput=pack;pack();
+const WHO={you:['you','your'],watson:['Watson','his'],maid:['the maid','her'],old:['the old man','his']};let dice=.3;
+function say(){const [n,p]=WHO[$('#a').value],you=$('#a').value==='you',h=+$('#h').value;$('#ho').textContent=String(h).padStart(2,'0')+':30';
+ const g=dice<.5?'hello':h<6||h>=20?'good evening':h<13?'good morning':'good afternoon';
+ const P=[['who is acting',n],['word, with an ending','open'+(you?'':'s')],['your or his',p],['word','umbrella'],['word','and'],['word, with an ending','say'+(you?'':'s')],['random, then time of day','"'+g+'"']];
+ $('#b').innerHTML='<tr><th>In the text</th>'+P.map(x=>'<td>'+x[0]+'</td>').join('')+'</tr><tr><th>Printed</th>'+P.map(x=>'<td><b>'+x[1]+'</b></td>').join('')+'</tr>';
+ const s=P.map(x=>x[1]).join(' ')+'.';$('#o').textContent=s[0].toUpperCase()+s.slice(1);}
+$('#a').onchange=say;$('#h').oninput=say;$('#n').onclick=()=>{dice=Math.random();say();};say();
+</script></html>

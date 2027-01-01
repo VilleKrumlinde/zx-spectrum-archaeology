@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The radar is the map</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/world.js"></script>
+<main>
+<h1>The radar is the map</h1>
+<p class="lead">Most games keep a map in memory and draw a small copy for the player. Here the small copy does the real work.</p>
+<h2>One dot, one block</h2>
+<p>A sector is 1,024 by 1,024 pixels, and it wraps around at the edges. The radar in the panel is 64 by 64 dots. So one dot stands for 16 by 16 pixels, which is exactly one piece of wall. The radar is not a rough sketch. It answers the question "is there a wall here?" perfectly.</p>
+<p>And that is how the game uses it. An enemy's position is turned into a dot on the radar, and the game reads that dot from the picture on your TV.</p>
+<div class="lab"><b>Change what the enemy believes</b>
+<canvas id="c" width="760" height="330" style="width:100%;touch-action:none;cursor:crosshair"></canvas>
+<div class="row"><button id="p"></button><button id="w">Wipe the radar</button><button id="r">Restore</button><label>Pen <select id="k"><option value="1">adds a wall dot</option><option value="0">removes dots</option></select></label></div>
+<p class="mono" id="t"></p>
+<p class="cap">Left: the radar. Draw on it. Right: the world around one enemy, painted from the real map, which you can't change here. The walls are a real sector. The enemy's flight is simplified: it only turns when the dot ahead is lit.</p></div>
+<h2>I tried it in the real game</h2>
+<p>I let the same scripted flight run twice. The second time I erased the radar first.</p>
+<div class="scroll"><table><tr><th></th><th>Radar as it is</th><th>Radar wiped</th></tr>
+<tr><td>Times an object asked about a dot</td><td>2,702</td><td>4,224</td></tr>
+<tr><td>It was really inside a wall</td><td>38</td><td>165</td></tr>
+<tr><td>The answer was "wall"</td><td>49</td><td>11</td></tr></table></div>
+<p>With an empty radar, objects drift through walls. The 11 remaining answers probably come from the blinking marks that the game keeps drawing.</p>
+<p>Those marks are a funny side effect. Generators and teleporters are shown as small blobs of 2 by 2 dots. To an enemy, a lit dot is a lit dot, so the blobs are solid too. In another run, all nine wrong answers in 3,334 questions came from such blobs.</p>
+<h2>Keeping the player out of it</h2>
+<p>Your own position is a small cross on the radar. It would be a wall that follows you around. So the game removes the cross before the enemies move, and puts it back afterwards. It uses <code>XOR</code>, which flips dots: drawing the same cross a second time erases it.</p>
+<pre><code>9657  CALL $AD4D       <i>; where on the screen is this dot?</i>
+965A  LD A,E
+965B  AND 7
+965D  LD E,A
+965E  LD D,$8C         <i>; table: one bit for each of 8 places</i>
+9660  LD A,(DE)
+9661  AND (HL)         <i>; HL is a byte of the panel</i>
+9662  RET              <i>; zero: free. not zero: wall</i></code></pre>
+<p>When you win a sector, the radar is erased line by line from the bottom. The code clears the map in memory at the same pace, 32 bytes for each line. The world disappears together with its picture.</p>
+<p>In other games of this collection the picture also serves as a map: <a href="../starquake/index.html">Starquake</a> reads its colours, and <a href="../chaos/index.html">Chaos</a> follows a line of dots.</p>
+<footer>Question <code>$9617</code>, radar drawn by <code>$A398</code>, player's cross <code>$9CD2</code>, wipe at the end <code>$96A3</code>. Radar corner at pixel 100, 128. Measured in the first sector with random steering.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),m=unpack(unb64(D.M12)),tex=unb64(D.T2),R=new Uint8Array(4096),K=4,X0=12,Y0=40;
+function restore(){for(let y=0;y<64;y++)for(let x=0;x<64;x++)R[y*64+x]=pieceAt(m,x,y)[0]?1:0;}restore();
+let ex=490,ey=460,dx=3,dy=2,inside=0,turns=0,asked=0;
+const at=(x,y)=>((y>>4)&63)*64+((x>>4)&63);
+function step(){asked++;if(R[at(ex+dx*4,ey)]){dx=-dx;turns++;}if(R[at(ex,ey+dy*4)]){dy=-dy;turns++;}if(R[at(ex+dx,ey+dy)]){dx=-dx;dy=-dy;}ex=(ex+dx)&1023;ey=(ey+dy)&1023;if(pieceAt(m,ex>>4,ey>>4)[0])inside++;draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);c.fillStyle='#000';c.fillRect(X0,Y0,64*K,64*K);c.fillStyle='#eee';for(let i=0;i<4096;i++)if(R[i])c.fillRect(X0+(i&63)*K,Y0+(i>>6)*K,K,K);
+ c.fillStyle=COL.r;c.fillRect(X0+(ex>>4)*K-2,Y0+(ey>>4)*K-2,K+4,K+4);
+ const s=2,ox=296,oy=Y0,wx=ex-112,wy=ey-64;view(c,m,tex,wx,wy,ox,oy,s,COL.c);
+ c.fillStyle=COL.r;c.beginPath();c.arc(ox+112*s,oy+64*s,11,0,7);c.fill();
+ const g=R[at(ex,ey)],w=pieceAt(m,ex>>4,ey>>4)[0];text(c,'radar, 64 by 64 dots',X0,28,COL.dim,'14px system-ui,sans-serif');text(c,'the world around the enemy',ox,28,COL.dim,'14px system-ui,sans-serif');
+ $('#t').innerHTML=`dot here: ${g?'lit':'dark'} &nbsp; wall here: ${w?'yes':'no'} &nbsp; turns: ${turns} &nbsp; steps inside a wall: <b class="${inside?'bad':'good'}">${inside}</b>`;}
+const pl=player($('#p'),step);$('#w').onclick=()=>{R.fill(0);draw();};$('#r').onclick=()=>{restore();inside=turns=0;draw();};
+let dn=0;const mv=e=>{if(!dn)return;const r=c.canvas.getBoundingClientRect(),k=760/r.width,x=Math.floor(((e.clientX-r.left)*k-X0)/K),y=Math.floor(((e.clientY-r.top)*k-Y0)/K);for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const a=x+i,b=y+j;if(a>=0&&b>=0&&a<64&&b<64)R[b*64+a]=+$('#k').value;}draw();};
+c.canvas.onpointerdown=e=>{dn=1;c.canvas.setPointerCapture(e.pointerId);mv(e);};c.canvas.onpointermove=mv;c.canvas.onpointerup=()=>dn=0;draw();
+</script></html>

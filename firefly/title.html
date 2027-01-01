@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A tune that plays a piano</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/world.js"></script>
+<main>
+<h1>A tune that plays a piano</h1>
+<p class="lead">The speaker has two positions, in and out. The title tune makes two voices, drums and a light show from that.</p>
+<h2>Stretching the pulse</h2>
+<p>A note is a regular series of pulses. How <b>often</b> they come decides the pitch. How <b>long</b> each pulse lasts decides the colour of the sound: a short pulse is thin and nasal, a long one is round and louder.</p>
+<p>Firefly keeps two numbers for each voice, the length of the pulse and the length of the short pause behind it. Every few TV pictures it takes one from the pause and adds one to the pulse. The sum stays the same, so the pitch does too. But each note opens up while it sounds.</p>
+<div class="lab"><b>One note, over time</b>
+<canvas id="c" width="760" height="240" style="width:100%"></canvas>
+<div class="row"><label>step <input type="range" id="s" min="0" max="8" value="0"></label><button id="p"></button></div>
+<p class="mono" id="t"></p>
+<p class="cap">The values are those of the second voice in a note I recorded: pulse 1, pause 14, up to pulse 9, pause 6.</p></div>
+<p>The two voices take turns in one loop. Each counts down its own pitch. When one reaches zero, it makes its pulse, and the loop goes on. The <a href="../cobra/sound.html">music of Cobra</a> had two counters as well, but there they made one note fuller.</p>
+<h2>Drums from the system program</h2>
+<p>A drum is a short burst of noise. Noise needs irregular numbers. Instead of storing some, two of the three drums I heard in the log read the computer's own built-in program, the ROM, and use its bytes as waiting times or as speaker positions. One starts at address <code>$005A</code> and stops at the first zero. The other takes 20 bytes from <code>$0F18</code>.</p>
+<p>In 900 TV pictures I counted 84 drums. 76 came from the ROM.</p>
+<pre><code>F0BB  LD HL,$0F18      <i>; somewhere in the ROM</i>
+F0BE  LD D,10
+F0C0  LD B,(HL)        <i>; a byte of the system program...</i>
+F0C1  DJNZ $F0C1       <i>; ...is how long we wait</i>
+F0C3  LD A,$18
+F0C5  OUT ($FE),A      <i>; speaker out</i></code></pre>
+<h2>The piano</h2>
+<p>A table gives the place of every note on the keyboard at the bottom of the screen: a column, and whether it is a black or a white key. When a voice starts a note, the game gives the old key its colour back and lights the new one. Only colours change, one byte each time, so it costs almost nothing. The first voice is red and the second is purple.</p>
+<h2>Sound during play</h2>
+<p>In the sectors there is no music, but there are effects. They use what is left of each update, 30 percent in my run. An effect is a list of bytes, one for each update. An even byte is a tone that slides down until time is up, an odd one is noise. The loop stops when the interrupt sets a bit in the register <code>R</code>. Smith used that trick before, and <a href="../cobra/sound.html#flag">Cobra's page</a> explains it.</p>
+<footer>Player loop <code>$EF5A</code>, pulse change <code>$F02C</code>, drums <code>$F0AC</code>, <code>$F0BB</code>, <code>$F0D4</code>, key table <code>$EB33</code>, lights <code>$F140</code>. Effects <code>$AE94</code>. The tune itself is not reproduced here.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let tm=0;
+function draw(){const k=+$('#s').value,hi=1+k,lo=14-k,T=56,u=760/(T*3.2);c.fillStyle='#15171c';c.fillRect(0,0,760,240);c.strokeStyle=COL.c;c.lineWidth=3;c.beginPath();c.moveTo(0,170);for(let n=0;n<4;n++){const x=n*T*u+20;c.lineTo(x,170);c.lineTo(x,70);c.lineTo(x+hi*u,70);c.lineTo(x+hi*u,170);}c.lineTo(760,170);c.stroke();
+ for(let n=0;n<4;n++){const x=n*T*u+20;c.fillStyle='rgba(74,222,128,.3)';c.fillRect(x,70,hi*u,100);c.fillStyle='rgba(255,212,59,.18)';c.fillRect(x+hi*u,70,lo*u,100);}
+ text(c,'same distance: same pitch',24,210,COL.dim,'14px system-ui,sans-serif');text(c,'green: pulse   yellow: the pause that shrinks',24,40,COL.dim,'14px system-ui,sans-serif');$('#t').textContent=`pulse ${hi}   pause ${lo}   together ${hi+lo}`;}
+$('#s').oninput=draw;player($('#p'),dt=>{tm+=dt;if(tm<400)return;tm=0;$('#s').value=(+$('#s').value+1)%9;draw();},false);draw();
+</script></html>

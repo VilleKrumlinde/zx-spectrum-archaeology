@@ -24,7 +24,7 @@ There is no Spectrum ROM inside. Calls to it are counted and skipped, apart from
 
 ## Scripts for each game
 
-Run them from the project folder, with your snapshot as the first argument. The last four games also need the 48K ROM as the second one.
+Run them from the project folder, with your snapshot as the first argument. Where the list says `ROM`, give your copy of the 48K ROM as the second one.
 
 On 31 December 2026 I corrected how the emulator counts the refresh register, which many games use as dice. Every comparison with a game still holds. Averages from random play can differ a little from the numbers on older pages.
 
@@ -88,5 +88,15 @@ On 31 December 2026 I corrected how the emulator counts the refresh register, wh
 | `rebelstar/tools/shots.py SNAPSHOT ROM [SHOTS]` | Fires many shots and compares hits and end points |
 | `chaos/tools/mind.py SNAPSHOT ROM [GAMES] [restore]` | Predicts the computer wizards and counts their dice |
 | `chaos/tools/sight.py SNAPSHOT ROM [GAMES]` | Predicts every line of sight from the screen |
+| `firefly/tools/world.py SNAPSHOT ROM` | Unpacks all 24 sectors and compares the painted picture with the game |
+| `firefly/tools/timing.py SNAPSHOT ROM` | What happens when in an update, and the radar experiment |
+| `robin-of-the-wood/tools/forest.py SNAPSHOT ROM` | Builds all 320 screens and compares them with the game |
+| `robin-of-the-wood/tools/guards.py SNAPSHOT ROM [PICTURES]` | Predicts every step of the guards |
+| `sherlock/tools/day.py SNAPSHOT ROM` | Lets a day pass and logs two characters and the trains |
+| `sherlock/tools/words.py SNAPSHOT ROM` | Measures the packed dictionary and messages |
+| `thanatos/tools/dragon.py SNAPSHOT ROM [ROUNDS]` | Puts the dragon together and compares it with the game |
+| `thanatos/tools/heart.py SNAPSHOT ROM` | Where the time goes, and the rule for hits |
+| `turbo-esprit/tools/city.py SNAPSHOT ROM [CITY]` | Prints a city with its traffic lights |
+| `turbo-esprit/tools/routes.py SNAPSHOT ROM [CITY] [QUESTIONS]` | Compares the smugglers' route search with the game |
 
 The scripts use fixed addresses, so they expect snapshots of the same versions as mine.

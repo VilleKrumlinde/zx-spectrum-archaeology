@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lines that stop when they hit something</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/street.js"></script>
+<main>
+<h1>Lines that stop when they hit something</h1>
+<p class="lead">How do you draw a solid street without working out what hides what? You let the picture itself say stop.</p>
+<h2>The problem</h2>
+<p>A street has houses, kerbs, lamp posts, lane markings and side streets. Near things must cover far things. The usual answer is to draw the far things first and paint the near ones on top. But that is wasteful, because much of the work is painted over.</p>
+<p>Turbo Esprit goes the other way, from near to far. It only ever adds ink. Two small routines do the clever part:</p>
+<ul><li>A <b>run</b> starts at a point and goes left or right. It lays down a pattern, and stops at the first dot of ink it meets.</li><li>A <b>curtain</b> is eight dots wide and falls down with a chequered pattern. Each of its eight threads stops alone, when it meets ink.</li></ul>
+<p>The edge of a near house is already ink when the far houses are drawn. So the roof of a far house runs up to the near wall and ends there. Nobody had to calculate where.</p>
+<div class="lab"><b>A street, drawn with the game's own steps</b>
+<canvas id="c" width="672" height="288" style="width:100%"></canvas>
+<div class="row"><label>Street <select id="k"><option value="0">wide street</option><option value="1">another street</option></select></label><button id="p"></button><button id="all">Show it all</button></div>
+<div class="row"><label>Steps drawn <input type="range" id="n" min="0" max="1065" value="0"></label></div>
+<div class="row"><label><input type="checkbox" id="x"> Lines ignore ink</label><label><input type="checkbox" id="s"> Colour the sky</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">I recorded these steps while the game drew two real streets. Played back, they give the same picture as the game, byte for byte. Tick "Lines ignore ink" to see what the stopping rule is worth. Cars are added later and are not shown.</p></div>
+<h2>A frame of ink</h2>
+<p>What stops a line that meets nothing? The picture is built in spare memory, a little wider than the view. Two columns on each side and a few rows at the bottom are always full of ink. Every run hits that frame sooner or later. So the routine needs no test for the edge of the picture.</p>
+<pre><code>81C2  INC L          <i>; the next eight dots</i>
+81C3  LD A,(HL)
+81C4  OR A           <i>; any ink here?</i>
+81C5  JR NZ,81CB     <i>; yes: go on dot by dot</i>
+81C7  LD (HL),B      <i>; no: eight dots at once</i>
+81C8  JP 81C2</code></pre>
+<p class="cap">The fast part of a run to the right. There is no count and no test for the edge.</p>
+<h2>Depth from a table</h2>
+<p>A true perspective needs a division for each point. The game never divides. A table has 58 rows, one for each distance, with 12 bytes in each: how high a house stands there, how far apart the kerbs are, and so on. As you drive, things move to the next row of the table.</p>
+<p><a href="../enduro-racer/road.html">Enduro Racer</a> also builds its road from small pieces, and <a href="../space-harrier/floor.html">Space Harrier</a> steps through tables too. Both show open land. Here the sides of the road are full of houses, and that is where the work is.</p>
+<p>The left and the right side of the street are drawn by the same code. Before the second side, the game changes a few instructions in the routine: "move right" becomes "move left". Enduro Racer does the same for a left bend.</p>
+<h2 id="sky">The skyline, turned inside out</h2>
+<p>On the Spectrum a block of 8 by 8 dots has one colour for ink and one for paper. The street is black ink on grey paper. The sky is blue paper. At the roofs both meet, and a block would need three colours.</p>
+<p>So the game looks down each column of blocks from the top. An empty block is sky. In the first block with a roof line it fills in the house below the line, dot for dot, and makes it light ink on blue paper. Further down the normal colours begin. Tick "Colour the sky" above to see it.</p>
+<p>There is a price. Black lines inside such a block come out blue. In the seven streets where I counted, about 15 to 21 of the 336 blocks were turned in this way.</p>
+<h2>What it costs</h2>
+<p>Drawing this street takes about 275,000 processor cycles, or four TV pictures. The cars, posts and people on top take about as long again. Together with the rest, the game shows about five pictures a second. That sounds little, but the street is rich, and your eyes get a lot to hold on to.</p>
+<footer>Street drawing from <code>$7BBE</code>. Runs <code>$8195</code> and <code>$81B7</code>, curtain <code>$8276</code>, perspective table <code>$78C2</code>, sky <code>$876F</code>, picture memory <code>$6400</code>. Replay checked in seven scenes, sky colours and turned dots in 42 views (the one thing left out is the frame row above the picture).</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d'),O=[streetSteps(0),streetSteps(1)];let n=0;
+function draw(){const o=O[+$('#k').value],stop=!$('#x').checked,b=drawSteps(guard(),o,Math.floor(n),stop),at=$('#s').checked?sky(b):null;paintStreet(c,b,at,3);
+  let r=0,u=0;for(let i=0;i<Math.floor(n);i++){if('LR'.includes(o[i][0]))r++;if(o[i][0]==='C')u++;}
+  $('#n').max=o.length;$('#n').value=Math.floor(n);$('#o').textContent=Math.floor(n)+' of '+o.length+' steps: '+r+' runs, '+u+' curtains, and '+(Math.floor(n)-r-u)+' single touches.'+(stop?'':' Nothing stops the lines now, so houses lose their hold.');}
+const pl=player($('#p'),dt=>{const m=O[+$('#k').value].length;if(n>=m+150)n=0;n=Math.min(n+dt*.08,m+150);const v=n;n=Math.min(n,m);draw();n=v;});
+$('#n').oninput=e=>{pl.pause();n=+e.target.value;draw();};$('#all').onclick=()=>{pl.pause();n=O[+$('#k').value].length;draw();};
+$('#k').onchange=()=>{n=Math.min(n,O[+$('#k').value].length);draw();};$('#x').onchange=$('#s').onchange=()=>{n=Math.min(n,O[+$('#k').value].length);draw();};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)n=O[0].length;draw();
+</script></html>

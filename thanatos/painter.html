@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painting it</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Painting it</h1>
+<p class="lead">One routine paints every dragon, tree and soldier. Two small ideas keep the figures clean: outlines made of runs, and a fight for colours.</p>
+<div class="lab"><b>Cut out a figure</b><canvas id="c" width="640" height="384" style="width:100%"></canvas>
+<div class="row"><label>Picture <select id="s"></select></label><label><input type="checkbox" id="m" checked> Cut a hole first</label><label><input type="checkbox" id="k" checked> Show the outline</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Grey stripes stand for any background. Red lines are the outline, one for each run.</p></div>
+<h2>Two numbers in one byte</h2>
+<p>A picture of light dots can just be added to the screen. But then the background shines through the dark parts. So a hole is needed first. It is a little taller than the picture, and covers it from edge to edge.</p>
+<p>Look at one row of the hole. Nearly always it is a single run of dots. Three bits say where the run starts and five bits how long it is, up to 31. That fills exactly one byte. Wider or broken rows use pairs: skip so many, cut so many, and a mark if more follows.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Pictures</th><th>Hole</th><th>Dots</th></tr>
+<tr><td>One byte per row</td><td>157</td><td>2,344 bytes</td><td>4,845 bytes</td></tr>
+<tr><td>Pairs of bytes</td><td>57</td><td>2,032 bytes</td><td>2,683 bytes</td></tr>
+<tr><td>No hole</td><td>39</td><td>none</td><td>1,226 bytes</td></tr></table></div>
+<p>The holes take 4,376 bytes. As pictures they would need 8,634. Cutting is quick too: two small tables give the left and right end of a run, and the middle is just set to zero.</p>
+<p>The painter also knows a fourth kind, with the hole stored as a full picture. No picture in the game uses it.</p>
+<h2>A shorter list of addresses</h2>
+<p>Pictures have different lengths, so a list must say where each one begins. Two bytes each would be normal. Here eight bytes serve seven pictures: one full address, then six lengths to add up. The eighth number of each group is never used for a picture. That's why 7 is free to mean "nothing" in the scripts.</p>
+<h2 id="colour">Who owns the cell?</h2>
+<div class="lab"><b>Dragon in front of hills</b><canvas id="d" width="768" height="384" style="width:100%"></canvas>
+<div class="row"><label style="flex:1">Place <input type="range" id="x" min="0" max="200" value="92"></label></div>
+<div class="row"><label style="flex:1">Height <input type="range" id="y" min="40" max="120" value="92"></label></div>
+<div class="row"><label><input type="checkbox" id="r" checked> Wipe the background in shared cells</label><button id="nw">Other landscape</button></div>
+<p id="p" aria-live="polite"></p>
+<p class="cap">The game's own painter rules. The landscape is a throw of the dice with the game's lists, without roads.</p></div>
+<p>The Spectrum has one ink colour for each cell of 8 by 8 dots. If two figures meet in a cell, one gets the colour of the other. The game has an order: black, blue and red are for the scenery, all other colours for things that matter.</p>
+<p>When a figure enters a cell, it writes its colour there. If the old colour was one of the scenery's, it first wipes the whole cell. Distant hills therefore end at a little step around the dragon. That is much less ugly than green hills. Two figures in strong colours don't wipe each other, and the last one wins.</p>
+<h2>Cut off at the ground</h2>
+<p>The painter stops at the bottom of the picture. This limit is a number inside its own code. For creatures that stand on the ground, the game changes it from 128 to 123 or so for a moment. The feet then sink in, and a falling soldier never sticks out below the grass.</p>
+<footer>Painter <code>$7DF6</code>, holes <code>$8002</code> to <code>$8193</code>, wiping <code>$7FC7</code>, limit <code>$7E6A</code>. In 4,078 calls during play, my copy made the same picture as the game 4,074 times. In the other four, a flame was below the edge of the picture and my test had the height wrong. Sizes are counted over the 253 different pictures in the two tables.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),PICK=[[0x85,'Body'],[0x82,'Neck'],[0xA2,'Tail'],[0x7D,'Wing'],[0x80,'Head, looking down'],[0x94,'Leg']].filter(p=>shape(p[0]).h);
+for(const[v,t]of PICK)$('#s').add(new Option(t,v));
+function one(){const s=shape(+$('#s').value),z=Math.min(12,Math.floor(560/(s.wb*8+4)),Math.floor(350/(s.h+2)));c.fillStyle='#15171c';c.fillRect(0,0,640,384);const ox=40,oy=18;
+ const P={pix:new Uint8Array(32768),ink:new Uint8Array(512),clip:128};for(let y=0;y<128;y++)for(let x=0;x<256;x++)P.pix[y*256+x]=(x+y)%4===0?1:0;const B=P.pix.slice();
+ const Q={pix:new Uint8Array(32768),ink:new Uint8Array(512).fill(4),clip:128};paint(Q,s,2,s.h,0,0x84);P.ink.fill(4);paint(P,s,2,s.h,0,0x84,{nomask:!$('#m').checked});
+ for(let y=0;y<s.h+2;y++)for(let x=0;x<s.wb*8+4;x++)if(P.pix[y*256+x]){c.fillStyle=Q.pix[y*256+x]?INK[4]:'#666';c.fillRect(ox+x*z,oy+y*z,z-1,z-1);}
+ if($('#k').checked){c.fillStyle=COL.r;s.mask.forEach((R,r)=>R.forEach(([a,b])=>{const y=oy+(s.h-r)*z+z/2;c.globalAlpha=.55;c.fillRect(ox+(a+2)*z,y-1,(b-a)*z,2);c.globalAlpha=1;c.fillRect(ox+(a+2)*z-1,y-3,3,6);c.fillRect(ox+(b+2)*z-2,y-3,3,6);}));}
+ $('#o').textContent=`${s.wb*8} by ${s.h-2} dots. Hole: ${s.maskBytes} bytes, ${s.kind===3?'one for each row':'in pairs'}. Stored as a picture it would be ${s.wb*s.h}. Dots: ${s.picBytes} bytes.`;}
+for(const i of['s','m','k'])$('#'+i).oninput=one;$('#s').onchange=one;one();
+const d=$('#d').getContext('2d'),o=pose('fly');let seed=7;
+function land(P){let r=seed;const die=()=>(r=(r*1103515245+12345)&0x7fffffff)>>16&255;for(const[pl,y,ids]of LAND[seed&3])for(let q=0;q<3;q++){const v=die();if(v<64)continue;const id=ids[(v&15)%ids.length],X=q*100+(pl*37)%90-20,Y=y<0?PLANES[pl][2]:y;thing(P,id,X,Y);}}
+function thing(P,id,x,y){if(id&128)paint(P,shape(id&127),x,y,0,0x80);else if(OBJECTS[id])for(const q of place(unb64(OBJECTS[id]),pageS,x,y))paint(P,q.s,q.x,q.y,q.flags,q.col);}
+const pageS=new Uint8Array(256);pageS.set(unb64(SCRIPT));
+function two(){const P=picture();land(P);const b=P.ink.slice(),n0=P.pix.slice();for(const q of place(o.m,o.page,+$('#x').value,+$('#y').value))paint(P,q.s,q.x,q.y,q.flags,q.col,{noclaim:!$('#r').checked});show(d,P,3);
+ let n=0;for(let i=0;i<512;i++)if(P.ink[i]!==b[i]&&b[i]<3){let any=0;for(let r=0;r<8;r++)for(let k=0;k<8;k++)any|=n0[((i>>5)*8+r)*256+(i&31)*8+k];n+=any;}
+ $('#p').textContent=`${n} cells had some background in them. `+($('#r').checked?'It was wiped, so the dragon stays clean.':'It is now mixed with the dragon and has turned green.');}
+for(const i of['x','y','r'])$('#'+i).oninput=two;$('#nw').onclick=()=>{seed=seed*5+3&0xffff;two();};two();
+</script></html>

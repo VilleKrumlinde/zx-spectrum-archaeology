@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The heart</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>The heart</h1>
+<p class="lead">A number from 0 to 255 decides if you live. You never see it. You see and hear how the dragon feels.</p>
+<div class="lab"><b>Tire out a dragon</b><canvas id="c" width="640" height="250" style="width:100%"></canvas>
+<div class="row"><button id="play"></button><label>Now <select id="a"><option value="rest">Resting on the ground</option><option value="slow">Walking slowly</option><option value="run">Running</option><option value="fast">Running flat out</option><option value="air">Flying</option><option value="dash" selected>Flying at top speed</option></select></label></div>
+<div class="row"><button id="hit">Hit by a spear</button><button id="bite">Burned by a dragon</button><button id="re">Start again</button><label>Skill <input type="range" id="k" min="1" max="8" value="1"></label><label>Castles passed <input type="range" id="z" min="0" max="3" value="0"></label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Rules and beat as in the game, at 7.5 rounds a second. The curve shows the hidden number.</p></div>
+<h2>Two gaps make a heartbeat</h2>
+<p>A heart doesn't go tick, tick, tick. It goes lub-dub, pause. The game keeps two waiting times and swaps them after each beat. The short one is an eighth of the hidden number, the long one three eighths, counted in TV pictures.</p>
+<p>At full strength there is a double beat every two and a half seconds. At 60 I measured about 104 a minute, and at 30 nearly 200. With each beat the heart also changes between two shades of red. Below 50 it blinks red and blue, so the alarm is visible too.</p>
+<h2>What wears you out</h2>
+<div class="scroll"><table><tr><th>What you do</th><th>Change</th></tr>
+<tr><td>Walk slowly</td><td>+2 each round</td></tr><tr><td>Stand, or run</td><td>+1 each round</td></tr><tr><td>Run flat out</td><td>nothing</td></tr><tr><td>Fly at normal speed</td><td>nothing</td></tr><tr><td>Hover, or fly flat out</td><td>-1 every fourth round</td></tr><tr><td>Breathe fire on the ground</td><td>-2 each round, on top of the rest</td></tr></table></div>
+<p>So the sky is safe from soldiers, but you can't recover there. You have to come down between the enemies to rest. This one rule gives the game its rhythm.</p>
+<p>Hits count as a basic value, plus the skill, plus two for each castle behind you. On the ground that extra part is doubled. A few heavy blows count that part twice again. Below 20 the heart gives up and the dragon is lost.</p>
+<h2 id="copy">One move copies, cleans and beats</h2>
+<p>The game builds each picture in a hidden place, and then shows it. That needs two big jobs: copy 4,096 bytes, and empty the hidden place for the next picture. Here they are one job. The copier takes two bytes, leaves zeros, and throws the two bytes onto the screen with the stack.</p>
+<pre><code>LD  D,(HL)     <i>; take a byte of the hidden picture</i>
+LD  (HL),C     <i>; leave a zero there</i>
+DEC L
+LD  E,(HL)     <i>; the next one</i>
+LD  (HL),C
+DEC L
+PUSH DE        <i>; both onto the screen</i></code></pre>
+<p>This takes 47 cycles for two bytes, written out 16 times for each row. A plain copy with the processor's own command takes 42 and cleans nothing. The colours follow after each row of cells. All in all it's 131,000 cycles, or 29 percent of a round.</p>
+<h2>Clicks between the rows</h2>
+<p>A beeper needs a click at a steady pace. Usually the program must stop for that. But the copier does 16 rows, and each takes the same time. That is a clock for free.</p>
+<div class="lab"><b>Where the clicks fall</b><canvas id="d" width="640" height="210" style="width:100%"></canvas>
+<div class="row"><button id="lub">Lub</button><button id="dub">Dub</button></div><p id="p" aria-live="polite"></p></div>
+<p>When a beat is due, the copier gets a pattern of eight bits. It turns the pattern by one place per row, and clicks when a one comes out. One pattern has a single one, the other has two. So the two sounds differ in pitch. In my log the clicks were 65,192 cycles apart for one and 32,600 for the other, just as eight and four rows take.</p>
+<p>The interrupt does nothing but count down to the next beat. The sound itself waits for the next copy. At this speed that's at most an eighth of a second, and nobody notices.</p>
+<footer>Hidden number in the code at <code>$CE0E</code>, rules <code>$EF68</code> to <code>$EFCD</code>, damage <code>$CDE8</code>, beat <code>$CD9D</code>, copier <code>$8475</code>, pattern <code>$8559</code>. The rules for flying and walking agreed with the game in all 591 rounds tested, and the rule for hits in all 384 cases that I fed to its own routine. The cost of fire on the ground is read from the code. Cycles are without the slowdown of video memory. With an approximation of it, a copy takes about 138,000.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let h=255,hist=[255],ac=0,bt=0,ph=0,flash=0,n=0,msg='';const G={rest:()=>1,slow:()=>2,run:()=>1,fast:()=>0,air:()=>0,dash:()=>n&3?0:-1};
+const ground=()=>!['air','dash'].includes($('#a').value);
+function add(v){if(h<20)return;h=Math.min(255,h+v);if(h<20){h=Math.max(0,h);msg='The heart has stopped.';}}
+function hurt(b,dbl){let e=+$('#k').value-1+2*$('#z').value;if(ground())e*=2;if(dbl)e*=2;const v=b+e;add(-v);if(h>=20)msg=`That cost ${v}.`;draw();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,640,250);const big=flash>0?1.16:1;c.save();c.translate(95,110);c.scale(big*(ph?1:1.03),big*(ph?1:1.03));c.fillStyle=h<20?'#444':h<50?(flash>0?'#4d6dff':'#ff4d4d'):flash>0?'#ff4d4d':'#b3261e';c.beginPath();c.moveTo(0,55);c.bezierCurveTo(-90,-10,-50,-70,0,-28);c.bezierCurveTo(50,-70,90,-10,0,55);c.fill();c.restore();
+ const X=200,W=420;c.strokeStyle='#333';c.strokeRect(X,20,W,190);c.strokeStyle=COL.r;c.setLineDash([5,5]);c.beginPath();c.moveTo(X,210-20*190/255);c.lineTo(X+W,210-20*190/255);c.stroke();c.setLineDash([]);
+ c.strokeStyle=COL.g;c.lineWidth=2;c.beginPath();hist.forEach((v,i)=>{const x=X+i*W/300,y=210-v*190/255;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();c.lineWidth=1;text(c,'40 seconds',X+W,232,COL.dim,'14px system-ui,sans-serif','right');text(c,'limit',X+6,190,COL.r,'14px system-ui,sans-serif');
+ const per=h>>1;$('#o').textContent=`Hidden number ${h}. `+(h>=20?`${Math.round(3000/per)} double beats a minute. `:'')+msg;}
+player($('#play'),d=>{ac+=d;flash-=d;if(h>=20){bt-=d;if(bt<=0){const a=h>>1,s=(h>>3)+(h>>2&1);bt=(ph?a-s:s)*20;ph^=1;flash=90;}}
+ while(ac>133){ac-=133;n++;if(h>=20)add(G[$('#a').value]());hist.push(h);if(hist.length>300)hist.shift();}draw();});
+$('#hit').onclick=()=>hurt(10);$('#bite').onclick=()=>hurt(0x1E,true);$('#re').onclick=()=>{h=255;hist=[255];msg='';draw();};$('#a').onchange=$('#k').oninput=$('#z').oninput=()=>{msg='';draw();};draw();
+const d=$('#d').getContext('2d');function rows(p,t){d.fillStyle='#15171c';d.fillRect(0,0,640,210);let v=p,k=0;for(let r=0;r<16;r++){const on=v&1;v=v>>1|on<<7;d.fillStyle='#2f3441';d.fillRect(20,8+r*12,330,9);if(on){k++;d.fillStyle=COL.y;d.beginPath();d.arc(372,12+r*12,5,0,7);d.fill();}}
+ let y=1;v=p;d.strokeStyle=COL.y;d.lineWidth=2;d.beginPath();d.moveTo(420,90);for(let r=0;r<16;r++){const on=v&1;v=v>>1|on<<7;if(on){y=-y;}d.lineTo(420+r*12,105-y*15);d.lineTo(432+r*12,105-y*15);}d.stroke();d.lineWidth=1;text(d,'16 rows of cells',24,204,COL.dim,'13px system-ui,sans-serif');text(d,'speaker',420,150,COL.dim,'14px system-ui,sans-serif');$('#p').textContent=`${t}: ${k} clicks, ${k===2?'eight':'four'} rows apart.`;}
+$('#lub').onclick=()=>rows(1,'Lub');$('#dub').onclick=()=>rows(0x11,'Dub');rows(1,'Lub');
+</script></html>

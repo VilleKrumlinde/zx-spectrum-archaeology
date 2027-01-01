@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proof - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Proof</h1>
+<p class="lead">How does a program of 1984 know that you have solved the case? It asks for evidence, like an inspector.</p>
+<h2>Statements</h2>
+<p>You can put a fact in quotes: SAY TO LESTRADE "THE COOK HATED THE MAID". (I made that one up, and so are all examples here.) The game stores a fact in three parts: who, a word like "hated", "owns" or "visited", and whom or what. Eleven words of this kind are in the dictionary.</p>
+<h2>A table of claims</h2>
+<p>The game has a table with 32 entries. Twelve are claims that Lestrade is interested in. The other twenty are the support for them, listed right behind their claim. A support can be one of these:</p>
+<ul><li>two people that you have learned something about</li><li>two things that you have examined yourself</li><li>an earlier claim that you have already proved to him</li><li>a claim with its own list of support, one level deeper</li></ul>
+<p>All supports must hold. If they do, the claim gets a mark, and it can now support others. So the order of your story matters. If something is missing, the answer depends on what is missing: he asks what proof you have, or he doesn't believe that you have the evidence.</p>
+<div class="lab"><p class="big">Who ate the cake?</p>
+<div class="cols"><div><b>What you did</b><p><label><input type="checkbox" id="ev_paw"> examined the paw prints</label><br><label><input type="checkbox" id="ev_flour"> examined the flour</label><br><label><input type="checkbox" id="ev_crumbs"> examined the crumbs</label><br><label><input type="checkbox" id="ev_dish"> examined the empty dish</label><br><label><input type="checkbox" id="ev_anna"> learned something about Anna</label><br><label><input type="checkbox" id="ev_ben"> learned something about Ben</label></p></div><div><b>What you tell the inspector</b><p><button id="cl_kitchen" style="margin:3px 0">The cat was in the kitchen</button><br><button id="cl_visit" style="margin:3px 0">Ben visited Anna</button><br><button id="cl_cake" style="margin:3px 0">The cat ate the cake</button></p></div></div>
+<canvas id="c" width="760" height="250" style="width:100%" aria-label="Tree of claims and support"></canvas>
+<p id="o" class="big" aria-live="polite"></p><div class="row"><button id="r">Start again</button></div>
+<p class="cap">An invented case. The rules are those of the game. I compared my version of them with the game's own routine in 3,600 random situations, and there was no difference.</p></div>
+<p>Anything else you tell him is harmless. "I will think about it", he says. So you can't win by luck with a list of wild guesses, unless you also have the evidence. And what you have "examined" is a plain mark on the thing. The program can't know if you understood what you saw.</p>
+<h2 id="watson">Watson thinks along</h2>
+<p>Tell a fact to Watson, and something else happens. He keeps it in a list, true or not. Then he usually looks through the list, newest first, for a fact that shares a person or thing with the new one. If he finds one, he asks about the two others.</p>
+<div class="lab"><div class="row"><label>Say: the <select id="x"></select></label><label>verb <select id="y"><option>hated</option><option>visited</option><option>owns</option><option>hid</option></select></label><label>the <select id="z"></select></label><button id="s">Tell Watson</button></div>
+<p id="w" class="big" aria-live="polite"></p><ol id="l"></ol>
+<p class="cap">The answers are in my words. One time in ten, he skips the search and only admires you. If you repeat a fact, it moves to the top of the list.</p></div>
+<p>It is a search through a list, with no idea of what a maid is. But in a detective story it feels like a friend who listens. When I told him about a cook, a maid, a gardener and a piano, he asked if there was some connection between the gardener and the maid.</p>
+<h2>A remark you will hardly ever hear</h2>
+<p>Watson has another trick. Later, he should come back to one of your statements and ask how you ever worked it out. The program wants to pick one at random, by counting down through the list. But the jump at the end of the count goes the wrong way.</p>
+<pre>        DJNZ say       <i>; count down. Not zero yet? Then say it. (wrong)</i>
+        CALL next      <i>; take the next statement</i>
+        JR Z,start
+        JR again
+say:    ...            <i>; print the remark</i></pre>
+<p>"Not zero yet" should lead to the next statement, and zero to the remark. I let the routine run 20,000 times with a list of five. He spoke 81 times, and always about the newest statement. Then I turned the jump around in memory. He spoke in 1,583 of 4,000 cases, about all five equally often.</p>
+<h2>He listens too well</h2>
+<p>Each statement takes memory from a small store that also holds your typed lines and the thoughts of everybody else. Nothing limits Watson's list. I told him invented facts without a break. He had kept 67 when the game said "Out of memory". After that it can only load a saved game.</p>
+<footer>Claims $9965, checking them $BB67, $BE91 and $BF08. Watson's list $9FF4, his answers $BA6D and $BD06. The remark $E69D. The store $9572 to $9861, 752 bytes. Claims, people and things of the real case are left out on purpose.</footer>
+<nav class="next" aria-label="Next pages"><a href="trains.html">&larr; Trains and money</a><a href="words.html">Words &rarr;</a></nav>
+</main>
+<script>
+const EV=[['paw','examined the paw prints'],['flour','examined the flour'],['crumbs','examined the crumbs'],['dish','examined the empty dish'],['anna','learned something about Anna'],['ben','learned something about Ben']];
+// claim: text, supports [kind, a, b]
+const CL={kitchen:['The cat was in the kitchen',[['thing','paw','flour']]],visit:['Ben visited Anna',[['people','anna','ben']]],cake:['The cat ate the cake',[['claim','kitchen'],['thing','crumbs','dish'],['claim','visit']]]};
+let proved={},msg='';const c=$('#c').getContext('2d'),has=e=>$('#ev_'+e).checked,holds=s=>s[0]==='claim'?!!proved[s[1]]:has(s[1])&&has(s[2]);
+function box(x,y,w,t,on,round){c.fillStyle=on?'#1f4a30':'#262a33';c.fillRect(x,y,w,34);c.strokeStyle=on?COL.g:'#555b69';c.lineWidth=round?3:1;c.strokeRect(x,y,w,34);text(c,t,x+w/2,y+22,'#eee','14px system-ui,sans-serif','center');}
+function edge(a,b,d,e){c.strokeStyle='#555b69';c.lineWidth=2;c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke();}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,250);edge(380,44,130,100);edge(380,44,380,100);edge(380,44,630,100);edge(130,134,130,190);edge(630,134,630,190);
+ box(280,10,200,'The cat ate the cake',proved.cake,1);box(30,100,200,'cat in the kitchen',proved.kitchen,1);box(280,100,200,'crumbs and dish',holds(['thing','crumbs','dish']));box(530,100,200,'Ben visited Anna',proved.visit,1);box(30,190,200,'paw prints and flour',holds(['thing','paw','flour']));box(530,190,200,'facts on Anna and Ben',holds(['people','anna','ben']));
+ $('#o').textContent=msg||'Thick frame: a claim. Thin frame: what you have seen or learned.';}
+function tell(k){const ok=CL[k][1].every(holds);if(ok){proved[k]=1;msg=k==='cake'?'Well done. Case closed.':'Fine. But what does it prove?';}else msg=CL[k][1].some(holds)?'I do not think you have the evidence yet.':'What proof do you have?';draw();}
+for(const k in CL){$('#cl_'+k).onclick=()=>tell(k);}for(const [k] of EV){$('#ev_'+k).onchange=()=>{msg='';draw();};}
+$('#r').onclick=()=>{proved={};msg='';for(const [k] of EV)$('#ev_'+k).checked=false;draw();};draw();
+const TH=['cook','maid','gardener','piano','lamp'];for(const i of['#x','#z'])for(const n of TH){const o=document.createElement('option');o.value=o.textContent=n;$(i).append(o);}$('#x').value='cook';$('#z').value='maid';
+let L=[['gardener','owns','piano'],['cook','hated','gardener']];const list=()=>$('#l').innerHTML=L.map(f=>'<li>the '+f[0]+' '+f[1]+' the '+f[2]+'</li>').join('');
+$('#s').onclick=()=>{const f=[$('#x').value,$('#y').value,$('#z').value];if(f[0]===f[2]){$('#w').textContent='Pick two different ones.';return;}
+ L=L.filter(g=>g.join()!==f.join());let r=null;if(Math.random()>=25/256)for(const g of L){const [a,,b]=f,[p,,q]=g;let u=null;if(p===a)u=[q,b];else if(p===b)u=[q,a];else if(q===b)u=[p,a];else if(q===a)u=[p,b];if(u&&u[0]!==u[1]){r=u;break;}}
+ L.unshift(f);$('#w').textContent=r?'Watson: are the '+r[0]+' and the '+r[1]+' connected?':'Watson: brilliant, Holmes!';list();};list();
+</script></html>

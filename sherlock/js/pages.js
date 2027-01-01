@@ -1,0 +1,1 @@
+siteNav([['index.html','Sherlock'],['clock.html','The clock'],['scripts.html','Life as a script'],['trains.html','Trains and money'],['evidence.html','Proof'],['words.html','Words'],['notes.html','Field notes']]);

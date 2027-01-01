@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claws and turns</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/engine.js"></script>
+<main>
+<h1>Claws and turns</h1>
+<p class="lead">Grab, carry, drop, turn round. Simple rules with an eye for how things should feel.</p>
+<div class="lab"><b>Drop something</b><canvas id="c" width="768" height="384" style="width:100%"></canvas>
+<div class="row"><button id="drop">Let go</button><button id="re">New soldier</button></div>
+<div class="row"><label style="flex:1">Speed <input type="range" id="v" min="0" max="18" value="12"></label></div>
+<div class="row"><label style="flex:1">Height <input type="range" id="y" min="20" max="84" value="44"></label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Falling as in the game, one step per picture, slowed down. The picture stands still here, and the white mark shows where the soldier walks.</p></div>
+<h2>Gravity in two instructions</h2>
+<p>A falling thing has two speeds. The one downwards doubles each time: 2, 4, 8, 16, 32 dots. The one sideways becomes three quarters: half of it plus a quarter. Neither needs a multiplication. From any height it takes at most seven pictures, and it looks heavy.</p>
+<p>At the moment of release, the thing gets one and a half times the speed of the landscape, against the flight. Seen from the dragon, it stays behind.</p>
+<h2>One record for everybody</h2>
+<p>Soldier, boulder, spider, sorceress and dragon are all stored in the same twelve bytes: place, size, picture, flags and two speeds. Grabbing copies the twelve bytes of the victim into a pocket, and switches the original off. Dropping puts the address of the pocket into the list of falling things.</p>
+<p>All enemies ask the same question in each round: does anything from that list touch me? I let soldiers fall on soldiers. Placed with the right lead, 10 of 11 hit. A kill by fire is worth 2 points, and from above it gave 4.</p>
+<h2>Landing gear</h2>
+<p>You don't press a button to grab. Below row 90 the dragon lowers its legs, and above row 80 it pulls them up. The gap between the two numbers keeps the legs from flickering. With the legs down, one point between the claws is tested. Whatever it touches comes along.</p>
+<h2>Only the body counts</h2>
+<p>The dragon fills half the screen, but it is a smaller target than it looks. I let the game test all 32,768 points of the picture. Only a box of 56 by 8 dots around the body counts as a hit. Spears through wings, tail and head do no harm.</p>
+<h2 id="turn">Forward, not right</h2>
+<p>The keys for left and right are turned into "forward" and "back" as soon as they are read. So all rules are written once, for a dragon that looks right. Fire and back together mean: turn round.</p>
+<p><img src="img/turn.png" width="520" alt="Eight pictures of the turn: the dragon foreshortens, faces the viewer with spread wings, and ends up looking left"></p>
+<p>The turn is a short film of five skeletons, each shown twice. For every picture there is a small step sideways and a speed for the landscape. There are five such lists, for different speeds. A fast dragon overshoots and swings round, and a slow one turns almost on the spot.</p>
+<h2 id="send">The game sends what you need</h2>
+<p>Each breath of fire drains the cup on the right of the panel. After thirteen steps it's empty. Now look at how groups of enemies begin. The first thing each of them does is to call one small check.</p>
+<div class="scroll"><table><tr><th>If</th><th>Then</th></tr><tr><td>two castles are behind you, and it hasn't happened yet</td><td>a dragon comes instead</td></tr><tr><td>the cup is empty</td><td>a captive between two posts stands there instead</td></tr><tr><td>otherwise</td><td>the planned group appears</td></tr></table></div>
+<p>The check throws away the address of its caller and sets up something else. The group never learns that it was replaced. I made the same trip twice. With a full cup, soldiers waited at the fifth place. With an empty one, it was the captive, and again at the next group.</p>
+<footer>Falling <code>$D5C1</code>, hit by a falling thing <code>$D6F3</code>, grab <code>$F1B6</code>, drop <code>$F1FE</code>, legs <code>$ECB9</code>, turn <code>$F05C</code>, lists at <code>$F10D</code>, check <code>$E39C</code>. My copy of falling agreed with the game in 192 steps. The refill of the cup is read from the code.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),o=pose('walk'),DX=96;let g=null,man,ac=0,f=0,msg='Aim ahead of the soldier, then let go.';
+const tz=v=>v===-1?0:v>>1;
+function fresh(){man={x:200,d:-1,dead:0};g=null;msg='Aim ahead of the soldier, then let go.';draw();}
+function drop(){if(g)return;const v=-(+$('#v').value);g={x:DX+22,y:+$('#y').value+22,vx:v+(v>>1),vy:1,trail:[]};msg='';}
+function fig(x,y,col){c.fillStyle=col;c.fillRect(x*3-6,y*3-27,12,15);c.fillRect(x*3-4,y*3-36,8,8);c.fillRect(x*3-8,y*3-12,5,12);c.fillRect(x*3+3,y*3-12,5,12);}
+function step(){f++;animate(o.m,o.page,f,()=>Math.random()*256|0);if(!man.dead){man.x+=man.d*4;if(man.x<20||man.x>235)man.d=-man.d;}
+ if(g&&!g.done){g.trail.push([g.x,g.y]);g.vy*=2;const h=tz(g.vx);g.vx=h+tz(h);const y0=g.y;g.x+=g.vx;g.y+=g.vy;
+  if(!man.dead&&y0<113&&g.y+g.vy>=105&&g.x<man.x+8&&g.x+8>man.x){man.dead=1;msg=`Hit, after ${g.trail.length} pictures. Double points.`;}
+  if(g.y>=123){g.y=123;g.done=1;if(!man.dead)msg=`Missed. It fell for ${g.trail.length} pictures, and the last step was ${g.vy} dots.`;}}
+ draw();}
+function draw(){const P=picture();for(const q of place(o.m,o.page,DX,+$('#y').value))paint(P,q.s,q.x,q.y,q.flags,q.col);show(c,P,3);
+ if(man.dead){c.fillStyle=INK[5];for(let i=0;i<9;i++)c.fillRect(man.x*3-20+i*19%40,345-i*13%30,5,5);}else fig(man.x,123,'#fff');
+ if(g){c.fillStyle=COL.y;for(const[x,y]of g.trail){c.beginPath();c.arc(x*3,y*3-15,3,0,7);c.fill();}fig(g.x,g.y,INK[5]);}else fig(DX+22,+$('#y').value+22,INK[5]);$('#o').textContent=msg;}
+$('#drop').onclick=drop;$('#re').onclick=fresh;$('#y').oninput=()=>{if(!g)draw();};$('#v').oninput=draw;
+let t=0;const loop=ts=>{if(ts-t>240){t=ts;step();}requestAnimationFrame(loop);};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('#drop').onclick=()=>{drop();while(!g.done)step();};else requestAnimationFrame(loop);fresh();
+</script></html>

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>320 screens from 39 lists</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/wood.js"></script>
+<main>
+<h1>320 screens from 39 lists</h1>
+<p class="lead">How to grow a forest when you can only afford a few trees.</p>
+<h2>A screen is a list</h2>
+<p>All scenery is made of pieces four squares wide and one to four squares high: a trunk, a bush, a bit of roof. A piece is drawn with two bytes. The first says where, the second says which piece. One spare bit in the second byte means "mirrored".</p>
+<p>Later pieces cover earlier ones. So a list can lay down ground first and then put a bush on it.</p>
+<h2>Lists are shared</h2>
+<p>A list of about 30 pieces takes some 60 bytes. For 320 screens that would be too much. So there are only 39 lists, and a map with one byte per screen says which list to use. Here too a spare bit means "mirrored", this time for the whole screen. 116 screens use it.</p>
+<p>To hide the repetition, each of the 256 screens in the upper part of the world has a second, private list. It is usually empty. 134 screens add something, such as a bush that blocks the way. That changes the look, and it changes the maze.</p>
+<div class="lab"><b>Three neighbours in the forest</b>
+<canvas id="c" width="672" height="432" style="width:100%"></canvas>
+<div class="row"><label>Screen <select id="n"><option value="145">left (one list, mirrored)</option><option value="146">middle (another list)</option><option value="147">right (same list as left)</option></select></label></div>
+<div class="row"><label>Pieces <input type="range" id="k" min="0" max="33" value="33"></label></div>
+<div class="row"><button id="p"></button><label><input type="checkbox" id="x" checked> Private pieces</label><label><input type="checkbox" id="m"> Mirror it once more</label></div>
+<p id="o"></p><p class="cap">Real data from the game. The newest piece has a white frame. Private pieces have a yellow one. Compare left and right: it is the same list.</p></div>
+<h2>What it costs</h2>
+<div class="scroll"><table><tr><th>Part</th><th>Bytes</th></tr>
+<tr><td>Map, one byte per screen</td><td>320</td></tr><tr><td>39 shared lists, 1,129 pieces</td><td>2,297</td></tr><tr><td>256 private lists, 531 pieces</td><td>1,318</td></tr><tr><td>Pictures of the pieces, with colours and an index</td><td>7,929</td></tr><tr><td><b>Together</b></td><td><b>11,864</b></td></tr></table></div>
+<p>A full Spectrum picture is 6,912 bytes. The part with the scenery alone is 5,184, and all 320 would need more than 1.6 million. I wrote my own builder and compared it with the game on every screen. All 320 came out the same, dot for dot. Among them are 186 different pictures.</p>
+<p>The price is time. Entering a screen takes about 0.14 seconds on average, mostly for laying the pieces.</p>
+<h2>One world, four areas</h2>
+<p>The map is 16 screens wide and 20 high, and it has no edges. Leave on the right, and you come back on the left. The castle stands in the middle.</p>
+<p><img src="img/map.png" width="528" height="500" alt="The whole world as tiny screens: forest on all sides, and a castle with yellow doors and a yellow outer wall in the middle"><br><span class="cap">All 320 screens, shrunk. Put together from the pieces.</span></p>
+<p>I let a program walk through every opening. The forest hangs together, except for a handful of corners. The castle has two halves, both behind gates. And 13 screens of forest form a glade that no path leads to. You need <a href="entrances.html#witch">somebody's help</a> to get there.</p>
+<footer>Map <code>$7EF9</code>, shared lists <code>$8039</code>, private lists <code>$8A11</code>, piece index <code>$6000</code>, pieces <code>$60A8</code> to <code>$7EF8</code>. Builder <code>$C537</code> to <code>$C622</code>, mirroring <code>$C69B</code>. Checked with <code>tools/forest.py</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d');let list=[];
+function go(){const n=+$('#n').value,L0=recipe(n,$('#m').checked?1-DATA.rooms[n].m:null);list=$('#x').checked?L0:L0.filter(q=>!q.own);const k=Math.min(+$('#k').value,list.length),L=list.slice(0,k);
+ show(c,paint(L),0,0,3);if(k&&k<33){const q=L[k-1],h=PIECE[q.t].h;c.lineWidth=2;c.strokeStyle='#fff';c.strokeRect((q.col-2)*24,q.row*24,96,h*24);}
+ c.strokeStyle=COL.y;c.lineWidth=2;for(const q of L)if(q.own)c.strokeRect((q.col-2)*24+2,q.row*24+2,92,PIECE[q.t].h*24-4);
+ const own=L.filter(q=>q.own).length;$('#o').textContent=`${k} of ${list.length} pieces, ${own} of them private. ${2*k} bytes of list so far.`;}
+for(const i of['n','k','x','m'])$('#'+i).oninput=go;let t=0;player($('#p'),dt=>{t+=dt;if(t<260)return;t=0;let k=+$('#k').value;$('#k').value=k>=33?0:k+1;go();},false);go();
+</script></html>

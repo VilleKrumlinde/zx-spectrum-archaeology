@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Short cuts for figures</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/wood.js"></script>
+<main>
+<h1>Short cuts for figures</h1>
+<p class="lead">Two ways to save memory that cost almost no time: a routine that is cut short, and pictures that turn round only when they have to.</p>
+<h2>The ladder</h2>
+<p>A screen byte holds eight dots. A figure three bytes wide fits into the bytes only at every eighth dot. In between, its dots must be pushed sideways, over the edge of one byte into the next.</p>
+<p>Many games store ready-made copies for each position. Robin and the guards have about 30 different pictures. Four copies of each would take an extra 9 KB. So this game pushes the dots while it draws, for each of the 32 rows.</p>
+<p>A loop that counts the pushes would be slow. The game has written the pushes one after another instead, like rungs of a ladder. Every 16 bytes the dots have moved by two. Now it only has to get off at the right rung. Before a figure is drawn, the program changes itself: it puts the instruction "go back" (<code>RET</code>) on that rung. After the figure, it puts the old instruction back.</p>
+<div class="lab"><b>Get off at the right rung</b>
+<canvas id="c" width="672" height="420" style="width:100%"></canvas>
+<div class="row"><label>Robin's place <input type="range" id="x" min="0" max="48" value="5"></label><button id="p"></button></div>
+<p id="o"></p><p class="cap">The time is for one row of 24 dots, measured in the game. T is one tick of the processor, which makes 3.5 million of them in a second.</p></div>
+<pre><code>LD  A,C         <i>; where is the figure?</i>
+AND $03         <i>; how far from the byte edge: 0 to 3</i>
+RLA
+RLA
+RLA
+RLA             <i>; times 16 bytes, one rung</i>
+LD  E,A
+LD  D,$00
+LD  HL,ladder
+ADD HL,DE
+LD  (HL),$C9    <i>; plant a RET there</i></code></pre>
+<p>I measured 18, 82, 146 and 210 ticks for the four cases. Zero really costs next to nothing. The ladder even has a fourth rung, which would push by eight dots. In the game it is never reached.</p>
+<h2 id="flip">Flip only when you turn</h2>
+<p>A picture facing left is the mirror image of one facing right. Storing both would double the graphics. Mirroring at every drawing would cost a lot of time. The game does neither.</p>
+<p>The first byte of each picture has a spare bit that says which way it faces at this moment. Before drawing, the game compares it with the way it should face. If they differ, the picture is mirrored on the spot, in its own memory, and the bit is changed. Next time it already fits.</p>
+<div class="lab"><b>A walk with turns</b>
+<canvas id="f" width="672" height="200" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><button id="b">Turn round</button></div>
+<p id="u"></p><p class="cap">The strip shows four pictures of Robin as they lie in memory now. The one being drawn has a yellow frame. He turns by himself after a while, or when you press the button.</p></div>
+<p>During a random walk of two minutes the game drew figures 14,028 times and flipped 437 times. That is about once in 32. Trees and bushes work in the same way. There the odds are worse, because one screen may need the same bush in both directions: 835 flips for 1,825 pieces.</p>
+<p>To mirror a byte quickly, the game keeps a table of all 256 bytes written backwards. It lies at the start of a memory page, so the byte itself is the address. <a href="../head-over-heels/index.html">Head over Heels</a> and <a href="../fairlight-2/index.html">Fairlight II</a> also flip pictures in place.</p>
+<footer>Ladder <code>$CC12</code> to <code>$CC54</code>, return planted at <code>$CBC9</code> and removed at <code>$CC0D</code>. Flipping of figures <code>$CD7C</code>, of scenery <code>$C69B</code>, mirror table <code>$FD00</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),f=$('#f').getContext('2d'),T=[18,82,146,210];
+function go(){const v=+$('#x').value,r=v&3,by=v>>2;c.fillStyle='#15171c';c.fillRect(0,0,672,420);
+ const Z=6,s=SPR.robin[(v>>1)&7];for(let i=0;i<=16;i++){c.fillStyle=i%2?'#1d2029':'#22262f';c.fillRect(20+i*8*Z/2,20,8*Z/2,32*Z/2);}
+ bits(c,s,3,32,20+(by*8+r*2)*3,20,3,COL.g,null);text(c,'One box: one byte of the screen',432,40,COL.dim);
+ text(c,'top row of 24 dots, in four bytes',432,62,COL.dim);
+ const y0=150,sh=r*2;for(let rung=0;rung<4;rung++){const y=y0+rung*56,on=rung<=r;c.globalAlpha=on?1:.3;
+  const bitsAt=rung*2;const R=12;for(let i=0;i<32;i++){const k=i-bitsAt,b=k>=0&&k<24&&s[R*3+(k>>3)]>>(7-(k&7))&1;c.fillStyle=b?COL.g:'#2b2f3a';c.fillRect(180+i*11+(i>>3)*6,y,9,16);}
+  text(c,rung?`pushed by ${rung*2}`:'not pushed',20,y+14,on?'#eee':COL.dim);
+  if(rung===r){c.fillStyle=COL.r;c.fillRect(570,y-4,82,24);text(c,'RET',611,y+14,'#fff','bold 15px system-ui,sans-serif','center');}
+  else if(rung<r)text(c,'8 pushes',611,y+38,COL.y,'14px system-ui,sans-serif','center');c.globalAlpha=1;}
+ text(c,`${T[r]} T for this row`,20,400,COL.y);text(c,`${32*T[r]} T for the whole figure`,240,400,COL.dim);
+ $('#o').textContent=`Push by ${sh} dots: the return instruction is on rung ${r}.`;}
+$('#x').oninput=go;let t=0;player($('#p'),dt=>{t+=dt;if(t<220)return;t=0;$('#x').value=(+$('#x').value+1)%49;go();},false);
+const face=[1,1,1,1];let dir=1,pos=40,fr=0,draws=0,fl=0,left=40;
+function one(){left--;if(left<0||pos>190||pos<4){if(pos>190)dir=-1;else if(pos<4)dir=1;else dir=-dir;left=40;}pos+=dir*3;fr=(fr+1)&3;draws++;if(face[fr]!==dir){face[fr]=dir;fl++;}scene();}
+function scene(){f.fillStyle='#15171c';f.fillRect(0,0,672,200);const im=i=>face[i]>0?SPR.robin[i*2]:flipSpr(SPR.robin[i*2]);bits(f,im(fr),3,32,pos*1.6,60,3,COL.g,null);
+ for(let i=0;i<4;i++){bits(f,im(i),3,32,400+i*66,60,2,'#cbd5e1','#000');if(i===fr){f.strokeStyle=COL.y;f.lineWidth=3;f.strokeRect(397+i*66,57,54,70);}text(f,face[i]>0?'right':'left',424+i*66,150,COL.dim,'14px system-ui,sans-serif','center');}
+ text(f,'In memory',400,40,COL.dim);text(f,'On screen',20,40,COL.dim);$('#u').textContent=`${draws} drawings, ${fl} flips.`;}
+let u=0;player($('#q'),dt=>{u+=dt;if(u<90)return;u=0;one();});$('#b').onclick=()=>{left=0;one();};go();scene();
+</script></html>

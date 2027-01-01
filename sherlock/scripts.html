@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Life as a script - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Life as a script</h1>
+<p class="lead">Everybody in the game runs a small program in a language of its own. Two of them can wait for each other. One of them is you.</p>
+<h2>Sixteen kinds of line</h2>
+<p>A line starts with one byte. Half of it says what kind of line it is. The other half holds four marks. Two of them decide where to go next: jump if it worked, or jump if it failed. One says "I'm busy", and then the person politely refuses your orders. The last one says "only once": after the line has run, the program writes zeros over it, and zeros are skipped.</p>
+<div class="scroll"><table><tr><th>Line</th><th>Meaning</th></tr>
+<tr><td>do</td><td>a verb with up to two things, the same verbs that you type</td></tr>
+<tr><td>tell</td><td>ask another person to do something</td></tr>
+<tr><td>say</td><td>say a text to somebody</td></tr>
+<tr><td>signal</td><td>leave a mark for one person</td></tr>
+<tr><td>wait for</td><td>go on only when that person has left a mark for you</td></tr>
+<tr><td>pause, go to, done, failed, call</td><td>the usual tools of a program</td></tr></table></div>
+<p>I found about 720 such lines, 2.6 kilobytes in all. Six of them are of the "only once" kind. Some verbs have no machine code at all: they are written in the same language, such as "open the door, go through, close it".</p>
+<h2 id="meet">Let two people meet</h2>
+<p>Lestrade comes by train, and Straker is to meet him at the station. Neither script knows when the other will be ready. So one leaves a signal and waits for the answer. The signal stays there until it is picked up. It doesn't matter who is first.</p>
+<div class="lab"><div class="row"><label>Anna walks <input id="a" type="range" min="1" max="20" value="6"> <output id="ao"></output></label><label>Ben walks <input id="b" type="range" min="1" max="20" value="13"> <output id="bo"></output></label><label><input id="n" type="checkbox"> Ben stays at home</label></div>
+<canvas id="c" width="760" height="170" style="width:100%" aria-label="Time lines of Anna and Ben"></canvas>
+<div class="cols"><pre id="sa"></pre><pre id="sb"></pre></div><p id="o" class="big"></p>
+<p class="cap">My own two scripts, with the game's kinds of lines and its clock. Grey is walking, red is waiting, green is the walk together.</p></div>
+<p>In the day I recorded, 18 signals were sent before 15:00, 14 of them between these two. Without a Straker, Lestrade waits for ever. There is no time limit in that line.</p>
+<h2 id="you">You are a script too</h2>
+<p>The first entry in the list belongs to you. Its script is about 42 bytes long and has nothing secret in it. In words:</p>
+<pre>read a line from the keyboard
+split it into words, and find the commands in it
+again:
+    take the next command; if there is none, start over
+    do it                     <i>; the same "do" line as everybody has</i>
+    go to again</pre>
+<p>To test this, I put the address of this script into Watson's entry and typed as usual. "Watson examines the oil lamp", said the game. "Watson opens your door". Then he walked out. Holmes stayed in his armchair room, and I was Watson.</p>
+<h2 id="disguise">The old man goes south</h2>
+<p>This is also how disguises work. In a closet next to your room hang two of them. When you put one on, the game doesn't set a mark that says "disguised". It writes another number into the first entry of the list. An old man, who was part of the world but never acted, now reads the keyboard. All you carry moves over to him.</p>
+<p>After that, everything follows by itself. The text says "The old man goes south". Other people see an old man. Take the disguise off, and the number changes back. In my test the money was still in his pocket afterwards.</p>
+<p>Not everybody is fooled, though. Watson still said good morning. And a gate that is guarded by a policeman stayed closed for the old man as well.</p>
+<h2>A policeman is a door</h2>
+<p>Every way out of a place has three bytes: the direction, where it leads, and the thing that is in the way. Usually that is nothing or a door. In two places it is a policeman. The program doesn't know a rule for guards. He is in the way like a closed door, and when he walks off, the way is free.</p>
+<h2>From one game to the next</h2>
+<p>In The Hobbit, a habit is a <a href="../the-hobbit/characters.html#scripts">short list of actions</a>, with a jump back. Two years later it is a language, with signals and calls. In Lord of the Rings, <a href="../lord-of-the-rings/machine.html">the scripts</a> take over most of the program. One idea from Sherlock is already close to that: a thing can have its own version of a verb. 141 such pairs here share 24 short routines.</p>
+<footer>Interpreter $CC82, signal $CD24, wait $CD47, once $CF43, player's script $9923, disguise $E03A, the thing's own verbs $AA71. The number of lines comes from following all jumps from the entries of the list and the verbs. Parts that are only reached from machine code may be missing.</footer>
+<nav class="next" aria-label="Next pages"><a href="clock.html">&larr; The clock</a><a href="trains.html">Trains and money &rarr;</a></nav>
+</main>
+<script>
+const c=$('#c').getContext('2d');
+function run(wa,wb,home){ // each person: script, line, next time
+  const A=[['walk',wa],['signal',1],['wait',1],['go',5],['end']],B=[home?['never']:['walk',wb],['wait',0],['signal',0],['go',5],['end']];
+  const P=[{s:A,i:0,t:0,log:[]},{s:B,i:0,t:0,log:[]}],mark=[0,0];
+  for(let t=0;t<60;t++)for(const k of[0,1]){const p=P[k];if(t<p.t)continue;const l=p.s[p.i];
+    if(l[0]==='walk'||l[0]==='go'){p.log.push([l[0],t,t+l[1]]);p.t=t+l[1];p.i++;}
+    else if(l[0]==='signal'){mark[l[1]]=1;p.t=t+1;p.i++;p.log.push(['signal',t,t+1]);}
+    else if(l[0]==='wait'){if(mark[k]){mark[k]=0;p.i++;p.log.push(['got',t,t+1]);}else p.log.push(['wait',t,t+1]);p.t=t+1;}
+    else if(l[0]==='never'){p.log.push(['wait',t,t+1]);p.t=t+1;}}
+  return P;}
+function draw(){const wa=+$('#a').value,wb=+$('#b').value,h=$('#n').checked,P=run(wa,wb,h),X=t=>70+t*16;$('#ao').textContent=wa+' min';$('#bo').textContent=h?'-':wb+' min';
+  c.fillStyle='#15171c';c.fillRect(0,0,760,170);
+  ['Anna','Ben'].forEach((n,k)=>{const y=30+k*60;text(c,n,60,y+22,'#eee','15px system-ui,sans-serif','right');for(const [w,a,b] of P[k].log){if(a>42)continue;c.fillStyle={walk:'#5b6070',go:COL.g,wait:COL.r,signal:COL.y,got:COL.c}[w];if(k&&h&&w==='wait')c.fillStyle='#2b2f39';c.fillRect(X(a),y,(Math.min(b,43)-a)*16-2,32);}});
+  for(let t=0;t<=40;t+=5)text(c,t+' min',X(t),160,COL.dim,'12px system-ui,sans-serif','center');
+  $('#sa').innerHTML='<b>Anna</b>\nwalk to the station\nsignal Ben\nwait for Ben\ngo with Ben';$('#sb').innerHTML='<b>Ben</b>\n'+(h?'(never starts)\n':'')+'walk to the station\nwait for Anna\nsignal Anna\ngo with Anna';
+  const g=P[0].log.find(x=>x[0]==='go');$('#o').textContent=g?'They leave together after '+g[1]+' minutes.':'Anna waits for ever.';}
+for(const i of['#a','#b','#n'])$(i).oninput=draw;draw();
+</script></html>

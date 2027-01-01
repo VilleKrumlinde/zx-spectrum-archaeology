@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>On the move</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/street.js"></script>
+<main>
+<h1>On the move</h1>
+<p class="lead">Copying, skidding, steering and turning: small tricks that make a slow picture feel like a fast car.</p>
+<h2>A copy that cleans up</h2>
+<p>The game builds each picture in hidden memory and then copies it to the screen, so you never see it half drawn. For the next picture the hidden memory must be empty again. Wiping 2,700 bytes takes time too.</p>
+<p>So both jobs are done in one pass. The copy reads two bytes, and at once writes zeros where they were. Then it pushes them to the screen with the stack, the fastest way to write on this processor. The next picture starts on a clean sheet.</p>
+<pre><code>86E8  LD D,(HL)   <i>; read one byte of the picture</i>
+      LD (HL),C   <i>; and leave an empty one behind</i>
+      DEC L
+      LD E,(HL)   <i>; the next one</i>
+      LD (HL),C
+      DEC L
+      PUSH DE     <i>; both to the screen</i></code></pre>
+<p>The same piece of code is in <a href="../thanatos/index.html">Thanatos</a>, from the same company in the same year.</p>
+<h2>Skids in the gaps</h2>
+<p>A Spectrum makes sound by moving the speaker in and out, and a program that does this can't do anything else. But the copy is a steady job: 96 rows, each in the same time. That is a clock.</p>
+<p>A few spare bytes stand in front of the routine for one row. They flip the speaker. When you brake or turn hard, the game makes the copy start at those bytes. Now each row clicks once, and the picture squeals. I counted exactly 96 flips for each picture while braking. The cost is 3,600 processor cycles for a picture, less than one in a hundred.</p>
+<div class="lab"><b>Copy a picture, from the bottom up</b>
+<canvas id="c" width="576" height="250" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label><input type="checkbox" id="k" checked> Tyres squeal</label></div>
+<p id="o" aria-live="polite"></p>
+<p class="cap">Slowed down about 300 times. Left: the hidden picture, which disappears as it is read. Right: the screen. Below: the position of the speaker. The demo makes no sound.</p></div>
+<h2 id="corner">Two streets change places</h2>
+<p>To turn you hold fire and steer. Your car swings round in steps of 45 degrees. But the picture can only show a view straight down a street. So halfway through, the view jumps by a quarter turn.</p>
+<p>At that moment the game goes through all cars near you. A car in the main street gets a place in the side street, and the other way round. In 53 turns that I recorded, 362 of 443 cars were kept, and 350 of those changed from one kind to the other. The others were dropped, probably because they were too far away for the new view.</p>
+<div class="lab"><b>The same crossing before and after</b>
+<canvas id="t" width="576" height="330" style="width:100%"></canvas>
+<div class="row"><button id="b">Turn right</button></div>
+<p id="u" aria-live="polite"></p>
+<p class="cap">A simplified drawing with cars of my own choice. Blue: main street. Green: side street. No car moves. Only the meaning of "main" and "side" changes, and with it the numbers.</p></div>
+<h2>Cars cut from thin paper</h2>
+<p>To draw a car over the street, a program must know which dots belong to the car. The usual way is a mask, a second picture of the same size. Here each row has one small code instead: where the solid part begins and how wide it is. The game makes the mask from that while it draws.</p>
+<p>In 30 games I met 200 different pictures of cars, people and things in the street. They hold 5,820 bytes, and their outlines 2,592 more. Full masks would have needed 5,820. Cars facing left and right share one picture, which is mirrored with a table.</p>
+<p>A car at the side of the road is seen a little from the side, and one ahead only from behind. The game chooses the picture by the place on the screen. That gives a lot of depth for a few bytes.</p>
+<h2>An automatic gearbox</h2>
+<p>The engine has a speed of its own, and five forward gears. A gear is six bytes in a table. The speed of the car is the engine speed times one of these bytes, divided by 16. I checked this in 110 rounds of driving, and it was right each time.</p>
+<div class="scroll"><table><tr><th>Gear</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr><tr><td>Number in the table</td><td>3</td><td>7</td><td>11</td><td>15</td><td>22</td></tr></table></div>
+<p>When you speed up, the engine climbs, the gear changes, and the sound drops back. In my test the car was in fourth gear after six rounds, a little over a second.</p>
+<footer>Copy <code>$862E</code> and <code>$86E2</code>, speaker bytes <code>$86D9</code>. Corner <code>$F288</code>, change of places <code>$9BD6</code>. Cars <code>$893C</code>. Gears from <code>$EABD</code>.</footer>
+</main>
+<script>
+const cv=$('#c'),c=cv.getContext('2d'),full=drawSteps(guard(),streetSteps(0),9999),blank=new Uint8Array(3200);let r=0;
+const thumb=(b,x,y)=>{c.fillStyle='#dcdcdc';c.fillRect(x,y,224,96*1);c.fillStyle='#111';for(let l=0;l<96;l++)for(let i=0;i<224;i++)if(b[(l+1)*32+2+(i>>3)]>>(7-(i&7))&1)c.fillRect(x+i,y+l,1,1);};
+function draw(){const n=Math.min(96,Math.floor(r)),A=full.slice(),B=blank.slice();for(let l=96-n;l<96;l++)for(let x=2;x<30;x++){const a=(l+1)*32+x;B[a]=A[a];A[a]=0;}
+  c.fillStyle='#15171c';c.fillRect(0,0,576,250);text(c,'Hidden picture',40,26);text(c,'Screen',312,26);thumb(A,40,40);thumb(B,312,40);
+  if(n<96){c.fillStyle=COL.r;c.fillRect(34,40+95-n,236,2);c.fillRect(306,40+95-n,236,2);}
+  const on=$('#k').checked;text(c,'Speaker',40,176,COL.dim);c.strokeStyle=COL.y;c.lineWidth=2;c.beginPath();c.moveTo(40,210);for(let i=0;i<n;i++){const y=on&&i&1?190:on?225:210;c.lineTo(40+i*5.2,y);c.lineTo(45.2+i*5.2,y);}c.stroke();
+  $('#o').textContent=n+' of 96 rows copied and wiped. '+(on?'The speaker has moved '+n+' times.':'The speaker is quiet.');}
+player($('#p'),dt=>{r+=dt*.016;if(r>130)r=0;draw();});$('#k').onchange=draw;
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)r=48;draw();
+const tv=$('#t'),g=tv.getContext('2d'),L=[[-1,-4.4],[1,-3.2],[1,3.1],[-4.2,-1],[3.4,1],[4.9,1]];let q=0;
+function dt2(){g.fillStyle='#2f3a33';g.fillRect(0,0,576,330);g.fillStyle='#454a54';g.fillRect(228,0,120,330);g.fillRect(0,105,576,120);
+  let a=0,b=0;const put=(x,y,col,lab)=>{for(let i=0;i<q;i++)[x,y]=[y,-x];const main=Math.abs(x)<2;g.fillStyle=col||(main?COL.c:COL.g);if(!col)main?a++:b++;const X=288+x*30,Y=165+y*30;main?g.fillRect(X-9,Y-14,18,28):g.fillRect(X-14,Y-9,28,18);text(g,lab,X,Y+5,'#000','bold 13px system-ui,sans-serif','center');};
+  L.forEach((v,i)=>put(v[0],v[1],'',String(i+1)));
+  // you: below the crossing before the turn, and again below it after the turn
+  g.fillStyle=COL.y;g.fillRect(249,262,18,28);text(g,'you',258,308,COL.y,'14px system-ui,sans-serif','center');
+  $('#u').textContent=(q?'After the turn you look east. ':'Before the turn you look north. ')+a+' cars are in the main street and '+b+' in the side street.';$('#b').textContent=q?'Turn back':'Turn right';}
+$('#b').onclick=()=>{q^=1;dt2();};dt2();
+</script></html>

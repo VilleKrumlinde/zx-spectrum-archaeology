@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A city in 339 bytes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/city.js"></script>
+<main>
+<h1>A city in 339 bytes</h1>
+<p class="lead">The map says only where the streets are. Everything else you see is worked out when you get there.</p>
+<h2>Two bits for a crossing</h2>
+<p>Each city is a grid of 32 by 32 crossings. For a crossing the map answers two questions: does a street go north from here, and does one go east? South and west need no answer, because the neighbours have it. That makes 2,048 bits, or 256 bytes.</p>
+<p>Then come 64 bytes, one for each column and row of the grid. They say how wide that road is along its whole length, and if it is one-way. The last 19 bytes hold the roads out of town and the hiding places of the smugglers.</p>
+<div class="scroll"><table><tr><th>Part of the city</th><th>Bytes</th></tr><tr><td>Streets</td><td>256</td></tr><tr><td>Width and direction of each road</td><td>64</td></tr><tr><td>Gates and hiding places</td><td>19</td></tr><tr><td>Houses, traffic lights, kinds of crossing</td><td>0</td></tr></table></div>
+<div class="lab"><b>The four cities</b>
+<canvas id="c" width="576" height="576" style="width:100%"></canvas>
+<div class="row"><label>City <select id="k"><option value="0">Wellington</option><option value="1">Gamesborough</option><option value="2">Romford</option><option value="3">Minster</option></select></label><button id="w">West</button><button id="n">North</button><button id="s">South</button><button id="e">East</button></div>
+<p id="o" aria-live="polite"></p>
+<canvas id="h" width="576" height="190" style="width:100%"></canvas>
+<p class="cap">Real maps, decoded by my copy of the rules. Tap a crossing or use the buttons. Thick lines have six lanes, middle ones four, thin ones two. Blue roads are one-way. Yellow dots have traffic lights. Below the map are the houses along the street that goes north or east from the chosen crossing. Widths and colours there are mine.</p></div>
+<h2>A crossing is judged by its roads</h2>
+<p>Which crossings have traffic lights? The map doesn't say. The game takes the widths of both roads and the streets that really leave the crossing, and looks up the answer in a small table. Where a six-lane road crosses a road with six or four lanes, and streets leave on all four sides, there are lights. In other places, as I read the code, one road must give way to the other.</p>
+<p>Where two four-lane roads cross, or two of the same two-lane kind, there is no natural winner. Then the game adds up the two map numbers and lets odd or even decide. So the right of way changes from corner to corner, like in a real town.</p>
+<p>I wrote my own version of this rule and compared it with the game for every crossing, every direction and all four cities. All 16,384 cases agreed.</p>
+<h2 id="houses">Houses from two numbers</h2>
+<p>Each block has six houses on each side, and each house has one of four heights. If all of them were stored, a city would need more than its whole map. Instead the game stirs the two numbers of the crossing:</p>
+<pre><code><i>; two map numbers in, two scrambled numbers out</i>
+rotate x to the right, (x AND 7) + 1 times
+add 170
+rotate y to the left, (y AND 7) + 1 times
+add 165
+<i>; 16 bits come out: two bits for each house</i></code></pre>
+<p>Do it once for the left side and once more for the right. It is always the same for the same crossing, so a block looks the same whenever you come back. If you drive down from the other end, the game reads the list backwards and swaps the sides. Then the same houses stand where they should.</p>
+<p>My copy gave the game's heights in all 16,384 rows I compared. In a city there are 348 different rows. There is one small cheat: the street to the north and the street to the east of a crossing get the same houses. You can never see both at once from the front.</p>
+<h2>Where the other cities wait</h2>
+<p>All four cities are in memory when the game is loaded. When you choose one, it is copied to a safe place. The memory of all four is then used to build the picture of the street. I checked the bytes during play: the other three cities are gone. So another city must mean another load from tape. That last step is my conclusion, not a test.</p>
+<footer>City tables at <code>$686B</code>, 339 bytes each, chosen city at <code>$9282</code>. Crossings <code>$958B</code> with tables <code>$9854</code> and <code>$98D4</code>, houses <code>$96FE</code>. Try <code>tools/city.py</code> with your own snapshot.</footer>
+</main>
+<script>
+const S=18,cv=$('#c'),c=cv.getContext('2d'),hv=$('#h'),h=hv.getContext('2d');let x=17,y=14;
+const W=['six lanes','four lanes','two lanes','two lanes'],D=['north','east','south','west'];
+function way(t,a,b){return t&128?', one-way to the '+(t&4?b:a):'';}
+function draw(){const m=city(+$('#k').value);drawCity(c,m,S);c.strokeStyle=COL.r;c.lineWidth=3;c.strokeRect(x*S-2,(31-y)*S-2,S+4,S+4);
+  const b=blocked(m,x,y),o=D.filter((_,i)=>!b[i]),tx=roadX(m,x),ty=roadY(m,y);
+  $('#o').textContent='Crossing '+x+', '+y+'. '+(o.length?'Streets go '+o.join(', ')+'. ':'No streets here. ')+(o.length?'The north-south road has '+W[tx&3]+way(tx,'north','south')+'. The east-west road has '+W[ty&3]+way(ty,'east','west')+'. '+(junctionKind(m,x,y)===1?'There are traffic lights.':'There are no traffic lights.'):'');
+  h.fillStyle='#15171c';h.fillRect(0,0,576,190);const H=houses(x,y);
+  H.forEach((r,s)=>{const X=8+s*288;text(h,s?'Other side of the street':'One side of the street',X,20,COL.dim);r.forEach((v,i)=>{h.fillStyle='#c8c8c8';h.fillRect(X+i*45,180-v*35,43,v*35);h.fillStyle='#555';for(let j=0;j<v;j++)h.fillRect(X+i*45+6,190-v*35+j*35,31,8);});});}
+// one-way sense: bit 2 clear blocks south (or west), so the traffic runs north (or east)
+const go=(a,b)=>()=>{x=clampC(x+a);y=clampC(y+b);draw();};$('#w').onclick=go(-1,0);$('#e').onclick=go(1,0);$('#n').onclick=go(0,1);$('#s').onclick=go(0,-1);
+cv.onclick=e=>{[x,y]=cellAt(cv,e,S);draw();};$('#k').onchange=draw;draw();
+</script></html>

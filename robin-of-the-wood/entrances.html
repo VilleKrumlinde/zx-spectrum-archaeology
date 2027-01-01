@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Two ways to make an entrance</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/wood.js"></script>
+<main>
+<h1>Two ways to make an entrance</h1>
+<p class="lead">A forest that pushes the old picture aside, and a witch who condenses out of thin air. Both effects hang on a single changed byte.</p>
+<h2>Tearing the old picture apart</h2>
+<p>At the start of a game the company logo fills the middle of the screen. Then the picture breaks in two. The halves slide to the left and right, and the forest opens between them.</p>
+<p>It takes 14 steps. In each step every row of dots is moved one byte to the left in the left half, and one byte to the right in the right half. In the gap next to the middle a new column of the forest appears, a little further from the centre each time.</p>
+<div class="lab"><b>Open the forest</b>
+<canvas id="c" width="672" height="432" style="width:100%"></canvas>
+<div class="row"><button id="p"></button><label>Step <input type="range" id="k" min="0" max="14" value="6"></label><label><input type="checkbox" id="s" checked> Slide the old picture</label></div>
+<p id="o"></p><p class="cap">The old picture is drawn by this page. The forest is real.</p></div>
+<h3>One byte that wakes up another</h3>
+<p>The Z80 has an instruction that copies a whole block of memory. It is written with two bytes, <code>ED B0</code>. The second byte alone is a different, harmless instruction. The game stores <code>00 B0</code> in its loop. Now <code>00</code> does nothing, and <code>B0</code> does nothing that matters here. Change the zero to <code>ED</code>, and the two together copy a row.</p>
+<pre><code>00  NOP        <i>; do nothing</i>        <b>ED B0  LDIR</b>   <i>; copy a row to the left</i>
+B0  OR  B      <i>; no effect here</i>
+
+00  NOP                            <b>ED B8  LDDR</b>   <i>; the same, to the right</i>
+B8  CP  B</code></pre>
+<p>There are four such places in the loop. The game sets all four to <code>ED</code> at the beginning, and back to zero for the last step, when nothing of the old picture should move any more. One loop does two jobs, and no test is needed inside it.</p>
+<p>The sliding also sets the pace. The second step takes 39 milliseconds and the one before the last 17, because there is less and less to push. So the picture opens faster and faster. The whole effect lasts 0.4 seconds.</p>
+<h2 id="witch">A witch made of noise</h2>
+<p>At certain places in the forest a witch may appear. She is a picture of 24 by 40 dots. In each turn of the game, every byte of it is combined with a random number, so that only some of her dots remain. What is left is mixed into the screen.</p>
+<p>During the first 40 turns the mixing is "exclusive or". A dot that is already there goes out again. So she flickers, and never becomes solid. Then the game replaces this one instruction by "or". From now on dots can only be added, and within a few turns she is complete. A last pass without random numbers makes sure that no dot is missing.</p>
+<div class="lab"><b>Call her</b>
+<canvas id="w" width="672" height="260" style="width:100%"></canvas>
+<div class="row"><button id="q"></button><button id="again">Start again</button><label>Turn <input type="range" id="n" min="0" max="71" value="20"></label></div>
+<p id="e"></p><p class="cap">The picture is from the game. The random numbers are your browser's.</p></div>
+<p>While she appears, the game takes over the controls and makes Robin walk on in the direction he was going. Now she looks at what you carry. Her interest is in flowers:</p>
+<div class="scroll"><table><tr><th>You have</th><th>What happens</th></tr>
+<tr><td>nothing at all</td><td>she doesn't come</td></tr><tr><td>1 flower</td><td>she takes it</td></tr><tr><td>2 flowers</td><td>she takes them, and you are in full health</td></tr><tr><td>3 flowers</td><td>she takes them and puts you into the closed glade, which no path reaches</td></tr><tr><td>no flower, but gold</td><td>she takes a bag of gold</td></tr></table></div>
+<p>If you have neither flowers nor gold, but something else, she sends you to the dungeon of the castle. I tried all these cases in the running game.</p>
+<footer>Opening <code>$D343</code> to <code>$D432</code>, changed bytes at <code>$D37C</code>, <code>$D3A8</code>, <code>$D3C6</code> and <code>$D3E0</code>. Witch <code>$DED1</code> to <code>$E043</code>, changed instruction at <code>$DF8D</code>, places <code>$E08F</code>.</footer>
+</main>
+<script>
+const c=$('#c').getContext('2d'),w=$('#w').getContext('2d'),NEW=paint(recipe(146)),OLD={p:new Uint8Array(W8*144),a:new Uint8Array(576).fill(6)};
+for(let y=0;y<144;y++)for(let x=16;x<240;x++){const d=Math.hypot(x-128,(y-72)*1.2),on=(d<52&&d>44)||(Math.abs(y-72)<5&&x>40&&x<216&&(x+y&3))||(d<30&&(x^y)&2);if(on)OLD.p[y*W8+(x>>3)]|=128>>(x&7);}
+function go(){const k=+$('#k').value,sl=$('#s').checked,R=copyOf(OLD);
+ for(let y=0;y<144;y++)for(let b=2;b<30;b++){const d=b<16?15-b:b-16,src=b<16?b+k:b-k;R.p[y*W8+b]=d<k?NEW.p[y*W8+b]:OLD.p[y*W8+(sl?src:b)];if(!(y&7)){const i=(y>>3)*W8;R.a[i+b]=d<k?NEW.a[i+b]:6;}}
+ show(c,R,0,0,3);$('#o').textContent=k?`After step ${k}: ${2*k} columns of forest.`+(sl?'':' The old picture stays where it is.'):'The old picture.';}
+for(const i of['k','s'])$('#'+i).oninput=go;let t=0;player($('#p'),dt=>{t+=dt;const k=+$('#k').value;if(t<(k>13?900:130-k*6))return;t=0;$('#k').value=k>13?0:k+1;go();},false);go();
+const PIC=unb64(DATA.witch);let scr=new Uint8Array(120),n=0;
+const rnd=()=>Math.random()*256|0;function pass(){if(n<40)for(let i=0;i<120;i++)scr[i]^=PIC[i]&rnd();else if(n<70)for(let i=0;i<120;i++)scr[i]|=PIC[i]&rnd();else scr.set(PIC);n++;}
+function set(k){if(k<n){scr.fill(0);n=0;}while(n<k)pass();ghost();}
+function ghost(){w.fillStyle='#15171c';w.fillRect(0,0,672,260);const z=6;for(let r=0;r<5;r++)for(let k=0;k<3;k++)for(let y=0;y<8;y++){const v=scr[(r*8+y)*3+k],q=RGB[DATA.wcol[r*3+k]&7];w.fillStyle=`rgb(${q})`;for(let i=0;i<8;i++)if(v>>(7-i)&1)w.fillRect(60+(k*8+i)*z,10+(r*8+y)*z,z,z);}
+ let a=0,b=0;for(let i=0;i<120;i++)for(let j=0;j<8;j++){a+=scr[i]>>j&1;b+=PIC[i]>>j&1;}
+ const ph=n<=40?'exclusive or: dots come and go':n<=70?'or: dots can only be added':'the whole picture';text(w,`turn ${n}`,270,60,COL.y,'bold 20px system-ui,sans-serif');text(w,ph,270,92);w.fillStyle='#2b2f3a';w.fillRect(270,120,360,18);w.fillStyle=COL.g;w.fillRect(270,120,360*a/b,18);text(w,`${a} of ${b} dots lit`,270,166,COL.dim);
+ $('#n').value=n;$('#e').textContent=`Turn ${n} of 71. ${ph[0].toUpperCase()+ph.slice(1)}.`;}
+$('#n').oninput=()=>set(+$('#n').value);$('#again').onclick=()=>set(0);let u=0;player($('#q'),dt=>{u+=dt;if(u<50)return;u=0;if(n<71)set(n+1);});set(20);
+</script></html>

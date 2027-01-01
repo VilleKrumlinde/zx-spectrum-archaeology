@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, how I worked, and what I don't know.</p>
+<h2>Smaller finds</h2>
+<h3>The title tune</h3>
+<p>The beeper can only play one note at a time. The tune has two voices, and the player switches between them at each TV picture, so the ear hears both. The data for the two voices lie interleaved, one byte for the first and one for the second. So the same code serves both with just a different start. A note is one byte: three bits for the length and five for the pitch. Fine tuning is done by jumping into a row of one to four idle instructions.</p>
+<h3>What it shares with Turbo Esprit</h3>
+<p>About 1,800 bytes are the same in both snapshots. Most of that is not game code: it is legal text left over from the loader. Another 162 bytes are letters that the Spectrum itself puts at the top of memory. The real shared code is small: the screen copier of 100 bytes, about 280 bytes of music player, and a few helpers.</p>
+<h3>What it shares with Scuba Dive</h3>
+<p>No code that I could find. There is a shared idea, though. Both games by Richardson grow their world instead of storing it: <a href="../scuba-dive/index.html">Scuba Dive</a> from a random number, Thanatos from the ROM.</p>
+<h3>The rider</h3>
+<p>When the sorceress is on your back, she is one more part of the skeleton. Her picture has always the number of the body's picture plus 54. So she moves with the body without a script of her own.</p>
+<h3>Two lives of the ROM</h3>
+<p>The ROM supplies the dice for the landscape. It is also read as noise for explosions. And one of its bytes helps to start the interrupt routine, an old trick of the time.</p>
+<h3>Left behind</h3>
+<p>There are messages of the assembler, the program used to write the game, in an unused corner. The painter's fourth kind of mask isn't used either.</p>
+<h2>Where the time goes</h2>
+<div class="scroll"><table><tr><th>Job</th><th>Share of a round</th></tr><tr><td>Dragon</td><td>48%</td></tr><tr><td>Copy to the screen, with heartbeat</td><td>29%</td></tr><tr><td>Landscape</td><td>19%</td></tr><tr><td>Everything else</td><td>4%</td></tr></table></div>
+<p>Measured over 610 rounds of mixed flying, without the slowdown of video memory. The median was 453,000 cycles, or 7.6 pictures a second. With an approximation of the slowdown it was 7.3. Castles and crowds cost more.</p>
+<h2>How I worked</h2>
+<p>I read the code in a memory snapshot and ran it in the project's emulator with the original ROM. For the main ideas I wrote my own version and compared it with the game while it ran.</p>
+<ul><li>Painter: 4,074 of 4,078 pictures the same. The other four were below the edge of the screen.</li>
+<li>Skeleton: 852 of 852 for other figures, 155 of 156 for the dragon. The one difference was the very first picture, where a joint is still left over from before.</li>
+<li>Landscape: all 57,652 dice decisions the same.</li>
+<li>Hits: all 384 combinations of blow, skill, castles and ground or air.</li></ul>
+<h2>Limits</h2>
+<ul><li>To see the whole route I kept the dragon healthy, refilled the cup, opened the castles and skipped parts of the way, all by changing memory. I didn't play to the end of the quest.</li>
+<li>I ran only skill 1. The longer routes are worked out from the code.</li>
+<li>These are read from the code but not tested: how much fuel a step of the cup holds, how many hits a gate takes, the cost of fire on the ground, and the refill by eating the captive.</li>
+<li>The demo landscapes use random numbers from your browser and leave out roads.</li>
+<li>The picture can tear in theory, because the copy doesn't wait for the beam. I didn't look at a real TV.</li></ul>
+<h2>Tools</h2>
+<p><code>tools/dragon.py</code> walks the skeleton and compares it with what the game paints. <code>tools/heart.py</code> measures the pace and checks the rule for hits. Both need a snapshot and a ROM file, which are not included.</p>
+<footer>Keys: Space fire, A up, Z down, N left, M right, P pause. Music player <code>$F706</code> to <code>$F90A</code>, copier <code>$84B8</code>, rider <code>$D4D5</code>. Credits from the title screen. Background: <a href="https://en.wikipedia.org/wiki/Thanatos_(video_game)">Wikipedia</a>, <a href="https://www.mobygames.com/game/zx-spectrum/thanatos">MobyGames</a>.</footer>
+</main>
+</html>

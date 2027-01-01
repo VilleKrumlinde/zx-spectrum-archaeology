@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trains and money - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script>
+<main>
+<h1>Trains and money</h1>
+<p class="lead">Eight trains, two loops around London and a line to the country. All of it takes 136 bytes.</p>
+<h2>A train is a character</h2>
+<p>A train has an entry in the list, like a person. Its script says: be at this platform for so many minutes, then be on the way for so many minutes. Everybody and everything inside moves with it, because people are in the train in the same way as a letter is in a drawer.</p>
+<pre>02 8C 14 03   <i>; King's Cross, platform one, for 3 minutes</i>
+02 8C 02 01   <i>; on the way, 1 minute</i></pre>
+<p>Three trains run on each loop, but there is only one script per loop. Each train starts reading at another line. In the first loop, one train begins at a platform. The other two begin at a line that is a pause on the way between two stations, so they start inside the tunnel.</p>
+<div class="lab"><div class="row"><button id="p" aria-label="Play or pause the trains">Play</button><label style="flex:1">Time <input id="t" type="range" min="0" max="420" value="0"></label></div>
+<canvas id="c" width="760" height="360" style="width:100%" aria-label="Two London loops and the country line with trains"></canvas>
+<p class="row"><label>Next trains at <select id="s"></select></label> <span id="o" class="mono"></span></p>
+<p class="cap">The demo reads the 136 real bytes. I compared it with the running game: all 696 arrivals and departures until 14:58 came at the same minute.</p></div>
+<p>Every platform in London sees a train each ten minutes. The country trains need three hours for one round and run an hour and a half apart. The manual has a printed timetable, and the program keeps to one without storing a single time of departure.</p>
+<h2>Cabs</h2>
+<p>Cabs are simpler. You hail one, climb in, name a street and pay. A small table holds the minutes between each pair of streets. Lestrade uses the same cabs in the same way. If you name a place that isn't in the table, the cabbie tells you that you can't get there.</p>
+<h2 id="money">Pounds, shillings and pence</h2>
+<p>A pound was 20 shillings, and a shilling was 12 pence. The program doesn't care. What you carry is one number of pence. Only when you type a sum, or when the game prints one, is it split into parts.</p>
+<div class="lab"><div class="row"><label>You have <input id="h" value="&pound;5 4/-" size="9"></label><label>You pay <input id="w" value="3/-" size="9"></label><label>The price is <input id="f" value="6d" size="9"></label></div>
+<div class="scroll"><table id="m"></table></div><p class="cap">Try 2/6, 5/-, 30/- or &pound;1. My own code, with the same rules as far as I tested them.</p></div>
+<p>In the game I paid a fare of sixpence with three shillings, and got 2/6 back. Paying 20/- is printed as &pound;1. The largest sum the game understands is &pound;68 5/3. That is 16,383 pence, all that fits in 14 bits. One penny more, and it says it doesn't know the word.</p>
+<footer>Train scripts $F21D to $F2A4, ride routine $F2A5, minutes between streets $9B7F, reading money $DB67, printing it $A419. For the comparison I left out the first stop of each train, which begins before the clock does. Times are game minutes.</footer>
+<nav class="next" aria-label="Next pages"><a href="scripts.html">&larr; Life as a script</a><a href="evidence.html">Proof &rarr;</a></nav>
+</main>
+<script>
+const NM={16:'Aldersgate, platform one',17:'Aldersgate, platform two',20:"King's Cross, platform one",21:"King's Cross, platform two",22:"King's Cross, platform three",23:"King's Cross, platform four",26:'Paddington, platform one',27:'Paddington, platform two',30:'Victoria, platform one',31:'Victoria, platform two',54:'Leatherhead, platform one',55:'Leatherhead, platform two'};
+// run one train's script: list of [minute, place]
+function ride(a){let t=0,o=[];const b=x=>RAIL[x-RAIL_AT];while(t<620){const k=b(a);if(k===2){o.push([t,b(a+2)]);t+=b(a+3);a+=4;}else if(k===7){t+=b(a+3);a+=5;}else if(k===15){t++;a++;}else if(k===14)a=b(a+1)|b(a+2)<<8;else break;}return o;}
+const R=TRAINS.map(([a,n])=>({n,r:ride(a)})),c=$('#c').getContext('2d');
+const POS={};[[16,20,26,30],[27,21,17,31]].forEach((L,i)=>L.forEach((r,k)=>{const q=k*Math.PI/2-Math.PI/2,s=1;POS[r]=[200+i*360+Math.cos(q)*95,120+Math.sin(q)*80];}));
+POS[23]=[200,290];POS[22]=[200,325];POS[55]=[560,290];POS[54]=[560,325];
+let t=0;const clk=m=>String((480+m)/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function where(r,t){let i=-1;while(i+1<r.length&&r[i+1][0]<=t)i++;if(i<0)return null;const p=r[i][1];if(POS[p])return[...POS[p],1];let j=i;while(j>=0&&!POS[r[j][1]])j--;let k=i+1;while(k<r.length&&!POS[r[k][1]])k++;if(j<0||!r[k])return null;const A=POS[r[j][1]],B=POS[r[k][1]],f=(t-r[i][0]+.5)/(r[k][0]-r[i][0]);return[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f,0];}
+function draw(){c.fillStyle='#15171c';c.fillRect(0,0,760,360);c.strokeStyle='#3a3f4c';c.lineWidth=3;
+ for(const L of[[16,20,26,30,16],[27,21,17,31,27],[22,54],[55,23],[23,22]]){c.beginPath();L.forEach((r,i)=>i?c.lineTo(...POS[r]):c.moveTo(...POS[r]));c.stroke();}
+ for(const r in POS){const [x,y]=POS[r];c.fillStyle='#8a90a0';c.beginPath();c.arc(x,y,6,0,7);c.fill();if(y>280)text(c,NM[r].replace('platform ','').replace(',',''),x+(x<300?-14:14),y+5,COL.dim,'13px system-ui,sans-serif',x<300?'right':'left');else{const q=x%360,d=q<150?-1:q>250?1:0;text(c,NM[r].split(',')[0],x+d*16,y+(d?5:y<60?-16:26),COL.dim,'13px system-ui,sans-serif',d<0?'right':d?'left':'center');}}
+ text(c,'platforms one',200,125,'#eee','14px system-ui,sans-serif','center');text(c,'the other way',560,125,'#eee','14px system-ui,sans-serif','center');
+ for(const {n,r} of R){const w=where(r,t);if(!w)continue;c.fillStyle=w[2]?COL.g:COL.y;c.fillRect(w[0]-11,w[1]-10,22,20);text(c,n,w[0],w[1]+5,'#15171c','bold 14px system-ui,sans-serif','center');}
+ text(c,clk(t),12,26,'#eee','bold 20px system-ui,sans-serif');$('#t').value=t;
+ const s=+$('#s').value,L=[];for(const {n,r} of R)for(const [a,p] of r)if(p===s&&a>=t)L.push([a,n]);L.sort((a,b)=>a[0]-b[0]);$('#o').textContent=L.slice(0,4).map(([a,n])=>clk(a)+' ('+n+')').join('  ');}
+for(const r in NM){const o=document.createElement('option');o.value=r;o.textContent=NM[r];$('#s').append(o);}$('#s').value='16';
+$('#s').onchange=draw;$('#t').oninput=e=>{t=+e.target.value;draw();};let acc=0;player($('#p'),dt=>{acc+=dt;if(acc>350){acc=0;t=(t+1)%421;draw();}});draw();
+const pence=s=>{s=s.trim().toLowerCase();let n=0,ok=0,m;if(m=s.match(/^(?:\u00a3|l)\s*(\d+)/)){n+=m[1]*240;s=s.slice(m[0].length).trim();ok=1;}if(m=s.match(/^(\d+)\/(\d+|-)$/)){n+=m[1]*12+(m[2]==='-'?0:+m[2]);s='';ok=1;}else if(m=s.match(/^(\d+)\s*d$/)){n+=+m[1];s='';ok=1;}return ok&&!s&&n<16384?n:null;};
+const lsd=n=>{const l=n/240|0,s=(n%240)/12|0,d=n%12;return((l?'\u00a3'+l+' ':'')+(s?s+'/'+(d||'-'):d?d+'d':'')).trim()||'nothing';};
+function money(){const h=pence($('#h').value),w=pence($('#w').value),f=pence($('#f').value),row=(a,n)=>'<tr><td>'+a+'</td><td>'+(n===null?'not understood':n+' pence')+'</td><td>'+(n===null?'':lsd(n))+'</td></tr>';let x='<tr><th></th><th>In memory</th><th>Printed</th></tr>'+row('You have',h)+row('You pay',w)+row('The price',f);
+ if(h!==null&&w!==null&&f!==null){if(w>h)x+='<tr><td colspan="3">You don\u2019t have that much.</td></tr>';else if(w<f)x+='<tr><td colspan="3">That is not enough.</td></tr>';else x+=row('Change',w-f)+row('You have now',h-f);}$('#m').innerHTML=x;}
+for(const i of['#h','#w','#f'])$(i).oninput=money;money();
+</script></html>

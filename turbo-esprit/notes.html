@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, how I worked, and what I don't know.</p>
+<h2>Smaller finds</h2>
+<ul>
+<li><b>People on the pavement.</b> There are three pedestrians at most. They have records like the cars, only simpler.</li>
+<li><b>A dashboard drawn by notes.</b> The needles, the wheel and the texts come from short lists of commands for lines and letters, which one routine reads.</li>
+<li><b>Noise from the ROM.</b> One of the rough sounds uses the first bytes of the Spectrum's own program as its random numbers.</li>
+<li><b>Five pictures a second.</b> In a busy street a picture took 585,000 to 816,000 processor cycles, 10 TV pictures on average. When I let the emulator imitate how the screen slows down the processor, it became 10.4.</li>
+<li><b>Steering needs speed.</b> How fast you can change lanes comes from a table, with one entry for each speed.</li>
+</ul>
+<h2>Shared with other Durell games</h2>
+<p>I compared the memory of this game with <a href="../thanatos/index.html">Thanatos</a>. About 1,700 bytes in a row of 16 or more are the same. The largest pieces are text and pictures for loading, which are overwritten when you play. The most interesting one is the copy that wipes the hidden picture, 100 bytes long. Some pieces of sound code are shared too. With the older <a href="../scuba-dive/index.html">Scuba Dive</a> I found almost nothing in common.</p>
+<h2>How I worked</h2>
+<p>I had one memory snapshot. I read its code with a small disassembler and ran it in a small emulator with the original ROM. For each important rule I wrote my own version, gave both the same input, and compared. I did this for the kinds of crossing, the houses, the route search, the sky, and the steps that draw the street. For the traffic I counted what the cars did.</p>
+<p>Two scripts are in the <code>tools</code> folder. They need your own snapshot and ROM file. <code>city.py</code> prints a city with its lights. <code>routes.py</code> asks the game and my copy the same questions.</p>
+<h2>Limits and open questions</h2>
+<ul>
+<li>Most counts come from games in which I stood still. A player who drives wildly may see other things.</li>
+<li>I read the code for turning a corner, and counted which cars are kept. I did not check their new positions one by one.</li>
+<li>The names for the driving rules are mine. I read and measured them, but I did not rebuild the traffic.</li>
+<li>I did not study the music, the score, the faults of the engine, or the practice mode closely.</li>
+<li>I did not play a whole game to its end as a player.</li>
+<li>Times are without the slowing by the screen, unless I say so. On a real machine everything is a little slower.</li>
+</ul>
+<footer>The background about the game comes from <a href="https://en.wikipedia.org/wiki/Turbo_Esprit">Wikipedia</a>. Everything else is from the program itself.</footer>
+</main>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>24 worlds for 24 empty places</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script><script src="js/data.js"></script><script src="js/world.js"></script>
+<main>
+<h1>24 worlds for 24 empty places</h1>
+<p class="lead">A new chart for every game, and worlds that never look quite the same. Both come from a few dice.</p>
+<h2>Shuffling the chart</h2>
+<p><img src="img/map.png" alt="The sector chart: a grid with white circles in the left column, yellow planets, blue double arrows, black gaps and one green lock on the right" width="256"></p>
+<p>You start on the left and want to reach the lock on the right. You can only move through places that you have already won. The chart has nine columns of five places. The first column is free. Then the dice decide:</p>
+<ul><li>Each of the next seven columns gets one teleport square and one black gap that you can't enter.</li><li>The last column gets a gap and the lock.</li><li>That leaves exactly 24 places. The 24 sectors are dropped into them, one after the other.</li></ul>
+<div class="lab"><b>Make a chart with the game's rules</b>
+<canvas id="a" width="760" height="330" style="width:100%"></canvas>
+<div class="row"><button id="n">New chart</button><button id="k">Make 1,000 charts</button></div>
+<p class="mono" id="t"></p>
+<p class="cap">Numbers are sectors. Teleport squares show arrows, L is the lock, dark squares are gaps.</p></div>
+<p>When a free place is hard to find, the game stops guessing after 32 tries and takes the first one. My copy of these rules gave the same chart as the game for all 40 starting numbers that I tried.</p>
+<p>There is a flaw. Two gaps can shut the lock into a corner. In 20,000 simulated charts that happened in 915, or 4.6 percent. The chart isn't dead, though. If you miss at a teleport square, you are thrown back to the left, and columns turn on the way. That can open the corner again.</p>
+<h2>Difficulty belongs to the place</h2>
+<p>A sector has no difficulty of its own. Its column sets how fast enemies appear, how often some of them act, and how quickly fuel and shield run out. So any sector can be the first or the last, and shuffling never puts a hard one first. A chart after the lock uses the hardest setting everywhere.</p>
+<p>Inside a sector there is a second ladder. At each generator two lights take turns, and you must press fire on the right one. At first they swap every 16 TV pictures. Each generator you win makes it 4 pictures less, and the next enemies come a little sooner. So your own success makes it harder.</p>
+<h2 id="dice">Walls with dice in them</h2>
+<p>A sector's map is 2,048 bytes when unpacked. Two ways of storing it are used:</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Sectors</th><th>Bytes for each map</th></tr>
+<tr><td>Packed: "this byte, so many times"</td><td>16</td><td>80 to 797</td></tr><tr><td>A plan of 8 by 8 blocks</td><td>8</td><td>64</td></tr></table></div>
+<p>The blocks need 136 bytes, shared by all. Each holds 4 by 8 cells, and a cell is only 2 bits: empty, left half, right half or both. Which piece of wall goes there is left to a die with three results. One result is twice as likely as the others.</p>
+<div class="lab"><b>The same sector, visited again</b>
+<canvas id="b" width="760" height="410" style="width:100%"></canvas>
+<div class="row"><button id="g">Roll the walls</button></div>
+<p class="mono" id="u"></p>
+<p class="cap">Left: the whole sector, coloured by piece. Right: a close view with the real texture.</p></div>
+<p>I let the game unpack each of these sectors twice with different dice. Between 61 and 65 percent of the wall cells changed. Not a single cell changed between empty and full. So the player's knowledge of the place stays valid, and the <a href="radar.html">radar</a> looks the same.</p>
+<p>Together, all 24 maps with their 27-byte records take 6,124 bytes. Unpacked they would be 49,152, exactly all the free memory (RAM) of a 48K machine.</p>
+<footer>Chart <code>$B804</code>, difficulty <code>$B782</code>, records at <code>$BCB2</code>, unpacker <code>$BC01</code>, dice <code>$BC76</code>, generator game <code>$A778</code>. The first column of sectors is the easiest. Simulation with random starting numbers.</footer>
+</main>
+<script>
+const c=$('#a').getContext('2d'),z=$('#b').getContext('2d');
+const rnd=n=>Math.floor(Math.random()*n);
+function make(){const m=Array(45).fill(6);const put=(col,v)=>{for(;;){const i=col*5+rnd(4)+rnd(2);if(m[i]===6){m[i]=v;return;}}};for(let k=1;k<8;k++){put(k,2);put(k,0);}put(8,0);put(8,3);
+ for(let s=24;s>0;s--){let i=-1;for(let t=0;t<32&&i<0;t++){const j=5+rnd(32)+rnd(8);if(m[j]===6)i=j;}if(i<0){i=5;while(m[i]!==6)i++;}m[i]=s*8+1;}return m;}
+function open(m){const see=new Set([0,1,2,3,4]),q=[0,1,2,3,4];while(q.length){const i=q.pop(),a=Math.floor(i/5),b=i%5;for(const[x,y]of[[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){const j=x*5+y;if(x<0||x>8||y<0||y>4||see.has(j)||(x&&!(m[j]&7)))continue;see.add(j);q.push(j);if(x&&m[j]===3)return true;}}return false;}
+let M=make();function chart(){c.fillStyle='#15171c';c.fillRect(0,0,760,330);M.forEach((v,i)=>{const a=Math.floor(i/5),b=i%5,x=20+a*80,y=10+b*62,k=a?v&7:6;c.fillStyle=k===0?'#090a0c':k===6?'#eee':k===1?COL.y:k===2?COL.c:COL.g;c.fillRect(x,y,74,56);text(c,k===1?String(v>>3):k===2?'◀▶':k===3?'L':k===6?'free':'',x+37,y+35,'#000','bold 19px system-ui,sans-serif','center');});
+ $('#t').innerHTML=open(M)?'The lock can be reached.':'<b class="bad">The lock is walled in.</b>';}
+$('#n').onclick=()=>{M=make();chart();};$('#k').onclick=()=>{let bad=0;for(let i=0;i<1000;i++){const m=make();if(!open(m)){bad++;M=m;}}chart();$('#t').textContent=`${bad} of 1,000 charts have a walled-in lock`+(bad?'. The last one is shown.':'.');};chart();
+const B=unb64(D.B13),F=unb64(D.DEF),V=unb64(D.VAR),T=unb64(D.T5);let old=null;
+function roll(){const o=new Uint8Array(2048);for(let i=0;i<64;i++)for(let r=0;r<8;r++)for(let k=0;k<4;k++){const code=F[B[i]*8+r]>>(6-2*k)&3,d=rnd(4),e=d?d-1:0;o[((i>>3)*8+r)*32+(i&7)*4+k]=V[e*4+code];}
+ let ch=0,full=0,edge=0;for(let i=0;i<2048;i++){if(o[i])full++;if(old&&o[i]!==old[i])ch++;if(old&&!o[i]!==!old[i])edge++;}
+ z.fillStyle='#15171c';z.fillRect(0,0,760,410);const K=[null,COL.y,COL.c,'#c79bf2'];for(let y=0;y<64;y++)for(let x=0;x<64;x++){const[w]=pieceAt(o,x,y);z.fillStyle=w?K[w]:'#000';z.fillRect(10+x*4.5,40+y*4.5,4.5,4.5);}
+ z.strokeStyle='#fff';z.strokeRect(10+20*4.5,40+20*4.5,14*4.5,8*4.5);view(z,o,T,320,320,312,40,1.95,COL.y);text(z,'the sector',10,26,COL.dim,'14px system-ui,sans-serif');text(z,'inside the white frame',312,26,COL.dim,'14px system-ui,sans-serif');
+ $('#u').textContent=`wall cells: ${full}`+(old?`   changed: ${ch}   changed between empty and full: ${edge}`:'');old=o;}
+$('#g').onclick=roll;roll();
+</script></html>

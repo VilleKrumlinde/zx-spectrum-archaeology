@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field notes - Sherlock</title><link rel="stylesheet" href="../style.css"><script src="../nav.js"></script><script src="../demo.js"></script><script src="js/pages.js"></script>
+<main>
+<h1>Field notes</h1>
+<p class="lead">Smaller finds, how I worked, and what I don't know.</p>
+<h2>What came from The Hobbit</h2>
+<p>I looked for pieces of at least 12 equal bytes in the two programs. They add up to 1,039 bytes, and some of these only belong to the system. So most of the code is new. These parts are old:</p>
+<div class="scroll"><table><tr><th>In both games</th><th>Sherlock</th><th>The Hobbit</th></tr>
+<tr><td>drawing pictures: lines, fills, the interpreter</td><td>$F3CA</td><td>$7FA7</td></tr>
+<tr><td>comparing a typed word with the dictionary</td><td>$A514</td><td>$7227</td></tr>
+<tr><td>walking through the forms of a command</td><td>$AE2D</td><td>$76B4</td></tr>
+<tr><td>copying a phrase to a safe place</td><td>$B468</td><td>$7C91</td></tr></table></div>
+<p>What moved on to Lord of the Rings is mostly the design: the packed words, the list of people with scripts, and things that have their own version of a verb. In equal bytes I found only 278, and most of those are system bytes too. The code was written again.</p>
+<h2>Fourteen pictures, if you like</h2>
+<p>14 places have a picture, two of them the same one. They are drawing instructions, as in The Hobbit, and take about 2.5 kilobytes with their table. The picture fills the right half of the page and scrolls away with the text. If you press N at the title, you play without them.</p>
+<h2>The eighth day</h2>
+<p>The names of the days are a list of seven times three letters. The day counter never goes back to Monday. Right behind the list is the line of text that shows the clock. So I set the day to eight, and the clock showed <code>01 01:05am</code>: it took a piece of itself as the name of the day. I doubt that many players stayed that long.</p>
+<h2>Dice that are really shaken</h2>
+<p>The first random number comes from the refresh counter of the processor, at the moment you press the key after the title. So each game is different in small things. The plan of the day is not: see <a href="clock.html#hold">the twelve runs</a>.</p>
+<h2>Verbs with a different name</h2>
+<p>There are 54 verbs you can type, 105 places and 110 things, people and vehicles. 28 things are in more than one place at once, up to ten. That is how a door belongs to two rooms.</p>
+<h2>Known trouble</h2>
+<p>The game has a reputation for bugs. <a href="https://www.filfre.net/2013/12/sherlock/">Jimmy Maher, The Digital Antiquarian</a> lists several, without saying in which version. One is that the game crashes long after you answer Watson's good morning with a hello. I tried it in this version and waited until 14:50. Nothing happened, and no memory was lost. Another is an "Out of memory" after much talk with Watson. That one I can confirm, see <a href="evidence.html#watson">Proof</a>.</p>
+<h2>How I worked</h2>
+<p>I read the machine code first. Then I wrote decoders for the dictionary, the world and the scripts, and a small player that types commands and notes who moves. The demos were compared with the game like this:</p>
+<div class="scroll"><table><tr><th>What</th><th>Tests</th><th>Different</th></tr>
+<tr><td>arrivals and departures of eight trains</td><td>696</td><td>0</td></tr>
+<tr><td>accepting a claim or not</td><td>3,600</td><td>0</td></tr>
+<tr><td>word numbers that lead to a word</td><td>2,320</td><td>0</td></tr></table></div>
+<p>Two small programs are in the folder <code>tools</code>. They need your own copy of the game and of the Spectrum's ROM.</p>
+<h2>Limits</h2>
+<ul><li>I didn't play the case to its end. I read how it is decided, and tested that part alone.</li>
+<li>Measured times leave out the slowdown from shared video memory.</li>
+<li>The scripts of some people were read but not watched in play.</li>
+<li>In the demos on <a href="scripts.html">scripts</a>, <a href="evidence.html">proof</a> and <a href="words.html">words</a>, people and sentences are invented. Only the rules are from the game.</li>
+<li>One kind of script line jumps to itself for ever. No script I found uses it. I think it is a leftover from testing.</li>
+<li>I know this from one snapshot. Other versions may differ.</li></ul>
+<footer>Pictures: table $F60C, interpreter $F3CA. Days $BFD9 and the template behind the names. Random numbers start at $A037. The game belongs to its rights holders and is not included. Only short excerpts are shown for commentary. Texts of the game are not listed here. Sources: <a href="https://worldofspectrum.org/pub/sinclair/games-info/s/Sherlock.txt">the manual</a>, <a href="https://en.wikipedia.org/wiki/Sherlock_(video_game)">Wikipedia</a>, <a href="https://www.filfre.net/2013/12/sherlock/">Jimmy Maher, The Digital Antiquarian</a>.</footer>
+<nav class="next" aria-label="Next pages"><a href="words.html">&larr; Words</a><a href="index.html">Start &rarr;</a></nav>
+</main>
+</html>
